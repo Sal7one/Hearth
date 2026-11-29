@@ -1,7 +1,6 @@
 package com.sal7one.hearth.desktop.ui.screens.reading
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -9,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -22,7 +23,6 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -30,14 +30,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.sal7one.hearth.core.vision.OcrRect
 import com.sal7one.hearth.core.vision.MangaArtifacts
+import com.sal7one.hearth.core.vision.PaddleArtifacts
 import com.sal7one.hearth.desktop.DesktopReadingState
 import com.sal7one.hearth.desktop.DesktopScreenReadingState
 import com.sal7one.hearth.desktop.ui.components.*
+import com.sal7one.hearth.desktop.ui.icons.HearthIcons
 import com.sal7one.hearth.desktop.ui.language.LanguageOption
 import com.sal7one.hearth.desktop.ui.language.LanguagePicker
+import com.sal7one.hearth.desktop.ui.language.languageLabel
 import com.sal7one.hearth.desktop.ui.shell.PageScaffold
 import com.sal7one.hearth.desktop.ui.theme.HearthTheme
 import com.sal7one.hearth.desktop.ui.theme.HearthType
+import com.sal7one.hearth.integration.ObsScreenshotClient
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
@@ -57,101 +61,181 @@ internal fun ReadingScreen(
     onModel: (String) -> Unit = {},
     source: String = "ja", sources: Set<String> = setOf("ja", "zh"), onSource: (String) -> Unit = {},
     screenState: DesktopScreenReadingState = DesktopScreenReadingState(), screenAvailable: Boolean = false,
+    workflow: ReadingWorkflow = ReadingWorkflow.Image, onWorkflow: (ReadingWorkflow) -> Unit = {},
+    choosingScreen: Boolean = false, onRefresh: () -> Unit = {},
     screenPollMs: Long = 2000, onScreenPoll: (Long)->Unit = {},
     onScreenStart: ()->Unit = {}, onScreenStop: ()->Unit = {}, onWebsiteSetup: ()->Unit = {},
+    onObsStart: (ObsScreenshotClient, String, Boolean) -> Unit = { client, _, _ -> client.close() },
+    onObsSnapshot: (BufferedImage, String, Boolean) -> Unit = { _, _, _ -> },
+    shareScreenWithObs: Boolean = false, onShareScreenWithObs: (Boolean) -> Unit = {},
+    obsOutputAvailable: Boolean = false, onObsOutput: () -> Unit = {},
 ) {
     var selecting by remember(state.image) { mutableStateOf(false) }
-    val working=state.busy || screenState.active
+    val selected = if (!screenAvailable && workflow.selectsScreenArea) ReadingWorkflow.Image else workflow
+    val file = selected == ReadingWorkflow.Image
+    val live = selected == ReadingWorkflow.Live || selected == ReadingWorkflow.Obs
+    val working = state.busy || screenState.active || choosingScreen
+    val ready = !working && modelReady && (!translate || translationIssue == null)
+    val sourceOptions = remember(sources) { sources.map { LanguageOption(it, languageLabel(it)) }.sortedBy { it.label } }
     PageScaffold(modifier, bottom = 40) {
-        PageHeader("Screen translation", "Read across apps and manga",
-            "Translate Japanese or Chinese text over another app, or open an image. Website text can use the browser connection.")
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            HearthButton("Open image", onOpen, tone = ButtonTone.Secondary, enabled = !working)
-            if(screenState.active) HearthButton("Stop screen reading",onScreenStop,tone=ButtonTone.Secondary)
-            else if(screenAvailable) HearthButton("Watch screen area",onScreenStart,
-                enabled=!working && modelReady && (!translate || translationIssue==null))
-            HearthButton("Website text",onWebsiteSetup,tone=ButtonTone.Secondary,enabled=!working)
-            if(state.busy && !screenState.active) HearthButton("Cancel",onCancel)
-            else if(state.image!=null && !screenState.active) HearthButton(if(state.crop==null)"Read page" else "Read selected area",onRead,
-                enabled=!working && modelReady && (!translate || translationIssue==null))
-        }
+        Text("Screen translation", style = HearthType.h1, color = HearthTheme.colors.text)
         Spacer(Modifier.height(20.dp))
-        if(state.image==null) {
-            HearthCard(Modifier.fillMaxWidth(),padding=16.dp) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(20.dp)) {
-                    Image(painterResource("screen-translation-hero.png"),contentDescription=null,modifier=Modifier.width(220.dp).height(120.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text("Your page. Your language.",style=HearthType.h3,color=HearthTheme.colors.text)
-                        Text("Select an area for manga or screenshots. The translation floats in place while your mouse reaches the app beneath. For selectable website text, connect the browser in Integrations.",style=HearthType.small,color=HearthTheme.colors.muted)
+        ReadingWorkflowCards(selected, screenAvailable, !working, onWorkflow, onWebsiteSetup)
+        Spacer(Modifier.height(22.dp))
+
+        if (screenState.active || state.busy || choosingScreen) {
+            val phase = when {
+                choosingScreen -> "Select an area on your display"
+                screenState.active -> screenState.phase
+                else -> state.phase
+            }
+            Text(buildString {
+                append(phase)
+                screenState.sourceName?.let { append(" · ").append(it) }
+                screenState.lastUpdateMs?.let { append(" · ${it} ms to result") }
+                state.ocrElapsedMs?.let { append(" · ${it} ms OCR") }
+            }, style = HearthType.small, color = HearthTheme.colors.muted)
+            Spacer(Modifier.height(8.dp))
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                screenState.active -> {
+                    HearthButton("Stop reading", onScreenStop, tone = ButtonTone.Primary)
+                    HearthButton("Read now", onRefresh, enabled = !screenState.paused)
+                }
+                state.busy -> HearthButton("Cancel", onCancel, tone = ButtonTone.Primary)
+                selected.selectsScreenArea -> {
+                    HearthButton("Select screen area", onScreenStart, tone = ButtonTone.Primary, enabled = ready)
+                }
+                file -> {
+                    HearthButton("Open image", onOpen,
+                        tone = if (state.image == null) ButtonTone.Primary else ButtonTone.Secondary, enabled = !working)
+                    if (state.image != null) HearthButton(
+                        if (state.crop == null) "Read image" else "Read selected area", onRead,
+                        tone = ButtonTone.Primary, enabled = ready,
+                    )
+                }
+            }
+        }
+        if (selected.selectsScreenArea && !working) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (live) "Draw a small area around the subtitles. Clicks pass through the translation."
+                else "Hearth reads after the area settles. Clicks pass through the translation.",
+                style = HearthType.small, color = HearthTheme.colors.muted,
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        HearthCard(Modifier.fillMaxWidth(), padding = 18.dp) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ReadingField("Text reader") { ReaderPicker(modelId, !working, onModel) }
+                ReadingField("Source language") {
+                    LanguagePicker("Source", source, sourceOptions, onSource, enabled = !working && sources.size > 1)
+                }
+                if (translate) ReadingField("Translate to") {
+                    LanguagePicker("Output", target, targets, onTarget, enabled = !working)
+                }
+            }
+            if (live && PaddleArtifacts.desktopProfile(modelId) == null) {
+                Spacer(Modifier.height(8.dp))
+                Text("For English subtitles, choose the Latin reader.", style = HearthType.small, color = HearthTheme.colors.muted)
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Toggle("Translate", translate, !working, onTranslate)
+                if (file && state.image != null && !screenState.active) {
+                    Toggle("Original image", showOriginal, true, onOriginal)
+                    HearthButton(if (selecting) "Cancel selection" else "Draw an area", { selecting = !selecting },
+                        size = ButtonSize.Small, enabled = !working)
+                    if (state.crop != null) HearthButton("Whole image", { onCrop(null) },
+                        tone = ButtonTone.Ghost, size = ButtonSize.Small, enabled = !working)
+                }
+            }
+            if (selected == ReadingWorkflow.Page) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Check for changes every", Modifier.align(Alignment.CenterVertically),
+                        style = HearthType.small, color = HearthTheme.colors.muted)
+                    listOf(1000L, 2000L, 5000L).forEach { ms ->
+                        HearthButton("${ms / 1000}s", { onScreenPoll(ms) }, size = ButtonSize.Small,
+                            tone = if (ms == screenPollMs) ButtonTone.Primary else ButtonTone.Secondary, enabled = !working)
                     }
                 }
             }
-            Spacer(Modifier.height(22.dp))
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(MangaArtifacts.lineProfileId to "Fast lines", "manga-page" to "Bubbles", "manga-koharu-page" to "Koharu", "manga-koharu-clean-page" to "Koharu + cleanup").forEach { (id,label) ->
-                HearthButton(label,{onModel(id)},tone=if(id==modelId)ButtonTone.Primary else ButtonTone.Secondary,
-                    size=ButtonSize.Small,enabled=!working)
+            if (!modelReady) {
+                Spacer(Modifier.height(9.dp))
+                Banner(modelActivity ?: "Get the ${modelBytes / 1048576} MiB bundle for this reader.", action = {
+                    if (modelActivity == null) HearthButton("Get reader", onDownload, size = ButtonSize.Small)
+                })
+            }
+            if (translate && translationIssue != null) {
+                Spacer(Modifier.height(9.dp))
+                Banner(translationIssue, tone = BannerTone.Warn, action = {
+                    HearthButton("Translation settings", onSetup, size = ButtonSize.Small)
+                })
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text("${modelBytes/1048576} MiB of model files · "+when(modelId){
-            MangaArtifacts.lineProfileId -> "PP-OCRv6 reads Japanese and Chinese lines, including vertical text."
-            "manga-koharu-page"->"Quick outlines, then precise masks and panel order. About 2 GiB runtime memory."
-            "manga-koharu-clean-page"->"Precise masks plus LaMa text removal. Several GiB runtime memory; CPU quality pass."
-            else->"Small, quick text and bubble detection."
-        },style=HearthType.small,color=HearthTheme.colors.muted)
-        Spacer(Modifier.height(18.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (sources.size > 1) {
-                    LanguagePicker("Source", source, listOf(LanguageOption("ja", "Japanese"), LanguageOption("zh", "Chinese")), onSource, enabled = !working)
-                } else Text("Japanese →", color = HearthTheme.colors.textDim, style = HearthType.small)
-                LanguagePicker("Output", target, targets, onTarget, enabled = !working)
-            }
-            Toggle("Translate", translate, !working, onTranslate)
-            Toggle("Original image", showOriginal, true, onOriginal)
-            HearthButton(if(selecting) "Draw on the page…" else "Draw an area", { selecting = !selecting },
-                tone = ButtonTone.Secondary, size = ButtonSize.Small, enabled = state.image != null && !working)
-            if(state.crop != null) HearthButton("Whole page", { onCrop(null) }, tone = ButtonTone.Ghost,
-                size = ButtonSize.Small, enabled = !working)
+        if (selected == ReadingWorkflow.Obs) {
+            Spacer(Modifier.height(14.dp))
+            ObsReadingCard(ready, screenState.sourceName.takeIf { screenState.active }, onObsStart, onObsSnapshot)
         }
-        if(screenAvailable) {
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("Screen checks",style=HearthType.small,color=HearthTheme.colors.muted)
-                listOf(1000L,2000L,5000L).forEach {ms ->
-                    HearthButton("${ms/1000}s",{onScreenPoll(ms)},size=ButtonSize.Small,
-                        tone=if(ms==screenPollMs)ButtonTone.Primary else ButtonTone.Secondary,enabled=!working)
+        if (live) {
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Toggle("Send live text to OBS", shareScreenWithObs, true, onShareScreenWithObs)
+                if (shareScreenWithObs) HearthButton(if (obsOutputAvailable) "Copy OBS browser link" else "Set up OBS output",
+                    onObsOutput, size = ButtonSize.Small, tone = ButtonTone.Ghost)
+            }
+        }
+        state.error?.let {
+            Spacer(Modifier.height(14.dp))
+            Banner(it, tone = BannerTone.Err)
+        }
+        if (state.image != null && !screenState.active) {
+            Spacer(Modifier.height(18.dp))
+            Text(state.phase + (state.ocrElapsedMs?.let { " · ${it} ms OCR" } ?: ""), color = HearthTheme.colors.muted, style = HearthType.small)
+            Spacer(Modifier.height(10.dp))
+            val onSelectArea: (OcrRect) -> Unit = { selecting = false; onCrop(it) }
+            BoxWithConstraints {
+                if (maxWidth < 900.dp) Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    PageImage(state, showOriginal, file && selecting, onSelectArea, Modifier.fillMaxWidth().height(460.dp))
+                    Results(state, translate, source, onCopy, Modifier.fillMaxWidth())
+                } else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    PageImage(state, showOriginal, file && selecting, onSelectArea, Modifier.weight(1.3f).height(660.dp))
+                    Results(state, translate, source, onCopy, Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Screen reading watches steady pages and lets clicks reach the app underneath. Use Fast lines for frequent changes. macOS requires Screen Recording permission.",
-                style=HearthType.small,color=HearthTheme.colors.muted)
         }
-        Spacer(Modifier.height(22.dp))
-        if(!modelReady) {
-            Banner(modelActivity ?: "Get the selected ${modelBytes/1048576} MiB bundle. Downloads and imported folders are verified before use.",
-                action = { HearthButton(if(modelActivity == null) "Get models" else "Preparing…", onDownload,
-                    tone = ButtonTone.Secondary, size = ButtonSize.Small, enabled = modelActivity == null) })
-            Spacer(Modifier.height(18.dp))
-        }
-        if(translate && translationIssue != null) {
-            Banner(translationIssue, tone = BannerTone.Warn, action = {
-                HearthButton("Translation settings", onSetup, tone = ButtonTone.Secondary, size = ButtonSize.Small)
-            })
-            Spacer(Modifier.height(18.dp))
-        }
-        state.error?.let { Banner(it, tone = BannerTone.Err); Spacer(Modifier.height(18.dp)) }
-        Text(state.phase + (state.ocrElapsedMs?.let { " · ${it} ms OCR" } ?: ""), color = HearthTheme.colors.muted, style = HearthType.small)
-        Spacer(Modifier.height(16.dp))
-        BoxWithConstraints {
-            if(maxWidth < 900.dp) Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                PageImage(state, showOriginal, selecting, { selecting = false; onCrop(it) }, Modifier.fillMaxWidth().height(560.dp))
-                Results(state, translate, onCopy, Modifier.fillMaxWidth())
-            } else Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                PageImage(state, showOriginal, selecting, { selecting = false; onCrop(it) }, Modifier.weight(1.3f).height(720.dp))
-                Results(state, translate, onCopy, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ReadingField(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = HearthType.small, color = HearthTheme.colors.muted)
+        content()
+    }
+}
+
+private val readerChoices = listOf(
+    "paddle-latin" to "Latin", "paddle-arabic" to "Arabic", "paddle-cjk" to "CJK", "paddle-cyrillic" to "Cyrillic",
+    MangaArtifacts.lineProfileId to "Fast manga lines", "manga-page" to "Manga bubbles",
+    "manga-koharu-page" to "Koharu", "manga-koharu-clean-page" to "Koharu + cleanup",
+)
+
+@Composable
+private fun ReaderPicker(modelId: String, enabled: Boolean, onModel: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        HearthButton(readerChoices.firstOrNull { it.first == modelId }?.second ?: "Choose reader",
+            { expanded = true }, size = ButtonSize.Small, icon = HearthIcons.ChevronDown, iconAfter = true, enabled = enabled)
+        DropdownMenu(expanded, { expanded = false }) {
+            readerChoices.forEach { (id, name) ->
+                DropdownMenuItem(text = { Text(name, color = if (id == modelId) HearthTheme.colors.accent else HearthTheme.colors.text) },
+                    onClick = { expanded = false; onModel(id) })
             }
         }
     }
@@ -166,14 +250,14 @@ private fun Toggle(label: String, checked: Boolean, enabled: Boolean, onChange: 
 }
 
 @Composable
-private fun Results(state: DesktopReadingState, translate: Boolean, onCopy: () -> Unit, modifier: Modifier) {
+private fun Results(state: DesktopReadingState, translate: Boolean, source: String, onCopy: () -> Unit, modifier: Modifier) {
     SectionCard("Page text", modifier, detail = "${state.text.size} read · ${state.translations.size} translated",
         action = { HearthButton("Copy", onCopy, tone = ButtonTone.Ghost, size = ButtonSize.Small, enabled = state.text.isNotEmpty()) }) {
         if(state.text.isEmpty()) Text("Detected text will appear here. Draw an area for a small bubble or a crowded page.",
             style = HearthType.small, color = HearthTheme.colors.muted)
         state.text.forEachIndexed { index, item ->
             if(index > 0) { Spacer(Modifier.height(18.dp)); HorizontalDivider(color = HearthTheme.colors.border); Spacer(Modifier.height(18.dp)) }
-            Text("${index + 1} · Japanese", style = HearthType.micro, color = HearthTheme.colors.muted)
+            Text("${index + 1} · ${languageLabel(source)}", style = HearthType.micro, color = HearthTheme.colors.muted)
             Spacer(Modifier.height(8.dp))
             Text(item.text, color = HearthTheme.colors.textDim, style = HearthType.body)
             if(translate) {

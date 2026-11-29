@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import java.nio.file.Files
 import java.nio.file.Path
 
-internal data class IntegrationView(val baseUrl: String, val overlayUrl: String)
+internal data class IntegrationView(val baseUrl: String, val overlayUrl: String, val regionOverlayUrl: String)
 private data class WorkspaceRequest(val input: WorkspaceInput, val text: String, val audioPath: String, val deviceId: String?)
 internal data class DesktopUiState(
     val snapshot: PipelineSnapshot? = null,
@@ -232,13 +232,17 @@ internal class DesktopWorkspaceController(
                 }
                 val next = checkNotNull(server)
                 externalObservation = session?.let(next::observe)
-                mutableState.update { it.copy(integration = IntegrationView(next.baseUrl, next.overlayUrl)) }
+                mutableState.update { it.copy(integration = IntegrationView(next.baseUrl, next.overlayUrl, next.regionOverlayUrl)) }
             } catch (e: Exception) {
                 try { closeIntegration() }
                 catch (cleanup: Exception) { e.addSuppressed(cleanup) }
                 throw e
             } finally { mutableState.update { it.copy(integrationBusy = false) } }
         }
+    }
+
+    fun showObsRegions(frame: com.sal7one.hearth.integration.RegionOverlayFrame?) {
+        server?.showRegions(frame)
     }
 
     fun stopIntegration() = action {

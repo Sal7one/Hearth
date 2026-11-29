@@ -158,6 +158,34 @@ class CloudTranslationProtocolTest {
         assertEquals("Hallo", CloudTranslationProtocol.parseTranslation(TextTranslationProvider.DEEPL, """{"translations":[{"text":"Hallo"}]}"""))
         assertEquals("Hola", CloudTranslationProtocol.parseTranslation(TextTranslationProvider.LIBRETRANSLATE, """{"translatedText":"Hola"}"""))
     }
+    @Test fun orderedOcrBatchUsesEachProvidersOwnArrayAndRejectsMisalignedReplies() {
+        val texts = listOf("Title", "Body")
+        val providers = listOf(TextTranslationProvider.GOOGLE, TextTranslationProvider.AZURE, TextTranslationProvider.DEEPL)
+        providers.forEach { provider ->
+            val request = CloudTranslationProtocol.translateTextRequest(connection(provider), texts, "en", "ar")
+            val raw = body(request)
+            val array = when (provider) {
+                TextTranslationProvider.GOOGLE -> JSONObject(raw).getJSONArray("q")
+                TextTranslationProvider.DEEPL -> JSONObject(raw).getJSONArray("text")
+                TextTranslationProvider.AZURE -> JSONArray(raw)
+                else -> error("Unexpected provider")
+            }
+            assertEquals(2, array.length())
+            assertEquals(texts, List(2) { if (provider == TextTranslationProvider.AZURE) array.getJSONObject(it).getString("Text") else array.getString(it) })
+        }
+        assertEquals(listOf("العنوان", "النص"), CloudTranslationProtocol.parseTranslationTexts(TextTranslationProvider.GOOGLE,
+            """{"data":{"translations":[{"translatedText":"العنوان"},{"translatedText":"النص"}]}}""", 2))
+        assertEquals(listOf("العنوان", "النص"), CloudTranslationProtocol.parseTranslationTexts(TextTranslationProvider.AZURE,
+            """[{"translations":[{"text":"العنوان"}]},{"translations":[{"text":"النص"}]}]""", 2))
+        assertEquals(listOf("العنوان", ""), CloudTranslationProtocol.parseTranslationTexts(TextTranslationProvider.DEEPL,
+            """{"translations":[{"text":"العنوان"},{"text":""}]}""", 2))
+        assertThrows(IllegalStateException::class.java) {
+            CloudTranslationProtocol.parseTranslationTexts(TextTranslationProvider.DEEPL, """{"translations":[{"text":"العنوان"}]}""", 2)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CloudTranslationProtocol.translateTextRequest(connection(TextTranslationProvider.LIBRETRANSLATE), texts, "en", "ar")
+        }
+    }
     @Test fun preservesVerbatimBodiesForProviderErrorsMalformedMissingAndBlankResults() {
         val cases = listOf(
             TextTranslationProvider.GOOGLE to """{"error":{"code":403,"message":"API key not valid."}}""",

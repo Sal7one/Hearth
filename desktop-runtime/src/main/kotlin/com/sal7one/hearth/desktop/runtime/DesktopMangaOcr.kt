@@ -2,6 +2,8 @@ package com.sal7one.hearth.desktop.runtime
 
 import com.sal7one.common_jni.ocr.ComicNative
 import com.sal7one.common_jni.ocr.JapaneseNative
+import com.sal7one.common_jni.ocr.PaddleNative
+import com.sal7one.common_jni.ocr.PaddleRecognizer
 import com.sal7one.hearth.core.vision.*
 import kotlinx.serialization.json.*
 import java.nio.file.Files
@@ -13,7 +15,11 @@ import java.util.concurrent.atomic.AtomicLong
 /** Real CPU ORT adapters using the same model pins, geometry and page processing as Android. */
 class DesktopMangaOcr(directory: Path,profileId: String?=null) : AutoCloseable, PageOcrReader {
     private val closed=AtomicBoolean(false)
-    private val page: PageOcrReader = if (profileId == MangaArtifacts.lineProfileId) {
+    private val page: PageOcrReader = PaddleArtifacts.desktopProfile(profileId)?.let { profile ->
+        verifyArtifacts(directory, listOf(PaddleArtifacts.detector, profile.recognizer), VisionArtifact::installedFilename)
+        DesktopNativeLibraries.load("hearth_desktop_ocr")
+        DesktopPaddlePageReader(directory, profile)
+    } ?: if (profileId == MangaArtifacts.lineProfileId) {
         verifyArtifacts(directory, MangaArtifacts.lineFiles, VisionArtifact::filename)
         DesktopNativeLibraries.load("hearth_desktop_ocr")
         MangaLinePageReader(directory.resolve(MangaArtifacts.lineDetector.filename),
@@ -55,6 +61,7 @@ class DesktopMangaOcr(directory: Path,profileId: String?=null) : AutoCloseable, 
             rejectsRetiredHandle { ComicNative.detect(0,intArrayOf(0),1,1) }
             rejectsRetiredHandle { ComicNative.inpaint(0,intArrayOf(0),1,1,intArrayOf(0,0,1)) }
             rejectsRetiredHandle { JapaneseNative.recognize(0,intArrayOf(0),1,1) }
+            rejectsRetiredHandle { PaddleNative.recognize(0,intArrayOf(0),1,1,640) }
             MangaLinePageReader.verifyNativeContract()
         }
         private fun verifyArtifacts(directory: Path, artifacts: List<VisionArtifact>, relativePath: (VisionArtifact) -> String) {
@@ -71,6 +78,42 @@ class DesktopMangaOcr(directory: Path,profileId: String?=null) : AutoCloseable, 
             return digest.digest().joinToString("") {"%02x".format(it)}
         }
     }
+}
+
+private class DesktopPaddlePageReader(directory: Path, private val profile: PaddleProfile) : PageOcrReader {
+    private val recognizer = PaddleRecognizer(
+        directory.resolve(PaddleArtifacts.detector.installedFilename).toFile(),
+        directory.resolve(profile.recognizer.installedFilename).toFile(),
+        readDictionary(),
+    )
+
+    private fun readDictionary(): List<String> {
+        val bytes = javaClass.getResourceAsStream("/ocr/${profile.id}.json")?.use { it.readNBytes(256_001) }
+            ?: error("Packaged PaddleOCR dictionary is missing: ${profile.id}")
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        check(bytes.size <= 256_000 && hash == profile.dictionarySha256) { "Packaged PaddleOCR dictionary checksum failed" }
+        return Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonArray.map { it.jsonPrimitive.content }
+    }
+
+    override fun recognize(pixels: IntArray, width: Int, height: Int, progress: PageOcrProgress): List<PageText> {
+        if (!progress.isCurrent()) return emptyList()
+        progress.stage(PageOcrStage.RECOGNITION)
+        val lines = recognizer.recognize(pixels, width, height, 640)
+        if (!progress.isCurrent()) return emptyList()
+        check(lines.size <= 64) { "Page exceeds 64 text regions. Draw a smaller area." }
+        val result = lines.map { line ->
+            val bounds = OcrRect(line.x, line.y, line.width, line.height)
+            check(bounds.x >= 0 && bounds.y >= 0 && bounds.width > 0 && bounds.height > 0 &&
+                bounds.right <= width && bounds.bottom <= height) { "PaddleOCR returned a line outside the image" }
+            PageText(OcrRegion(bounds, line.confidence), OcrText.logical(line.text, profile.id == "arabic"))
+        }.filter { it.text.isNotBlank() }.distinctBy { it.region.bounds }
+        progress.detected(result.map { it.region })
+        progress.recognized(result)
+        return result
+    }
+
+    override fun cancel() = recognizer.cancel()
+    override fun close() = recognizer.close()
 }
 private class DesktopMangaInpainter(model: Path): MangaPageInpainter {
     private val handle=AtomicLong(ComicNative.createInpainter(model.toAbsolutePath().toString().toByteArray(Charsets.UTF_8)))

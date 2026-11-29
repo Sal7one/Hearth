@@ -57,7 +57,7 @@ internal object HomeCopy {
         HomeFeature(
             id = "reading",
             title = "Screen translation",
-            description = "Read Japanese manga over another app, or connect website text through the browser.",
+            description = "Translate game subtitles, apps, images, and manga.",
             available = Availability.DESKTOP,
             art = HearthArt.SCREEN,
             destination = DesktopScreen.READING,
@@ -65,7 +65,7 @@ internal object HomeCopy {
         HomeFeature(
             id = "integration",
             title = "OBS & other apps",
-            description = "Browser Source for OBS, plus a local API any app can call.",
+            description = "Read an OBS source, stream captions, or connect another app.",
             available = Availability.DESKTOP,
             art = null,
             destination = DesktopScreen.INTEGRATIONS,

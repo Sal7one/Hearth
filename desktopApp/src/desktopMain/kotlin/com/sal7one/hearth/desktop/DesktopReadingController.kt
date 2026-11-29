@@ -62,17 +62,26 @@ internal class DesktopReadingController(
         return readImage(image, state.value.crop ?: OcrRect(0,0,image.width,image.height), directory, translate, profileId, sourceLanguage)
     }
     /** Screen frames use the same resident reader and translator as imported pages. No frame queue is retained. */
-    fun readFrame(image: BufferedImage, directory: Path, translate: Boolean, profileId: String?=null, sourceLanguage: String="ja"): Job? {
+    fun readFrame(
+        image: BufferedImage, directory: Path, translate: Boolean, profileId: String? = null,
+        sourceLanguage: String = "ja", area: OcrRect = OcrRect(0, 0, image.width, image.height),
+        name: String = "Selected screen region",
+    ): Job? {
         require(image.width in 1..2048 && image.height in 1..2048) { "Screen frame exceeds the 2048-pixel OCR bound" }
-        return readImage(image, OcrRect(0,0,image.width,image.height), directory, translate, profileId, sourceLanguage, "Selected screen region")
+        require(area.x >= 0 && area.y >= 0 && area.width > 0 && area.height > 0 &&
+            area.right <= image.width && area.bottom <= image.height) { "The reading area must fit the frame" }
+        return readImage(image, area, directory, translate, profileId, sourceLanguage, name)
     }
     private fun readImage(image: BufferedImage, area: OcrRect, directory: Path, translate: Boolean, profileId: String?,
         sourceLanguage: String, name: String?=null): Job? {
         require(sourceLanguage in readingModelLanguages(profileId)) { "The selected reader does not support $sourceLanguage" }
         val settings=config.value.copy(sourceLanguage=sourceLanguage,speech=null,voice=null)
         return replace { token ->
-            if(name != null) mutable.value=DesktopReadingState(image=image,name=name,busy=true)
-            mutable.update {it.copy(busy=true,phase="Loading manga models…",regions=emptyList(),text=emptyList(),translations=emptyMap(),error=null,ocrElapsedMs=null)}
+            if (name != null) {
+                val crop = area.takeUnless { it == OcrRect(0, 0, image.width, image.height) }
+                mutable.value = DesktopReadingState(image = image, name = name, crop = crop, busy = true)
+            }
+            mutable.update {it.copy(busy=true,phase="Preparing OCR models…",regions=emptyList(),text=emptyList(),translations=emptyMap(),error=null,ocrElapsedMs=null)}
             if(readerPath!=directory || readerProfile!=profileId || reader==null) {
                 releaseReader()
                 withContext(Dispatchers.IO+NonCancellable) {

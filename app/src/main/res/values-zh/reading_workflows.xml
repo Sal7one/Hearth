@@ -7,4 +7,11 @@
     <string name="reading_passthrough">允许点击和滚动穿透</string>
     <string name="reading_passthrough_help">小锁按钮始终可用。解锁后可移动控制柄、选择译文或打开控制面板。</string>
     <string name="reading_capture_limits">需要屏幕共享和悬浮窗权限，不需要无障碍服务、相机或麦克风。无法翻译受保护的视频、银行页面或禁止截图的应用。</string>
+    <string name="reading_live_title">实时字幕</string>
+    <string name="reading_live_help">在屏幕字幕周围划出一小块区域。字幕条会随文字变化更新。</string>
+    <string name="reading_live_select">划出字幕区域</string>
+    <string name="reading_live_refresh">刷新字幕</string>
+    <string name="reading_live_watching">正在监测字幕</string>
+    <string name="reading_live_smaller_area">请在字幕周围划出更小的区域，高度不超过屏幕的一半。</string>
+    <string name="reading_translator_compatible">支持当前语言组合</string>
 </resources>

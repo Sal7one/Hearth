@@ -1,4 +1,5 @@
 #include "paddle_ocr.h"
+#include "model_path.h"
 #include "../onnx/include/onnxruntime/onnxruntime_c_api.h"
 #include <atomic>
 #include <array>
@@ -24,7 +25,8 @@ struct PaddleOcr::Impl {
         // No spinning while the camera is idle; preserve battery between analyses.
         check(api()->AddSessionConfigEntry(options,"session.intra_op.allow_spinning","0"));
         check(api()->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&memory));check(api()->CreateRunOptions(&run));
-        check(api()->CreateSession(env,d.c_str(),options,&det));check(api()->CreateSession(env,r.c_str(),options,&rec));
+        check(api()->CreateSession(env,nativeModelPath(d).c_str(),options,&det));
+        check(api()->CreateSession(env,nativeModelPath(r).c_str(),options,&rec));
     }
     std::vector<float> infer(OrtSession* session,std::vector<float>& data,int w,int h,std::vector<int64_t>& dims) {
         if(cancelled.load())throw std::runtime_error("OCR cancelled");

@@ -65,3 +65,37 @@ was controlled during automated validation.
 
 For image uploads, live PCM audio, external-app requests and browser-extension
 pairing, see the [integration protocol guide](../desktop-integration/README.md).
+
+## Read and translate video text from OBS
+
+Use an OBS capture input when you want to translate subtitles or other text already
+in the picture. The audio caption browser source above can run separately.
+
+1. In OBS, open **Tools → WebSocket Server Settings**. Enable the WebSocket server.
+   Check its port and password.
+2. In Hearth, open **Screen translation → OBS input**. Choose an OCR reader for the source
+   script, such as **Latin** for English or **Arabic** for Arabic. Choose the
+   source language, translator, and output language. Turn off **Translate** if
+   you want the recognized text.
+3. Enter the local port and password and select **Find OBS
+   inputs**. Choose the capture input. Use **Read bottom third** for subtitles
+   near the bottom of the picture, then select **Watch OBS input**.
+   **Read one frame** opens a still image with its OCR and translation in Hearth.
+4. Turn on **Send live text to OBS**. Start the server in Hearth's
+   **Integrations**, then copy the browser link from the reader or Integrations. Paste it into a separate OBS
+   Browser source. Set the browser dimensions to the capture input's aspect ratio,
+   and give it the same size and position on the canvas. Crop or transform both
+   sources together when you need a different layout.
+5. To clear screen text from OBS, turn off sharing, pause or stop the reader, or
+   stop the Hearth integration. If you restart the integration, copy its new link.
+
+Hearth connects to OBS on this computer. The password lives in the setup form for
+that visit. The screen text browser source receives the latest positioned text
+through a separate read-only link. It contains no screenshot, API token or audio
+caption data. The OBS capture client requests individual inputs and leaves out OBS
+Browser sources to avoid capturing its own output.
+
+For video outside OBS, choose **Live subtitles → Select screen area** and draw a
+small box around the subtitles. **Translate a page** waits for a steady screen
+area, and **Images & manga** opens a file. Live checks sample pixels in each detected region, so a
+moving picture can still obscure a subtitle or cause OCR to miss a changing line.

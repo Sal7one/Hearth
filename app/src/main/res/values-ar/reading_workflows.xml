@@ -7,4 +7,11 @@
     <string name="reading_passthrough">السماح بمرور اللمس والتمرير</string>
     <string name="reading_passthrough_help">يبقى زر القفل الصغير متاحًا. افتحه لتحريك الأداة أو تحديد النص المترجم أو فتح عناصر التحكم.</string>
     <string name="reading_capture_limits">اسمح بمشاركة الشاشة والظهور فوق التطبيقات. لا تحتاج إلى خدمة تسهيل استخدام أو كاميرا أو ميكروفون. لا يمكن ترجمة الفيديو المحمي أو شاشات البنوك أو التطبيقات التي تمنع لقطات الشاشة.</string>
+    <string name="reading_live_title">ترجمة مرئية مباشرة</string>
+    <string name="reading_live_help">ارسم منطقة ضيقة حول النص الظاهر في الفيديو. يتحدّث شريط الترجمة عند تغيّر النص.</string>
+    <string name="reading_live_select">ارسم منطقة الترجمة</string>
+    <string name="reading_live_refresh">حدّث الترجمة</string>
+    <string name="reading_live_watching">جاري رصد النص على الشاشة</string>
+    <string name="reading_live_smaller_area">ارسم منطقة أقصر حول النص، بارتفاع لا يتجاوز نصف الشاشة.</string>
+    <string name="reading_translator_compatible">متوافق مع اللغتين المختارتين</string>
 </resources>

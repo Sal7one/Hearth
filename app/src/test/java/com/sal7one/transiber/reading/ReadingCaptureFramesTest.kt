@@ -85,4 +85,16 @@ class ReadingCaptureFramesTest {
             ReadingCaptureFrames.copyOpaqueArgb(bytes,1,2,8,4))
     }
 
+    @Test fun croppedCaptureReadsOnlyTheSelectedPixelsAcrossPaddedRows() {
+        val bytes = ByteBuffer.allocateDirect(28).apply {
+            order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            put(byteArrayOf(1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 99, 99, 99, 99,
+                4, 0, 0, 0, 5, 0, 0, 0, 6, 0, 0, 0))
+            position(7)
+        }
+        assertArrayEquals(intArrayOf(0xff020000.toInt(), 0xff030000.toInt(), 0xff050000.toInt(), 0xff060000.toInt()),
+            ReadingCaptureFrames.copyOpaqueArgb(bytes, 3, 2, 16, 4, PixelCrop(1, 0, 3, 2)))
+        assertEquals(7, bytes.position())
+    }
+
 }

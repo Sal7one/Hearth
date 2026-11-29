@@ -2,6 +2,7 @@ package com.sal7one.transiber.reading
 
 import com.sal7one.transiber.ocr.PixelCrop
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 
 /** Classifies actual RGBA buffers while a newly attached projection surface warms up. */
@@ -57,14 +58,22 @@ internal class ReadingCaptureFrames {
     }
     companion object {
         /** Image planes may end immediately after the last actual pixel, before row padding. */
-        fun copyOpaqueArgb(buffer: ByteBuffer,width: Int,height: Int,rowStride: Int,pixelStride: Int): IntArray {
+        fun copyOpaqueArgb(buffer: ByteBuffer,width: Int,height: Int,rowStride: Int,pixelStride: Int,
+            crop: PixelCrop = PixelCrop(0, 0, width, height)): IntArray {
             require(width>0 && height>0 && pixelStride==4 && rowStride>=width*pixelStride)
             require((height-1).toLong()*rowStride+(width-1).toLong()*pixelStride+3<buffer.limit())
-            return IntArray(width*height) {index ->
-                val offset=(index/width)*rowStride+(index%width)*pixelStride
-                (0xff shl 24) or ((buffer.get(offset).toInt() and 255) shl 16) or
-                    ((buffer.get(offset+1).toInt() and 255) shl 8) or (buffer.get(offset+2).toInt() and 255)
+            require(crop.left>=0 && crop.top>=0 && crop.right<=width && crop.bottom<=height && crop.width>0 && crop.height>0)
+            val rgba=buffer.duplicate().order(ByteOrder.BIG_ENDIAN)
+            val pixels=IntArray(crop.width*crop.height)
+            var dest=0
+            for(y in crop.top until crop.bottom) {
+                var offset=y*rowStride+crop.left*4
+                repeat(crop.width) {
+                    pixels[dest++]=0xff000000.toInt() or (rgba.getInt(offset) ushr 8)
+                    offset+=4
+                }
             }
+            return pixels
         }
     }
 

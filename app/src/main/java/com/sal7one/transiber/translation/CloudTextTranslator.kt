@@ -2,6 +2,7 @@ package com.sal7one.transiber.translation
 
 import com.sal7one.common_jni.speech.TranslationDirection
 import com.sal7one.common_jni.translation.CancellableTextTranslator
+import com.sal7one.common_jni.translation.EmptyTranslationOutputException
 import com.sal7one.transiber.byok.ByokPolicy
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
@@ -76,13 +77,18 @@ internal class CloudTextTranslator(
         languages.targetLanguages.filter { to -> languages.supports(from, to) && from != to }.map { TranslationDirection(from, it) }
     }.toSet()
     override suspend fun translate(text: String, direction: TranslationDirection): String {
-        val request = CloudTranslationProtocol.translateRequest(connection, text, direction.source, direction.target, languages)
+        return translateTexts(listOf(text), direction).single().also {
+            if (it.isBlank()) throw EmptyTranslationOutputException("${connection.provider.label} returned empty translation")
+        }
+    }
+
+    suspend fun translateTexts(texts: List<String>, direction: TranslationDirection): List<String> {
+        val request = CloudTranslationProtocol.translateTextRequest(connection, texts, direction.source, direction.target, languages)
         val raw = transport.execute(request, connection.key)
-        val parsed = CloudTranslationProtocol.parseTranslation(connection.provider, raw)
-        val translated = if (connection.provider == TextTranslationProvider.GOOGLE)
-            androidx.core.text.HtmlCompat.fromHtml(parsed, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
-        else parsed
-        return translated.also { check(it.isNotBlank()) { "${connection.provider.label} returned empty translation" } }
+        val translated = CloudTranslationProtocol.parseTranslationTexts(connection.provider, raw, texts.size)
+        return if (connection.provider == TextTranslationProvider.GOOGLE) translated.map {
+            androidx.core.text.HtmlCompat.fromHtml(it, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        } else translated
     }
     override fun cancel() = transport.close()
     override fun close() = transport.close()

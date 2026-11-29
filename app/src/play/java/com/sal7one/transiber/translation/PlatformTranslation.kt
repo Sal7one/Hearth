@@ -43,18 +43,24 @@ object PlatformTranslation {
         private val cancelled = AtomicBoolean(false)
         private var client: Translator? = null
         private var pair: TranslationDirection? = null
+        private var checkedPacks = -1L
         override suspend fun translate(text: String, direction: TranslationDirection): String {
             check(!cancelled.get()) { "ML Kit translation cancelled" }
             require(direction in directions) { "ML Kit does not support ${direction.source} → ${direction.target}" }
-            val missing = setOf(direction.source, direction.target) - installed()
-            check(missing.isEmpty()) { "Download ML Kit language packs in Models: ${missing.joinToString()}. Original text is preserved." }
+            val packVersion = packs.revision.value
+            if (direction != pair || checkedPacks != packVersion) {
+                val missing = mlKitRequiredPacks(direction.source, direction.target, languages) - installed()
+                check(missing.isEmpty()) { "Download ML Kit language packs in Models: ${missing.joinToString()}. Original text is preserved." }
+                checkedPacks = packVersion
+            }
             check(!cancelled.get()) { "ML Kit translation cancelled" }
             if (pair != direction) {
                 client?.close()
                 client = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(sdk(direction.source)).setTargetLanguage(sdk(direction.target)).build())
                 pair = direction
             }
-            val translated = checkNotNull(client).translate(text).waitFor()
+            val translated = try { checkNotNull(client).translate(text).waitFor() }
+            catch (error: Exception) { checkedPacks = -1; throw error }
             check(!cancelled.get()) { "ML Kit translation cancelled" }
             return translated.also { check(it.isNotBlank()) { "ML Kit returned empty translation" } }
         }

@@ -10,6 +10,37 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 
 class DesktopMangaOcrTest {
+    @Test fun pinnedDesktopPaddleReadsEnglishAndArabic() {
+        val models = System.getenv("HEARTH_PADDLE_MODELS")
+        assumeTrue("Set HEARTH_PADDLE_MODELS to the verified detector and recognizers", models != null)
+        val folder = Files.createTempDirectory("hearth-paddle-native")
+        try {
+            DesktopNativeLibraries.configure(folder)
+            val phrases = listOf("paddle-latin" to "This is a test", "paddle-arabic" to "مرحبا بكم")
+            for ((profile, phrase) in phrases) {
+                val image = java.awt.image.BufferedImage(490, 90, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                image.createGraphics().run {
+                    color = java.awt.Color.WHITE
+                    fillRect(0, 0, image.width, image.height)
+                    color = java.awt.Color.BLACK
+                    font = java.awt.Font("SansSerif", java.awt.Font.PLAIN, 44)
+                    setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+                    drawString(phrase, 20, 63)
+                    dispose()
+                }
+                val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+                DesktopMangaOcr(Path.of(requireNotNull(models)), profile).use { reader ->
+                    repeat(3) { pass ->
+                        val start = System.nanoTime()
+                        val result = reader.recognize(pixels, image.width, image.height, object : PageOcrProgress {})
+                        assertEquals(phrase, result.joinToString(" ") { it.text })
+                        println("PADDLE $profile pass=$pass ocr_ms=${(System.nanoTime() - start) / 1_000_000}")
+                    }
+                }
+            }
+        } finally { folder.toFile().deleteRecursively() }
+    }
+
     @Test fun nativeContractsRejectInvalidModelsPixelsAndRetiredHandles() {
         assumeTrue("Stage the host OCR helper first", DesktopMangaOcr.runtimeIssue() == null)
         val folder = Files.createTempDirectory("hearth-ocr-contract")

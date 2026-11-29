@@ -16,12 +16,12 @@ import kotlin.test.*
 @OptIn(ExperimentalComposeUiApi::class)
 class DesktopObsIntegrationTest {
     @Test fun connectionReadinessNeverPretendsCaptionsOrObsAreConnected() {
-        val connected = integrationsState(DesktopUiState(integration = IntegrationView("http://127.0.0.1:12345", "$URL#private")))
+        val connected = integrationsState(DesktopUiState(integration = IntegrationView("http://127.0.0.1:12345", "$URL#private", "$URL/regions/#regions")))
         assertTrue(connected.running)
         assertEquals("No active captions", connected.captionStatus)
         assertTrue(connected.captionDetail.contains("Open Captions"))
         assertFalse(connected.captionStatus.contains("shared", ignoreCase = true))
-        val audio = integrationsState(DesktopUiState(integration = IntegrationView("http://127.0.0.1:12345", "$URL#private"),
+        val audio = integrationsState(DesktopUiState(integration = IntegrationView("http://127.0.0.1:12345", "$URL#private", "$URL/regions/#regions"),
             input = WorkspaceInput.SYSTEM_AUDIO, snapshot = PipelineSnapshot("audio", PipelineStatus.RUNNING)))
         assertEquals("Audio session running", audio.captionStatus)
         val text = integrationsState(DesktopUiState(input = WorkspaceInput.TEXT, snapshot = PipelineSnapshot("text", PipelineStatus.RUNNING)))

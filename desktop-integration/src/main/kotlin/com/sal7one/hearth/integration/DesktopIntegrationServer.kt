@@ -5,8 +5,10 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.*
 import java.io.IOException
 import java.net.InetAddress
@@ -64,6 +66,10 @@ class DesktopIntegrationServer(
     private var temporaryDirectory: Path? = null
     private val overlayCapability = token()
     private val overlayCookie = token()
+    private val regionCapability = token()
+    private val regionCookie = token()
+    private data class RegionSnapshot(val revision: Long = 0, val json: String = "null")
+    private val regionFrame = MutableStateFlow(RegionSnapshot())
 
     /** Copy explicitly for external applications. Never put this write-capable token in an OBS URL. */
     val apiToken: String = token()
@@ -72,6 +78,14 @@ class DesktopIntegrationServer(
     val baseUrl: String get() = "http://127.0.0.1:$port"
     /** The fragment is a separate read-only caption capability; fragments are not HTTP request paths. */
     val overlayUrl: String get() = "$baseUrl/overlay/#$overlayCapability"
+    val regionOverlayUrl: String get() = "$baseUrl/overlay/regions/#$regionCapability"
+
+    fun showRegions(frame: RegionOverlayFrame?) {
+        val json = frame?.json()?.toString() ?: "null"
+        regionFrame.update { previous ->
+            if (previous.json == json) previous else RegionSnapshot(previous.revision + 1, json)
+        }
+    }
 
     init {
         require(requestedPort in 0..65535) { "Invalid integration port" }
@@ -237,6 +251,16 @@ class DesktopIntegrationServer(
                 path == "/overlay/" || path == "/overlay" -> { method(exchange, "GET"); noQuery(exchange); send(exchange, 200, OverlayPage.html, "text/html; charset=utf-8") }
                 path == "/overlay/app.js" -> { method(exchange, "GET"); noQuery(exchange); send(exchange, 200, OverlayPage.javascript, "text/javascript; charset=utf-8") }
                 path == "/overlay/connect" -> connectOverlay(exchange)
+                path == "/overlay/regions/" -> {
+                    method(exchange, "GET"); noQuery(exchange)
+                    send(exchange, 200, RegionOverlayPage.html, "text/html; charset=utf-8")
+                }
+                path == "/overlay/regions/app.js" -> {
+                    method(exchange, "GET"); noQuery(exchange)
+                    send(exchange, 200, RegionOverlayPage.javascript, "text/javascript; charset=utf-8")
+                }
+                path == "/overlay/regions/connect" -> connectOverlay(exchange, regions = true)
+                path == "/overlay/regions/frame" -> regionSnapshot(exchange)
                 path == "/overlay/events" -> {
                     method(exchange, "GET"); noQuery(exchange); overlayAuthentication(exchange)
                     deadline.cancel(false); stream(exchange, null)
@@ -588,20 +612,44 @@ class DesktopIntegrationServer(
         if (values.size != 1 || !secretEquals(values.single(), "Bearer $apiToken")) throw HttpFailure(401, "Bearer authentication required")
     }
 
-    private fun connectOverlay(exchange: HttpExchange) {
+    private fun connectOverlay(exchange: HttpExchange, regions: Boolean = false) {
         method(exchange, "POST"); noQuery(exchange)
         val objectValue = jsonBody(exchange, 1_024)
         require(objectValue.keys == setOf("token")) { "Expected the read-only overlay capability" }
         val supplied = objectValue["token"]?.jsonPrimitive?.content.orEmpty()
-        if (!secretEquals(supplied, overlayCapability)) throw HttpFailure(401, "Overlay capability is invalid")
-        exchange.responseHeaders.add("Set-Cookie", "hearth_overlay=$overlayCookie; HttpOnly; SameSite=Strict; Path=/overlay/; Max-Age=43200")
+        val capability = if (regions) regionCapability else overlayCapability
+        if (!secretEquals(supplied, capability)) throw HttpFailure(401, "Overlay capability is invalid")
+        val cookie = if (regions) "hearth_regions=$regionCookie; Path=/overlay/regions/" else "hearth_overlay=$overlayCookie; Path=/overlay/"
+        exchange.responseHeaders.add("Set-Cookie", "$cookie; HttpOnly; SameSite=Strict; Max-Age=43200")
         json(exchange, 200, buildJsonObject { put("connected", true); put("readOnly", true) })
     }
 
-    private fun overlayAuthentication(exchange: HttpExchange) {
+    private fun overlayAuthentication(exchange: HttpExchange, regions: Boolean = false) {
+        val name = if (regions) "hearth_regions" else "hearth_overlay"
+        val secret = if (regions) regionCookie else overlayCookie
         val cookies = exchange.requestHeaders["Cookie"].orEmpty().flatMap { it.split(';') }
-            .map { it.trim().split('=', limit = 2) }.filter { it.size == 2 && it[0] == "hearth_overlay" }
-        if (cookies.size != 1 || !secretEquals(cookies.single()[1], overlayCookie)) throw HttpFailure(401, "Connect an OBS overlay first")
+            .map { it.trim().split('=', limit = 2) }.filter { it.size == 2 && it[0] == name }
+        if (cookies.size != 1 || !secretEquals(cookies.single()[1], secret)) throw HttpFailure(401, "Connect an OBS overlay first")
+    }
+
+    private fun regionSnapshot(exchange: HttpExchange) {
+        method(exchange, "GET")
+        overlayAuthentication(exchange, regions = true)
+        val after = query(exchange, setOf("after"))["after"]?.let {
+            it.toLongOrNull()?.takeIf { value -> value >= 0 } ?: throw HttpFailure(400, "Invalid region revision")
+        }
+        if (after == regionFrame.value.revision) {
+            if (!streamSlots.tryAcquire()) throw HttpFailure(429, "At most four event streams may be open")
+            try {
+                // A slow browser only receives the latest frame. Holding each request briefly also frees abandoned slots.
+                runBlocking { withTimeoutOrNull(2_000) { regionFrame.first { it.revision != after } } }
+            } finally {
+                streamSlots.release()
+            }
+        }
+        val snapshot = regionFrame.value
+        exchange.responseHeaders.set("X-Hearth-Region-Revision", snapshot.revision.toString())
+        send(exchange, 200, snapshot.json, "application/json; charset=utf-8")
     }
 
     private fun stream(exchange: HttpExchange, session: String?, source: IntegrationEvents = events,

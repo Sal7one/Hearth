@@ -59,6 +59,7 @@ internal data class ReadingOverlayUiState(
     val boxBackgroundArgb: Int = 0xfff8fafc.toInt(),
     val boxTextArgb: Int = 0xff1f2937.toInt(),
     val boxOpacity: Int = 95,
+    val liveAvailable: Boolean = false,
 )
 
 internal data class ReadingOverlayCallbacks(
@@ -229,7 +230,13 @@ internal class ReadingOverlayHandle(
             text = if (state.paused) "Ⅱ" else "⠿"
             setTextColor(if (state.paused) palette.paused else palette.muted)
         }
-        primaryButton.text = text(if (state.working) R.string.reading_overlay_reading else R.string.reading_overlay_translate)
+        val action = when {
+            state.working -> R.string.reading_overlay_reading
+            state.mode == "live" && !state.selectedArea -> R.string.reading_live_select
+            state.mode == "live" -> R.string.reading_live_refresh
+            else -> R.string.reading_overlay_translate
+        }
+        primaryButton.text = text(action)
         primaryButton.isEnabled = !state.working
         compactTranslate.isEnabled = !state.working
         primaryButton.visibility = if (state.compactHandle) GONE else VISIBLE
@@ -239,7 +246,7 @@ internal class ReadingOverlayHandle(
         visibilityButton.isSelected = state.translationsVisible
         visibilityButton.contentDescription = text(if (state.translationsVisible)
             R.string.reading_style_hide_translation else R.string.reading_style_show_translation)
-        compactTranslate.text = if (state.working) "…" else "↻"
+        compactTranslate.text = if (state.working) "…" else if (state.mode == "live" && !state.selectedArea) "⌖" else "↻"
         if (error != null) compactTranslate.text = "!"
         compactTranslate.background = palette.ripple(if (error == null) palette.accent else palette.dangerSurface, 14)
         compactTranslate.setTextColor(if (error == null) palette.onAccent else palette.danger)
@@ -247,12 +254,16 @@ internal class ReadingOverlayHandle(
         statusText.text = error ?: text(when {
             state.working -> R.string.reading_overlay_reading
             state.paused -> R.string.reading_overlay_paused
+            state.mode == "live" && state.selectedArea -> R.string.reading_live_watching
+            state.mode == "live" -> R.string.reading_live_select
             state.mode == "manual" -> R.string.reading_overlay_manual_status
             else -> R.string.reading_overlay_auto_status
         })
         statusText.contentDescription = statusText.text
         dragTarget.contentDescription = text(R.string.reading_overlay_move_status, statusText.text)
-        val refreshDescription = if (error == null) text(R.string.reading_overlay_translate_status, statusText.text)
+        val refreshDescription = if (error == null) {
+            if (state.mode == "live") text(action) else text(R.string.reading_overlay_translate_status, statusText.text)
+        }
             else text(R.string.reading_overlay_retry_error, error)
         compactTranslate.contentDescription = refreshDescription
         primaryButton.contentDescription = refreshDescription
@@ -284,6 +295,8 @@ internal class ReadingOverlayControls(
     private val visibilitySwitch: Switch
     private val originalSwitch: Switch
     private val pageMode: Button
+    private val liveMode: Button
+    private val wholeScreenButton: Button
     private val manualMode: Button
     private val textSize: SeekBar
     private val textSizeLabel: TextView
@@ -375,8 +388,9 @@ internal class ReadingOverlayControls(
         controlsPage.addView(sectionLabel(R.string.reading_overlay_area))
         selectedAreaText = palette.label("", 13f)
         controlsPage.addView(selectedAreaText, spaced(bottom = 6))
+        wholeScreenButton = palette.button(text(R.string.reading_overlay_whole_screen), callbacks.wholePage)
         controlsPage.addView(buttonRow(palette.button(text(R.string.reading_overlay_select_area), callbacks.selectArea),
-            palette.button(text(R.string.reading_overlay_whole_screen), callbacks.wholePage)), spaced(bottom = 12))
+            wholeScreenButton), spaced(bottom = 12))
         controlsPage.addView(sectionLabel(R.string.reading_exclusions_title))
         excludedAreaText = palette.label("", 13f)
         controlsPage.addView(excludedAreaText, spaced(bottom = 6))
@@ -391,6 +405,8 @@ internal class ReadingOverlayControls(
         pageMode = palette.button(text(R.string.reading_overlay_after_change), { callbacks.mode("page") })
         manualMode = palette.button(text(R.string.reading_overlay_on_tap), { callbacks.mode("manual") })
         automation.addView(buttonRow(pageMode, manualMode), spaced(bottom = 10))
+        liveMode = palette.button(text(R.string.reading_live_title), { callbacks.mode("live") })
+        automation.addView(liveMode, spaced(bottom = 10))
         settleLabel = palette.label("", 13f)
         automation.addView(settleLabel)
         settle = slider(500, 2500, 100) { callbacks.settleMs(it.toLong()) }
@@ -470,18 +486,29 @@ internal class ReadingOverlayControls(
                 statusText.text = text(if (value.working) R.string.reading_overlay_reading else R.string.reading_overlay_ready)
             }
             statusText.setTextColor(if (error == null) palette.muted else palette.danger)
-            primaryButton.text = text(if (value.working) R.string.reading_overlay_reading else R.string.reading_overlay_translate)
+            primaryButton.text = text(when {
+                value.working -> R.string.reading_overlay_reading
+                value.mode == "live" && !value.selectedArea -> R.string.reading_live_select
+                value.mode == "live" -> R.string.reading_live_refresh
+                else -> R.string.reading_overlay_translate
+            })
             primaryButton.isEnabled = !value.working
             pauseButton.text = text(if (value.paused) R.string.reading_overlay_resume else R.string.reading_overlay_pause)
             pauseButton.isSelected = value.paused
-            pauseButton.visibility = if (value.mode == "page") VISIBLE else GONE
-            val opaqueReplacement = value.appearanceSettings().opaqueReplacementActive
-            passThrough.isChecked = value.passThrough
-            passThrough.isEnabled = true
+            pauseButton.visibility = if (value.mode != "manual") VISIBLE else GONE
+            val live = value.mode == "live"
+            val opaqueReplacement = !live && value.appearanceSettings().opaqueReplacementActive
+            passThrough.isChecked = live || value.passThrough
+            passThrough.isEnabled = !live
             replacementTouchNote.visibility = if (opaqueReplacement) VISIBLE else GONE
             visibilitySwitch.isChecked = value.translationsVisible
             originalSwitch.isChecked = value.showOriginal
-            selectedAreaText.text = text(if (value.selectedArea) R.string.reading_overlay_selected_area else R.string.reading_overlay_full_screen)
+            selectedAreaText.text = text(when {
+                value.selectedArea -> R.string.reading_overlay_selected_area
+                value.mode == "live" -> R.string.reading_live_select
+                else -> R.string.reading_overlay_full_screen
+            })
+            wholeScreenButton.visibility = if (value.mode == "live") GONE else VISIBLE
             excludedAreaText.text = when {
                 value.inactiveExcludedAreas > 0 -> text(R.string.reading_exclusions_inactive, value.excludedAreas, value.inactiveExcludedAreas)
                 value.excludedAreas > 0 -> text(R.string.reading_exclusions_count, value.excludedAreas, MAX_MOTION_EXCLUSIONS)
@@ -492,6 +519,8 @@ internal class ReadingOverlayControls(
             clearExclusionsButton.isEnabled = value.excludedAreas > 0
             styleSelected(pageMode, value.mode == "page")
             styleSelected(manualMode, value.mode == "manual")
+            liveMode.visibility = if (value.liveAvailable) VISIBLE else GONE
+            styleSelected(liveMode, value.mode == "live")
             settle.isEnabled = value.mode == "page"
             scan.isEnabled = value.mode == "page"
             cooldown.isEnabled = value.mode == "page"

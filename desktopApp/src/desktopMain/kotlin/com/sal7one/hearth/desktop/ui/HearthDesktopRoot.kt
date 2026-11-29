@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import com.sal7one.hearth.desktop.DesktopModelController
 import com.sal7one.hearth.desktop.DesktopReadingController
 import com.sal7one.hearth.desktop.DesktopScreenReadingController
+import com.sal7one.hearth.desktop.frameReadingArea
 import com.sal7one.hearth.desktop.platform.DesktopScreenCapture
 import com.sal7one.hearth.desktop.ui.screens.reading.ScreenReadingWindow
 import com.sal7one.hearth.desktop.selectedReadingModel
@@ -59,6 +60,7 @@ import com.sal7one.hearth.desktop.ui.screens.connections.connectionsState
 import com.sal7one.hearth.desktop.ui.screens.conversation.ConversationScreen
 import com.sal7one.hearth.desktop.ui.screens.camera.CameraScreen
 import com.sal7one.hearth.desktop.ui.screens.reading.ReadingScreen
+import com.sal7one.hearth.desktop.ui.screens.reading.ReadingWorkflow
 import com.sal7one.hearth.desktop.ui.screens.integrations.IntegrationsActions
 import com.sal7one.hearth.desktop.ui.screens.integrations.IntegrationsScreen
 import com.sal7one.hearth.desktop.ui.screens.integrations.integrationsState
@@ -136,7 +138,10 @@ internal fun HearthDesktopRoot(
     var readingModelId by remember { mutableStateOf(selectedReadingModel(initialUi)) }
     var savedReadingSource by remember { mutableStateOf(initialUi["reading-source"] ?: "ja") }
     val readingSources = readingModelLanguages(readingModelId)
-    val readingSource = savedReadingSource.takeIf { it in readingSources } ?: "ja"
+    val readingSource = savedReadingSource.takeIf { it in readingSources } ?: readingSources.first()
+    var readingWorkflow by remember { mutableStateOf(ReadingWorkflow.restore(initialUi)) }
+    var showBrowserIntegrationFirst by remember { mutableStateOf(false) }
+    var shareScreenWithObs by remember { mutableStateOf(false) }
     var readingPollMs by remember { mutableStateOf(initialUi["reading-screen-poll-ms"]?.toLongOrNull()?.takeIf {it in setOf(1000L,2000L,5000L)} ?: 2000L) }
     val screenReading=remember(reading,readingPollMs) {DesktopScreenReadingController(reading,scope,DesktopScreenCapture::capture,readingPollMs)}
     val screenReadingState by screenReading.state.collectAsState()
@@ -158,6 +163,16 @@ internal fun HearthDesktopRoot(
     val config by controller.config.collectAsState()
     val readingState by reading.state.collectAsState()
     val workspace by controller.state.collectAsState()
+    LaunchedEffect(workspace.integration, screenReadingState.presented, shareScreenWithObs) {
+        val page = screenReadingState.presented.takeIf { shareScreenWithObs }
+        val frame = page?.image?.let { image ->
+            com.sal7one.hearth.integration.RegionOverlayFrame(image.width, image.height,
+                page.translations.map { (bounds, text) ->
+                    com.sal7one.hearth.integration.RegionOverlayLabel(bounds, text.take(12_000))
+                })
+        }
+        controller.showObsRegions(frame)
+    }
     LaunchedEffect(config.speech,config.translation,config.voice) {
         val selected=listOfNotNull(config.speech,config.translation,config.voice)
         if (selected.any { route ->
@@ -181,7 +196,7 @@ internal fun HearthDesktopRoot(
 
     val installed = remember(installations) { installations.values.count { it.ready } }
     val screenSetup=listOf(readingModelId,models.verifiedSelection(readingModelId)?.modelPath,
-        readingTranslate,readingSource,config.translation,config.targetLanguage)
+        readingTranslate,readingSource,config.translation,config.targetLanguage,readingWorkflow)
     var watchedSetup by remember {mutableStateOf<List<Any?>?>(null)}
     LaunchedEffect(screenSetup,screenReadingState.active) {
         if(screenReadingState.active && watchedSetup!=null && watchedSetup!=screenSetup) {
@@ -199,11 +214,25 @@ internal fun HearthDesktopRoot(
     fun navigate(destination: DesktopScreen) {
         if (screen != destination) {
             screen = destination
+            if (destination != DesktopScreen.INTEGRATIONS) showBrowserIntegrationFirst = false
             saveUi(mapOf("screen" to destination.id))
         }
     }
 
+    fun chooseReadingWorkflow(workflow: ReadingWorkflow) {
+        if (workflow != readingWorkflow && !screenReading.state.value.active && !reading.state.value.busy && !choosingScreen) {
+            readingWorkflow = workflow
+            saveUi(mapOf("reading-workflow" to workflow.id))
+        }
+    }
+
     fun failure(message: String) = controller.showError(message)
+
+    fun copyObsRegionLink() {
+        workspace.integration?.regionOverlayUrl?.let { url ->
+            runCatching { copyToClipboard(url) }.onFailure { failure(it.message ?: it.toString()) }
+        }
+    }
 
     fun sourceLanguage(code: String) = controller.updateConfig { it.copy(sourceLanguage = code) }
     fun targetLanguage(code: String) = controller.updateConfig { it.copy(targetLanguage = code) }
@@ -800,6 +829,13 @@ internal fun HearthDesktopRoot(
                         else com.sal7one.hearth.desktop.ui.language.stageSetupIssue(readingConfig,
                             PipelineStage.TRANSLATION, controller.capabilities, installations, models.library.catalog) ?: languages.issue
                     val model = models.verifiedSelection(readingModelId)
+                    fun obsOcrPath(): java.nio.file.Path {
+                        check(!screenReading.state.value.active && !reading.state.value.busy) { "Finish the current read first" }
+                        check(!readingTranslate || issue == null) { issue.orEmpty() }
+                        val path = models.verifiedSelection(readingModelId)?.modelPath
+                            ?: error("Get the selected OCR model before reading an OBS input")
+                        return java.nio.file.Path.of(path)
+                    }
                     ReadingScreen(
                         state = readingState, modelReady = model != null,
                         modelId = readingModelId, modelBytes = models.library.find(readingModelId).bytes,
@@ -823,7 +859,7 @@ internal fun HearthDesktopRoot(
                         target = config.targetLanguage, targets = languages.targets,
                         translate = readingTranslate, showOriginal = readingOriginal, translationIssue = issue,
                         onOpen = { screenReading.stop(); runCatching {
-                            chooseFile(null, "Open manga image", listOf("png", "jpg", "jpeg"))?.let(reading::openImage)
+                            chooseFile(null, "Open image", listOf("png", "jpg", "jpeg"))?.let(reading::openImage)
                         }.onFailure { failure(it.message ?: it.toString()) } },
                         onRead = { model?.modelPath?.let {
                             saveUi(readingModelSettings(readingModelId, it))
@@ -831,14 +867,36 @@ internal fun HearthDesktopRoot(
                         } },
                         onCancel = reading::cancel, onCrop = reading::selectArea,
                         screenState = screenReadingState, screenAvailable = DesktopScreenCapture.available,
-                        onWebsiteSetup = {navigate(DesktopScreen.INTEGRATIONS)},
+                        onWebsiteSetup = {
+                            showBrowserIntegrationFirst = true
+                            navigate(DesktopScreen.INTEGRATIONS)
+                        },
+                        workflow = readingWorkflow, onWorkflow = ::chooseReadingWorkflow, choosingScreen = choosingScreen,
+                        onRefresh = screenReading::refresh,
                         screenPollMs = readingPollMs,
                         onScreenPoll = {readingPollMs=it;saveUi(mapOf("reading-screen-poll-ms" to it.toString()))},
                         onScreenStop = {screenReading.stop();onShowWindow()},
+                        onObsStart = { client, source, lowerThird ->
+                            val path = obsOcrPath()
+                            watchedSetup = screenSetup
+                            screenReading.startSource(source, path, readingTranslate,
+                                readingModelId, readingSource, { client.screenshot(source) }, client::close, lowerThird)
+                        },
+                        onObsSnapshot = { image, source, lowerThird ->
+                            reading.readFrame(image, obsOcrPath(), readingTranslate, readingModelId, readingSource,
+                                frameReadingArea(image, lowerThird), "OBS · $source")
+                        },
+                        shareScreenWithObs = shareScreenWithObs,
+                        onShareScreenWithObs = { shareScreenWithObs = it },
+                        obsOutputAvailable = workspace.integration?.regionOverlayUrl != null,
+                        onObsOutput = {
+                            if (workspace.integration != null) copyObsRegionLink() else navigate(DesktopScreen.INTEGRATIONS)
+                        },
                         onScreenStart = { model?.modelPath?.let { path ->
+                            if (choosingScreen || screenReading.state.value.active || reading.state.value.busy) return@let
+                            choosingScreen = true
                             scope.launch {
                                 screenReading.stop()
-                                choosingScreen=true
                                 try {
                                     onHideWindow()
                                     kotlinx.coroutines.delay(180)
@@ -847,7 +905,8 @@ internal fun HearthDesktopRoot(
                                     else {
                                         saveUi(readingModelSettings(readingModelId, path))
                                         watchedSetup=screenSetup
-                                        screenReading.start(region,java.nio.file.Path.of(path),readingTranslate,readingModelId,readingSource)
+                                        screenReading.start(region,java.nio.file.Path.of(path),readingTranslate,readingModelId,readingSource,
+                                            live = readingWorkflow == ReadingWorkflow.Live)
                                     }
                                 } catch(cancelled: kotlinx.coroutines.CancellationException) {throw cancelled}
                                 catch(error: Exception) {onShowWindow();failure(error.message ?: error.toString())}
@@ -865,7 +924,13 @@ internal fun HearthDesktopRoot(
                         }.onFailure { failure(it.message ?: it.toString()) } },
                     )
                 }
-                DesktopScreen.INTEGRATIONS -> IntegrationsScreen(state = integrations, actions = integrationsActions)
+                DesktopScreen.INTEGRATIONS -> IntegrationsScreen(
+                    state = integrations, actions = integrationsActions,
+                    regionOverlayUrl = workspace.integration?.regionOverlayUrl,
+                    onCopyRegions = ::copyObsRegionLink,
+                    onOpenReading = { chooseReadingWorkflow(ReadingWorkflow.Obs); navigate(DesktopScreen.READING) },
+                    browserFirst = showBrowserIntegrationFirst,
+                )
                 DesktopScreen.TRANSLATE -> TranslateScreen(
                     state = translate,
                     draft = translationDraft,
@@ -917,10 +982,11 @@ internal fun HearthDesktopRoot(
         }
 
 
-        if(screenReadingState.active) {
-            ScreenReadingWindow(screenReadingState,readingState,readingOriginal,dark,preset,
+        if(screenReadingState.active && screenReadingState.region != null) {
+            ScreenReadingWindow(screenReadingState,readingState,readingOriginal,readingWorkflow == ReadingWorkflow.Live,dark,preset,
                 onPause={if(screenReadingState.paused)onHideWindow();screenReading.pause()},
                 onStop={screenReading.stop();onShowWindow()},
+                onRefresh=screenReading::refresh,
                 onShowApp={if(!screenReadingState.paused)screenReading.pause();onShowWindow()},
                 onOriginal={readingOriginal=!readingOriginal;saveUi(mapOf("reading-original" to readingOriginal.toString()))},
                 onNativeError={message ->screenReading.stop();failure("Screen translation window: $message");onShowWindow()})

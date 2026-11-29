@@ -7,6 +7,7 @@ import com.sal7one.common_jni.ocr.JapaneseOcr
 import com.sal7one.common_jni.ocr.MangaLineOcr
 import com.sal7one.common_jni.ocr.MangaPageEngine
 import com.sal7one.hearth.core.vision.MangaArtifacts
+import com.sal7one.hearth.core.vision.PaddleArtifacts
 import com.sal7one.hearth.core.vision.VisionArtifact
 import org.json.JSONArray
 import java.io.File
@@ -37,7 +38,7 @@ internal data class OcrProfile(val id: String, val label: String, val languages:
 }
 internal object OcrCatalog {
     private fun VisionArtifact.asset() = OcrAsset(id,repository,revision,bytes,sha256,owner,filename,installedFilename)
-    val detector = OcrAsset("ocr-detector", "PP-OCRv5_mobile_det_onnx", "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",4826518,"a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d")
+    val detector = PaddleArtifacts.detector.asset()
     val comicDetector = MangaArtifacts.detector.asset()
     val koharuDetector = MangaArtifacts.koharuDetector.asset()
     val mangaInpainter = MangaArtifacts.inpainter.asset()
@@ -50,11 +51,9 @@ internal object OcrCatalog {
     // Publisher language table, checked 2026-09-20; tied to each pinned recognition artifact.
     // https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html
     // Latin profile's Serbian/Kurdish are Latin-script; choose the Arabic reader for Arabic-script Kurdish.
-    private val readerProfiles = listOf(
-        OcrProfile("latin","Latin · English & European languages","en fr de af it es bs pt cs cy da et ga hr uz hu sr id oc is lt mi ms nl no pl sk sl sq sv sw fil tr la az ku lv mt pi ro vi fi eu gl lb rm ca qu".split(' ').toSet(), OcrAsset("ocr-latin","latin_PP-OCRv5_mobile_rec_onnx","89d3a50e2c27e2e7cceeab0e944c25c807d5db4f",8042023,"7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498")),
-        OcrProfile("cjk","Chinese · English · Japanese",setOf("zh","en","ja"),OcrAsset("ocr-cjk","PP-OCRv5_mobile_rec_onnx","ed152b8b495f84de93cda5709d768548a9127622",16534782,"da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092")),
-        OcrProfile("arabic","Arabic script · Arabic, Persian, Urdu & more","ar fa ug ur ps ku sd bal en".split(' ').toSet(),OcrAsset("ocr-arabic","arabic_PP-OCRv5_mobile_rec_onnx","14aaedcd75825982689ecf5cd64ab33ee083215a",7998947,"799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110")),
-        OcrProfile("cyrillic","Russian · Ukrainian · Belarusian",setOf("ru","uk","be","en"),OcrAsset("ocr-cyrillic","eslav_PP-OCRv5_mobile_rec_onnx","9a32171fc5718746875e1a261818884517975013",7887627,"b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd")),
+    private val readerProfiles = PaddleArtifacts.profiles.map {
+        OcrProfile(it.id, it.label, it.languages, it.recognizer.asset())
+    } + listOf(
         OcrProfile("manga","Japanese · Manga bubble",setOf("ja"),MangaArtifacts.encoder.asset(),"manga",
             listOf(MangaArtifacts.decoder.asset()),"Draw around one bubble. Vertical/horizontal Japanese and furigana · Experimental · Apache-2.0"),
         OcrProfile("meiki","Japanese · Meiki text lines",setOf("ja"),OcrAsset("ocr-meiki-detector","meiki.text.detect.v0","a9cffa4f60cbf72ddb87edf19c6f98a01cd042e6",14503825,"40b6a016667745cae7d3055929ae3b8b1e7716aac795f5904cd3c2c7c3b8404b","rtr46","meiki.text.detect.v0.1.960x544.onnx"),"meiki",listOf(OcrAsset("ocr-meiki-reader","meiki.txt.recognition.v0","a28cf5874dc2438ebb1c86336be26bcec51e3375",18593254,"3e96bc772fbee9717e536a6353032bb944c3382dd2f6960ef4890decda43b000","rtr46","meiki.text.rec.v0.960x32.onnx"),OcrAsset("ocr-meiki-vertical","meiki.txt.recognition.v0","a28cf5874dc2438ebb1c86336be26bcec51e3375",12872961,"2c2a83a23bc3b7e6c63962175f507ecc6c5e85cc174f17bdec37d9bbd0bf895a","rtr46","meiki.text.rec.v0.vertical.32x480.onnx")),"Japanese line detection and recognition. Vertical reader is beta · Experimental · LGPL-3.0 model weights"),

@@ -25,24 +25,32 @@ internal object DesktopScreenCapture {
     suspend fun capture(region: DesktopScreenRegion): BufferedImage {
         check(available) {"Screen translation requires a macOS or Windows desktop session"}
         ensureScreenAccess(false)
+        val area = region.rectangle()
         val display=GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.firstOrNull {
-            it.defaultConfiguration.bounds.contains(region.rectangle())
+            it.defaultConfiguration.bounds.contains(area)
         } ?: error("The selected screen area is no longer available. Choose the area again after changing displays.")
-        val hidden=withContext(Dispatchers.Swing) {
-            excluded.filter {it.isVisible}.onEach {it.isVisible=false}
-        }
+        val hidden = mutableListOf<Window>()
         try {
-            // Keep our replacement text out of its own OCR input. Await compositor work
-            // after hiding only these owned windows; external application state is untouched.
-            if(hidden.isNotEmpty())delay(80)
+            withContext(Dispatchers.Swing) {
+                // Keep controls outside the selection visible and avoid a compositor wait when no owned window overlaps.
+                for (window in excluded) {
+                    if (window.isVisible && window.bounds.intersects(area)) {
+                        hidden += window
+                        window.isVisible = false
+                    }
+                }
+            }
+            if (hidden.isNotEmpty()) delay(80)
             return withContext(Dispatchers.IO) {
-                val source=Robot(display).createScreenCapture(region.rectangle())
+                val source=Robot(display).createScreenCapture(area)
                 downsampleScreenImage(source)
             }
         } catch(failure: SecurityException) {
             throw IllegalStateException("Screen capture was denied. On macOS allow Hearth in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen Hearth.",failure)
         } finally {
-            withContext(NonCancellable+Dispatchers.Swing) {hidden.filter {it.isDisplayable}.forEach {it.isVisible=true}}
+            if (hidden.isNotEmpty()) withContext(NonCancellable + Dispatchers.Swing) {
+                hidden.filter { it.isDisplayable && it in excluded }.forEach { it.isVisible = true }
+            }
         }
     }
 

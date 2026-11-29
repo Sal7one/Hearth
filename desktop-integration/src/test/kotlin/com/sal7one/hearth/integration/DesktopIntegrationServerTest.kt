@@ -16,10 +16,65 @@ import java.net.URI
 import java.nio.file.Files
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Injected pipeline sessions test the real HTTP transport; no model inference is claimed here. */
 class DesktopIntegrationServerTest {
+    @Test fun positionedTextCapabilityIsIndependentAndShowsOnlyTheCurrentFrame() = fixture { _, server ->
+        val root = "/overlay/regions"
+        val framePath = "$root/frame"
+        val captionToken = server.overlayUrl.substringAfter('#')
+        val regionToken = server.regionOverlayUrl.substringAfter('#')
+        assertEquals(401, request(server, framePath, authenticated = false).status)
+        assertEquals(401, request(server, "$root/connect", "POST", """{"token":"$captionToken"}""", authenticated = false).status)
+        val connected = request(server, "$root/connect", "POST", """{"token":"$regionToken"}""", authenticated = false)
+        assertEquals(200, connected.status)
+        val cookie = connected.headers.entries.first { it.key.equals("Set-Cookie", true) }.value.single().substringBefore(';')
+        val auth = mapOf("Cookie" to cookie)
+        assertEquals(401, request(server, "/overlay/events", authenticated = false, headers = auth).status)
+        assertEquals(401, request(server, "/v1/capabilities", authenticated = false, headers = auth).status)
+        val bounds = com.sal7one.hearth.core.vision.OcrRect(20, 30, 80, 15)
+        server.showRegions(RegionOverlayFrame(128, 96, listOf(RegionOverlayLabel(bounds, "مرحبا"))))
+        val body = request(server, framePath, authenticated = false, headers = auth)
+        assertEquals(200, body.status)
+        val label = Json.parseToJsonElement(body.body).jsonObject.getValue("labels").jsonArray.single().jsonObject
+        assertEquals("مرحبا", label.getValue("text").jsonPrimitive.content)
+        assertEquals(20, label.getValue("x").jsonPrimitive.int)
+        server.showRegions(null)
+        assertEquals("null", request(server, framePath, authenticated = false, headers = auth).body)
+    }
+
+    @Test fun positionedTextWakesWaitingBrowserForBothNewTextAndClear() = fixture { _, server ->
+        val root = "/overlay/regions"
+        val framePath = "$root/frame"
+        val token = server.regionOverlayUrl.substringAfter('#')
+        val connected = request(server, "$root/connect", "POST", """{"token":"$token"}""", authenticated = false)
+        val auth = mapOf("Cookie" to connected.headers.entries.first { it.key.equals("Set-Cookie", true) }.value.single().substringBefore(';'))
+        val initial = request(server, framePath, authenticated = false, headers = auth)
+        val revisionName = "X-Hearth-Region-Revision"
+        val initialRevision = initial.headers.entries.first { it.key.equals(revisionName, true) }.value.single()
+        assertEquals("null", initial.body)
+        assertEquals(400, request(server, "$framePath?after=-1", authenticated = false, headers = auth).status)
+        assertEquals(401, request(server, "$framePath?after=$initialRevision", authenticated = false).status)
+
+        val bounds = com.sal7one.hearth.core.vision.OcrRect(20, 30, 80, 15)
+        val next = CompletableFuture.supplyAsync { request(server, "$framePath?after=$initialRevision", authenticated = false, headers = auth) }
+        assertThrows(TimeoutException::class.java) { next.get(150, TimeUnit.MILLISECONDS) }
+        server.showRegions(RegionOverlayFrame(128, 96, listOf(RegionOverlayLabel(bounds, "New subtitle"))))
+        val shown = next.get(1, TimeUnit.SECONDS)
+        assertEquals(200, shown.status)
+        assertTrue(shown.body.contains("New subtitle"))
+
+        val shownRevision = shown.headers.entries.first { it.key.equals(revisionName, true) }.value.single()
+        val cleared = CompletableFuture.supplyAsync { request(server, "$framePath?after=$shownRevision", authenticated = false, headers = auth) }
+        assertThrows(TimeoutException::class.java) { cleared.get(150, TimeUnit.MILLISECONDS) }
+        server.showRegions(null)
+        assertEquals("null", cleared.get(1, TimeUnit.SECONDS).body)
+    }
+
     @Test fun apiRequiresBearerAndRejectsCrossOriginDnsRebindingAndPathSubmission() = fixture { service, server ->
         assertEquals(401, request(server, "/v1/capabilities", authenticated = false).status)
         assertEquals(200, request(server, "/v1/capabilities").status)

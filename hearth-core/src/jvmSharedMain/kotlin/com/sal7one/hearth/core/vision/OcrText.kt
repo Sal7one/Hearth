@@ -1,9 +1,9 @@
-package com.sal7one.transiber.ocr
+package com.sal7one.hearth.core.vision
 
 import java.text.Normalizer
 
 /** Paddle's Arabic decoder emits visual-order Arabic with intact Latin/number runs. */
-internal object OcrText {
+object OcrText {
     private val latinCharacter = Regex("[a-zA-Z0-9 :*./%+\\-]")
 
     fun logical(text: String, arabic: Boolean): String {

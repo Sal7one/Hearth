@@ -47,6 +47,26 @@ class OcrPageTranslationTest {
         OcrPageTranslation.run(listOf(line("one"),line("two")),{current},{calls++;current=false;"stale"},{published++})
         assertEquals(1,calls);assertEquals(0,published)
     }
+    @Test fun providerBatchDeduplicatesAndBoundsRequestsWhileKeepingOriginalGeometry() = runBlocking {
+        val novel = (0..16).map { line("Line $it", y = it * 60) }
+        val repeated = novel[3].copy(y = 1400)
+        val known = line("Known", y = 1500)
+        var boxes = emptyList<TranslatedOcrBox>()
+        val requests = mutableListOf<List<String>>()
+        val error = runCatching {
+            OcrPageTranslation.run(novel + repeated + known, { true }, { error("Scalar route not needed") },
+                { boxes = it }, cached = { "قديم".takeIf { _ -> it == known.text } },
+                translateBatch = { texts ->
+                    requests += texts
+                    texts.map { if (it == "Line 9") "" else "ترجمة $it" }
+                })
+        }.exceptionOrNull()
+        assertTrue(error is IncompleteOcrTranslationException)
+        assertEquals(listOf(8, 8, 1), requests.map { it.size })
+        assertEquals(17, requests.flatten().distinct().size)
+        assertEquals((novel.filterNot { it.text == "Line 9" } + repeated + known), boxes.map { it.line })
+        assertEquals("ترجمة Line 3", boxes.first { it.line == repeated }.translation)
+    }
     @Test fun cleanupRefinementKeepsTranslationAndUsesNewestExactBox() {
         val before=line("駅",10,20)
         val refined=before.copy(confidence=.95f)

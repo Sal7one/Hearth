@@ -1,10 +1,15 @@
 package com.sal7one.hearth.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.sal7one.hearth.core.vision.*
 import com.sal7one.hearth.desktop.ui.screens.reading.ReadingScreen
+import com.sal7one.hearth.desktop.ui.screens.reading.ReadingWorkflow
 import com.sal7one.hearth.desktop.ui.screens.reading.ScreenReadingLayer
 import com.sal7one.hearth.desktop.ui.screens.reading.readingCleanupLayer
 import com.sal7one.hearth.desktop.ui.theme.HearthTheme
@@ -59,16 +64,22 @@ class DesktopMangaReadingRenderTest {
             } finally {scene.close()}
         }
     }
-    @Test fun screenTranslationLandingRendersWithItsNewArtworkInBothThemes() {
+    @Test fun screenTranslationCardsRenderAtWideAndNarrowWidthsInBothThemes() {
         val directory=Path.of("build/reading-visual-qa");Files.createDirectories(directory)
-        for(dark in listOf(true,false)) {
-            val scene=ImageComposeScene(width=1200,height=1100,density=Density(1f)) {
-                HearthTheme(dark=dark) {ReadingScreen(modelReady=false,screenAvailable=true)}
+        for (width in listOf(1440, 390)) for (dark in listOf(true, false)) {
+            val scene = ImageComposeScene(width = width, height = 900, density = Density(1f)) {
+                HearthTheme(dark = dark) {
+                    Box(Modifier.fillMaxSize().background(HearthTheme.colors.bg)) {
+                        ReadingScreen(modelReady = true, modelId = "paddle-latin",
+                            source = "en", sources = setOf("en", "fr"), screenAvailable = true,
+                            workflow = ReadingWorkflow.Live, targets = listOf(com.sal7one.hearth.desktop.ui.language.LanguageOption("ar", "Arabic")))
+                    }
+                }
             }
             try {
                 repeat(3){scene.render(System.nanoTime()).close()}
                 val bytes=scene.render(System.nanoTime()).use {it.encodeToData(EncodedImageFormat.PNG)?.bytes ?: error("Landing encoding failed")}
-                Files.write(directory.resolve("screen-translation-${if(dark)"dark" else "light"}.png"),bytes)
+                Files.write(directory.resolve("screen-translation-${if(dark)"dark" else "light"}-$width.png"),bytes)
                 assertTrue(bytes.size>10000)
             } finally {scene.close()}
         }
@@ -93,6 +104,21 @@ class DesktopMangaReadingRenderTest {
             assertEquals(0,rendered.getRGB(0,0) ushr 24)
             assertTrue(bytes.size>1000)
         } finally {scene.close()}
+
+        val liveScene = ImageComposeScene(width = 800, height = 600, density = Density(1f)) {
+            ScreenReadingLayer(state, live = true)
+        }
+        try {
+            repeat(3) { liveScene.render(System.nanoTime()).close() }
+            val bytes = liveScene.render(System.nanoTime()).use {
+                it.encodeToData(EncodedImageFormat.PNG)?.bytes ?: error("Live overlay encoding failed")
+            }
+            val rendered = ImageIO.read(bytes.inputStream())
+            assertEquals(0, rendered.getRGB(0, 0) ushr 24)
+            val backdrop = Color(rendered.getRGB(220, 200), true)
+            assertTrue(backdrop.alpha in 230..245 && backdrop.red < 35 && backdrop.green < 35 && backdrop.blue < 45,
+                "A live label must keep its compact dark backdrop even when the OCR result supplies a white cleanup patch")
+        } finally { liveScene.close() }
     }
 
 }

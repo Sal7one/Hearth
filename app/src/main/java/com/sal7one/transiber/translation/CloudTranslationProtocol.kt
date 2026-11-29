@@ -20,6 +20,7 @@ enum class TextTranslationProvider(val id: String, val label: String, val defaul
         "https://developers.deepl.com/api-reference/translate/request-translation"),
     LIBRETRANSLATE("libretranslate", "LibreTranslate", "https://libretranslate.com",
         "https://docs.libretranslate.com/guides/api_usage/");
+    internal val supportsTextBatch get() = this != LIBRETRANSLATE
     companion object { fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: error("Unknown text translation provider: $id") }
 }
 
@@ -76,8 +77,15 @@ object CloudTranslationProtocol {
     }.getOrDefault(false)
 
     fun translateRequest(connection: CloudTranslationConnection, text: String, source: String, target: String,
-                         languages: CloudTranslationLanguages? = null): Request {
-        require(text.isNotBlank() && text.length <= 5000) { "Translation accepts 1–5000 characters" }
+                         languages: CloudTranslationLanguages? = null): Request =
+        translateTextRequest(connection, listOf(text), source, target, languages)
+
+    internal fun translateTextRequest(connection: CloudTranslationConnection, texts: List<String>, source: String, target: String,
+                                      languages: CloudTranslationLanguages? = null): Request {
+        require(texts.size in 1..8 && texts.all { it.isNotBlank() } && texts.sumOf { it.length.toLong() } <= 5000) {
+            "Translation accepts 1–8 texts and up to 5,000 characters"
+        }
+        require(texts.size == 1 || connection.provider.supportsTextBatch) { "This connection only accepts one text at a time" }
         require(normalize(source) != normalize(target)) { "Choose different source and destination languages" }
         languages?.requirePair(source, target)
         val from = languages?.apiSource(source) ?: defaultCode(connection.provider, source, false)
@@ -91,20 +99,20 @@ object CloudTranslationProtocol {
         when (connection.provider) {
             TextTranslationProvider.GOOGLE -> {
                 request.url(url)
-                body = JSONObject().put("q", JSONArray().put(text)).put("source", from).put("target", to).put("format", "text").toString()
+                body = JSONObject().put("q", JSONArray(texts)).put("source", from).put("target", to).put("format", "text").toString()
             }
             TextTranslationProvider.AZURE -> {
                 request.url(child(url, "translate").newBuilder().addQueryParameter("api-version", "3.0")
                     .addQueryParameter("from", from).addQueryParameter("to", to).addQueryParameter("textType", "plain").build())
-                body = JSONArray().put(JSONObject().put("Text", text)).toString()
+                body = JSONArray(texts.map { JSONObject().put("Text", it) }).toString()
             }
             TextTranslationProvider.DEEPL -> {
                 request.url(child(url, "translate"))
-                body = JSONObject().put("text", JSONArray().put(text)).put("source_lang", from).put("target_lang", to).toString()
+                body = JSONObject().put("text", JSONArray(texts)).put("source_lang", from).put("target_lang", to).toString()
             }
             TextTranslationProvider.LIBRETRANSLATE -> {
                 request.url(child(url, "translate"))
-                body = JSONObject().put("q", text).put("source", from).put("target", to).put("format", "text")
+                body = JSONObject().put("q", texts.single()).put("source", from).put("target", to).put("format", "text")
                     .apply { if (connection.key.isNotBlank()) put("api_key", connection.key.trim()) }.toString()
             }
         }
@@ -125,15 +133,26 @@ object CloudTranslationProtocol {
     }
 
     /** Google returned entities are left untouched; Android consumer may decode them once, for Google only. */
-    fun parseTranslation(provider: TextTranslationProvider, body: String): String = parse(provider, listOf(body)) {
-        val text = when (provider) {
-            TextTranslationProvider.GOOGLE -> single(JSONObject(body).getJSONObject("data").getJSONArray("translations")).strictString("translatedText")
-            TextTranslationProvider.AZURE -> single(single(JSONArray(body)).getJSONArray("translations")).strictString("text")
-            TextTranslationProvider.DEEPL -> single(JSONObject(body).getJSONArray("translations")).strictString("text")
-            TextTranslationProvider.LIBRETRANSLATE -> JSONObject(body).strictString("translatedText")
+    fun parseTranslation(provider: TextTranslationProvider, body: String): String =
+        parseTranslationTexts(provider, body, 1, requireText = true).single()
+
+    internal fun parseTranslationTexts(provider: TextTranslationProvider, body: String, expected: Int, requireText: Boolean = false): List<String> = parse(provider, listOf(body)) {
+        require(expected in 1..8)
+        fun ordered(array: JSONArray, text: (JSONObject) -> String): List<String> {
+            require(array.length() == expected) { "Expected $expected translation results, got ${array.length()}" }
+            return List(expected) { text(array.getJSONObject(it)) }
         }
-        require(text.isNotBlank()) { "Empty translated text" }
-        text
+        val translations = when (provider) {
+            TextTranslationProvider.GOOGLE -> ordered(JSONObject(body).getJSONObject("data").getJSONArray("translations")) { it.strictString("translatedText") }
+            TextTranslationProvider.AZURE -> ordered(JSONArray(body)) { single(it.getJSONArray("translations")).strictString("text") }
+            TextTranslationProvider.DEEPL -> ordered(JSONObject(body).getJSONArray("translations")) { it.strictString("text") }
+            TextTranslationProvider.LIBRETRANSLATE -> {
+                require(expected == 1)
+                listOf(JSONObject(body).strictString("translatedText"))
+            }
+        }
+        require(!requireText || translations.all { it.isNotBlank() }) { "Empty translated text" }
+        translations
     }
 
     fun parseLanguages(provider: TextTranslationProvider, bodies: List<String>): CloudTranslationLanguages = parse(provider, bodies) {

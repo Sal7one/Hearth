@@ -7,4 +7,11 @@
     <string name="reading_passthrough">Let taps and scrolling pass through</string>
     <string name="reading_passthrough_help">The small lock button stays accessible. Open it to move the handle, select translated text or open controls.</string>
     <string name="reading_capture_limits">Allow screen sharing and display over other apps. No accessibility service, camera or microphone is needed. Protected video, banking screens and apps that block screenshots cannot be translated.</string>
+    <string name="reading_live_title">Live subtitles</string>
+    <string name="reading_live_help">Draw a narrow area around on-screen subtitles. A caption strip follows the text as it changes.</string>
+    <string name="reading_live_select">Draw subtitle area</string>
+    <string name="reading_live_refresh">Refresh subtitles</string>
+    <string name="reading_live_watching">Watching for subtitles</string>
+    <string name="reading_live_smaller_area">Draw a shorter area around the subtitles, up to half the screen height.</string>
+    <string name="reading_translator_compatible">Compatible with these languages</string>
 </resources>

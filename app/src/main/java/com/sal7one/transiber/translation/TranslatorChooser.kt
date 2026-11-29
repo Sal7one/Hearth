@@ -46,6 +46,7 @@ internal fun TranslatorChooser(
     automaticLabel: String? = null,
     location: SettingsLocation? = null,
     initiallyExpanded: Boolean = false,
+    filterByLanguagePair: Boolean = false,
 ) {
     val uiText = rememberUiText()
 
@@ -71,6 +72,7 @@ internal fun TranslatorChooser(
     var failure by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var showUnavailable by rememberSaveable { mutableStateOf(false) }
+    var onlyCompatible by rememberSaveable { mutableStateOf(true) }
     var scopeOptions by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(providerId,localId) { applied=false }
     LaunchedEffect(expanded) { if(expanded && location == null)cloudTab=providerId !in setOf("", "local") }
@@ -87,6 +89,13 @@ internal fun TranslatorChooser(
     }
     val label = if (providerId.isBlank() && automaticLabel != null) automaticLabel
         else ConversationTranslationSettings.provider(providerId)?.label ?: TranslationOptions.label(localId)
+    val pairFilterAvailable = filterByLanguagePair && source != null && target != null && source != target &&
+        source !in setOf("auto", "model", "und", "mul", "")
+    fun pairVisible(selected: Boolean, supports: (String, String) -> Boolean): Boolean =
+        !pairFilterAvailable || !onlyCompatible || selected || supports(checkNotNull(source), checkNotNull(target))
+    fun localPairVisible(id: String): Boolean = pairVisible(providerId == "local" && localId == id) { a, b ->
+        TranslationOptions.supports(id, a, b)
+    }
     fun pair(supports: (String, String) -> Boolean): String = when {
         source == null || target == null -> ""
         source in setOf("auto", "model", "und", "mul") -> uiText(UiR.string.ui_choose_a_spoken_language_or_use_language_reported_by_speech_recog_0b9be)
@@ -109,6 +118,8 @@ internal fun TranslatorChooser(
                 if (localAllowed) FilterChip(selected=!showCloud,onClick={cloudTab=false;editing=null},label={Text(uiText(UiR.string.ui_on_device_72a3f))})
                 FilterChip(selected=showCloud,onClick={cloudTab=true;editing=null},label={Text(uiText(UiR.string.ui_cloud_server_ba8c1))})
             }
+            if (pairFilterAvailable) FilterChip(selected = onlyCompatible, onClick = { onlyCompatible = !onlyCompatible },
+                label = { Text(uiText(UiR.string.reading_translator_compatible)) })
             if (!localAllowed) com.sal7one.transiber.ui.components.LocalModelPolicyNotice()
             if(localAllowed && (!showCloud || !ByokPolicy.FEATURE_BYOK)) {
             Text(uiText(UiR.string.ui_on_device_72a3f), style = MaterialTheme.typography.titleMedium)
@@ -122,7 +133,8 @@ internal fun TranslatorChooser(
                 Text(uiText(UiR.string.settings_flow_no_installed), style = MaterialTheme.typography.bodySmall)
             inventory.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Column(Modifier.selectableGroup()) {
-                if (PlatformTranslation.available && ModelSearch.matches(query, TranslationOptions.label(TranslationOptions.ML_KIT), "Android language packs", ModelSearch.languageTerms(TranslationOptions.mlKitCodes))) TranslatorRow(TranslationOptions.label(TranslationOptions.ML_KIT),
+                if (PlatformTranslation.available && localPairVisible(TranslationOptions.ML_KIT) &&
+                    ModelSearch.matches(query, TranslationOptions.label(TranslationOptions.ML_KIT), "Android language packs", ModelSearch.languageTerms(TranslationOptions.mlKitCodes))) TranslatorRow(TranslationOptions.label(TranslationOptions.ML_KIT),
                     uiText(UiR.string.mlkit_pair_choice) + pair { a,b -> a in TranslationOptions.mlKitCodes && b in TranslationOptions.mlKitCodes },
                     providerId == "local" && localId == TranslationOptions.ML_KIT, enabled) {
                     mlKitSetup = !mlKitSetup
@@ -132,7 +144,7 @@ internal fun TranslatorChooser(
                 }
                 MarianPackage.pairs.forEach { marian ->
                     val marianReady = marian.id in installed
-                    if (!localTranslatorVisible(marianReady, localId == marian.id, showUnavailable, query,
+                    if (!localPairVisible(marian.id) || !localTranslatorVisible(marianReady, localId == marian.id, showUnavailable, query,
                         TranslationOptions.label(marian.id), "Marian OPUS", ModelSearch.languageTerms(setOf(marian.source, marian.target)))) return@forEach
                     TranslatorRow(TranslationOptions.label(marian.id),
                         (if (marianReady) uiText(UiR.string.model_installed_verified) else uiText(UiR.string.model_marian_setup)) +
@@ -149,7 +161,7 @@ internal fun TranslatorChooser(
                 }
                 MarianCascade.routes.forEach { route ->
                     val ready = route.id in installed
-                    if (!localTranslatorVisible(ready, localId == route.id, showUnavailable, query,
+                    if (!localPairVisible(route.id) || !localTranslatorVisible(ready, localId == route.id, showUnavailable, query,
                         TranslationOptions.label(route.id), "Marian English pivot", ModelSearch.languageTerms(setOf(route.source, route.target)))) return@forEach
                     TranslatorRow(TranslationOptions.label(route.id),
                         (if (ready) uiText(UiR.string.model_installed_verified) else uiText(UiR.string.model_marian_setup)) +
@@ -164,9 +176,10 @@ internal fun TranslatorChooser(
                         }
                     }
                 }
-                com.sal7one.common_jni.translation.Ct2Catalog.models.forEach { model ->
+                val compact = com.sal7one.common_jni.translation.Ct2Catalog.models
+                (if (filterByLanguagePair) compact.sortedBy { it.bytes } else compact).forEach { model ->
                     val ready=model.id in installed
-                    if (!localTranslatorVisible(ready, localId == model.id, showUnavailable, query,
+                    if (!localPairVisible(model.id) || !localTranslatorVisible(ready, localId == model.id, showUnavailable, query,
                         model.label, model.id, ModelSearch.languageTerms(model.sources + model.targets))) return@forEach
                     TranslatorRow(model.label, "${model.bytes/1_048_576} MiB · CPU" + pair(model::supports),
                         providerId=="local" && localId==model.id, enabled && !inventory.checking && inventory.failure == null && com.sal7one.transiber.translation.Ct2Package.runtimeSupported(), actionLabel=if(ready)null else "Set up") {
@@ -175,7 +188,7 @@ internal fun TranslatorChooser(
                 }
                 TranslationCatalog.models.sortedWith(compareByDescending<com.sal7one.common_jni.translation.TranslationModelSpec> { providerId=="local" && it.id==localId }.thenByDescending { it.id in installed }).forEach { model ->
                     val ready = model.id in installed
-                    if (!localTranslatorVisible(ready, localId == model.id, showUnavailable, query,
+                    if (!localPairVisible(model.id) || !localTranslatorVisible(ready, localId == model.id, showUnavailable, query,
                         model.label, model.id, model.quantization, ModelSearch.languageTerms(model.sourceLanguages + model.targetLanguages))) return@forEach
                     TranslatorRow(model.label,
                         uiText(UiR.string.ui_1_s_2_s_mib_3_s_languages_01ef0, if (ready) uiText(UiR.string.model_installed) else uiText(UiR.string.model_download_import), model.bytes / 1_048_576, model.sourceLanguages.size) + pair(model::supports),
@@ -196,6 +209,7 @@ internal fun TranslatorChooser(
                     TextTranslationProvider.entries.forEach { provider ->
                         val capabilities = remember(revision, provider) { ConversationTranslationSettings.capabilities(context, provider) }
                         val ready = capabilities != null && (provider == TextTranslationProvider.LIBRETRANSLATE || ConversationTranslationSettings.hasKey(context, provider))
+                        if (ready && !pairVisible(providerId == provider.id, checkNotNull(capabilities)::supports)) return@forEach
                         TranslatorRow(provider.label,
                             if (ready) uiText(UiR.string.ui_connection_saved_1_s_source_2_s_target_languages_f7ddd, capabilities!!.sourceLanguages.size, capabilities.targetLanguages.size) + pair(capabilities::supports)
                             else if (provider == TextTranslationProvider.LIBRETRANSLATE) uiText(UiR.string.ui_connect_your_server_key_depends_on_server_dd541) else uiText(UiR.string.ui_set_up_api_key_check_languages_db97d),

@@ -2,6 +2,7 @@ package com.sal7one.hearth.desktop
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import com.sal7one.hearth.core.vision.OcrRect
 import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.nio.file.Path
@@ -21,6 +22,9 @@ internal data class DesktopScreenReadingState(
     val completedFrames: Int = 0,
     val phase: String = "Choose a screen area to read pages in another app",
     val error: String? = null,
+    val sourceName: String? = null,
+    val presented: DesktopReadingState? = null,
+    val lastUpdateMs: Long? = null,
 )
 
 /** One resident reader, one frame in flight, no accumulated screenshot backlog. */
@@ -40,40 +44,61 @@ internal class DesktopScreenReadingController(
     private val refresh=AtomicLong()
     init {require(pollMs>=10 && settleMs>=0)}
 
+    fun start(
+        region: DesktopScreenRegion, directory: Path, translate: Boolean, profileId: String,
+        sourceLanguage: String = "ja", live: Boolean = false,
+    ): Job = startReading(region, null, directory, translate, profileId, sourceLanguage, live, false, { capture(region) }, {})
+
+    fun startSource(
+        name: String, directory: Path, translate: Boolean, profileId: String, sourceLanguage: String,
+        captureFrame: suspend () -> BufferedImage, closeSource: () -> Unit, lowerThird: Boolean = false,
+    ): Job = startReading(null, name, directory, translate, profileId, sourceLanguage, true, lowerThird, captureFrame, closeSource)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun start(region: DesktopScreenRegion, directory: Path, translate: Boolean, profileId: String, sourceLanguage: String = "ja"): Job {
+    private fun startReading(
+        region: DesktopScreenRegion?, sourceName: String?, directory: Path, translate: Boolean,
+        profileId: String, sourceLanguage: String, live: Boolean, lowerThird: Boolean, captureFrame: suspend () -> BufferedImage,
+        closeSource: () -> Unit,
+    ): Job {
         val token=generation.incrementAndGet()
         val previous=work
         previous?.cancel()
         reading.cancel()
-        mutable.value=DesktopScreenReadingState(active=true,region=region,phase="Waiting for the page to settle…")
+        mutable.value = DesktopScreenReadingState(
+            active = true, region = region, sourceName = sourceName,
+            phase = if (live) "Watching live text…" else "Waiting for the page to settle…",
+        )
         return scope.launch(start=CoroutineStart.ATOMIC) {
             try {
                 // The cancelled predecessor may still own native handles. Join its cleanup
                 // chain before allowing the replacement screen service to submit a frame.
                 withContext(NonCancellable) {previous?.join()}
                 ensureActive()
+                if (live) {
+                    watchLive(directory, translate, profileId, sourceLanguage, lowerThird, captureFrame)
+                    return@launch
+                }
                 var last: IntArray?=null
                 var revision=refresh.get()
                 while(isActive) {
                     if(revision!=refresh.get()) {last=null;revision=refresh.get()}
                     if(mutable.value.paused) {last=null;delay(pollMs);continue}
-                    val frame=capture(region)
+                    val frame=captureFrame()
                     val signature=readingFrameSignature(frame)
                     if(last==null || readingFrameChanged(last,signature)) {
                         mutable.update {it.copy(overlayReady=false,phase="Page changed · waiting for a steady frame…")}
                         delay(settleMs)
-                        val stable=capture(region)
+                        val stable=captureFrame()
                         val stableSignature=readingFrameSignature(stable)
                         if(readingFrameChanged(signature,stableSignature)) {delay(pollMs);continue}
                         mutable.update {it.copy(phase="Reading the selected screen area…")}
                         reading.readFrame(stable,directory,translate,profileId,sourceLanguage)?.join()
                         ensureActive()
                         reading.state.value.error?.let {error(it)}
-                        val current=readingFrameSignature(capture(region))
+                        val current=readingFrameSignature(captureFrame())
                         // Never paste a completed old page onto a browser that scrolled
                         // while OCR or translation was running.
-                        if(!readingFrameChanged(stableSignature,current)) {
+                        if (revision == refresh.get() && !readingFrameChanged(stableSignature,current)) {
                             last=stableSignature
                             mutable.update {it.copy(overlayReady=!it.paused,completedFrames=it.completedFrames+1,phase="Watching for page changes · clicks pass through")}
                         } else mutable.update {it.copy(overlayReady=false,phase="Page moved while reading · refreshing…")}
@@ -82,30 +107,125 @@ internal class DesktopScreenReadingController(
                 }
             } catch(cancelled: CancellationException) {throw cancelled}
             catch(failure: Exception) {
-                if(generation.get()==token) mutable.update {it.copy(error=failure.message ?: failure.toString(),phase="Screen reading stopped")}
+                reading.cancel()
+                if(generation.get()==token) mutable.update {
+                    it.copy(error = failure.message ?: failure.toString(), phase = "Screen reading stopped",
+                        overlayReady = false, presented = null)
+                }
             } finally {
                 // Stop may return immediately to the UI; native ownership still remains
                 // serialized by DesktopReadingController's cancellation join chain.
-                if(!isActive) reading.cancel()
-                withContext(NonCancellable) {reading.releaseWhenIdle()}
-                if(generation.get()==token) mutable.update {it.copy(active=false,overlayReady=false)}
+                try {
+                    closeSource()
+                } finally {
+                    if(!isActive) reading.cancel()
+                    withContext(NonCancellable) {reading.releaseWhenIdle()}
+                    if(generation.get()==token) mutable.update {it.copy(active=false,overlayReady=false,presented=null)}
+                }
             }
         }.also {work=it}
     }
-    fun pause() {refresh.incrementAndGet();mutable.update {it.copy(paused=!it.paused,overlayReady=false,phase=if(it.paused)"Watching for page changes…" else "Paused · overlay hidden")}}
+    /** Reading has one native call in flight. Validate each returned box against newer pixels. */
+    private suspend fun watchLive(
+        directory: Path, translate: Boolean, profileId: String, sourceLanguage: String,
+        lowerThird: Boolean, captureFrame: suspend () -> BufferedImage,
+    ) {
+        val regions = LiveTextRegions()
+        var last: IntArray? = null
+        var lastReadAt = 0L
+        var revision = refresh.get()
+        while (currentCoroutineContext().isActive) {
+            if (revision != refresh.get()) {
+                last = null
+                regions.clear()
+                revision = refresh.get()
+            }
+            if (state.value.paused) { delay(LIVE_POLL_MS); continue }
+            val started = System.nanoTime()
+            val captured = captureFrame()
+            val area = frameReadingArea(captured, lowerThird)
+            val signature = readingFrameSignature(captured, area)
+            if (revision != refresh.get()) continue
+            val same = last?.let { !readingFrameChanged(it, signature) } == true
+            val removed = regions.prune(captured)
+            if (removed) showLive(regions.view(captured))
+            if (!same || removed || started - lastReadAt >= 2_000_000_000L) {
+                mutable.update { it.copy(phase = "Reading live text…") }
+                val read = checkNotNull(reading.readFrame(captured, directory, translate, profileId, sourceLanguage, area)) {
+                    "The screen reader is closed"
+                }
+                while (revision == refresh.get() && withTimeoutOrNull(LIVE_POLL_MS) { read.join(); true } == null) {
+                    val partial = reading.state.value.takeIf {
+                        it.image === captured && if (translate) it.translations.isNotEmpty() else it.text.isNotEmpty()
+                    }
+                    if (partial == null && regions.isEmpty()) continue
+                    val current = captureFrame()
+                    if (revision == refresh.get()) {
+                        val pruned = regions.prune(current)
+                        val updated = partial?.let { regions.admit(it, current, translate) }
+                        if (pruned || updated?.displayChanged == true) showLive(regions.view(current))
+                    }
+                }
+                read.join()
+                currentCoroutineContext().ensureActive()
+                val result = reading.state.value
+                result.error?.let { error(it) }
+                if (revision != refresh.get()) continue
+                val latest = captureFrame()
+                if (revision != refresh.get()) continue
+                regions.prune(latest)
+                val updated = regions.admit(result, latest, translate)
+                // A failed region match must not make the next, unchanged frame ineligible for OCR.
+                last = signature.takeIf { updated.allRecognizedRegionsAccepted }
+                lastReadAt = started
+                showLive(regions.view(latest), (System.nanoTime() - started) / 1_000_000)
+            }
+            val elapsed = (System.nanoTime() - started) / 1_000_000
+            delay((LIVE_POLL_MS - elapsed).coerceAtLeast(40))
+        }
+    }
+
+    private fun showLive(result: DesktopReadingState?, elapsedMs: Long? = null) = mutable.update {
+        it.copy(
+            presented = result,
+            overlayReady = !it.paused && result?.translations?.isNotEmpty() == true,
+            completedFrames = it.completedFrames + if (elapsedMs != null) 1 else 0,
+            phase = if (result == null) "Waiting for readable text…" else "Watching live text…",
+            lastUpdateMs = elapsedMs ?: it.lastUpdateMs,
+        )
+    }
+
+    fun refresh() {
+        refresh.incrementAndGet()
+        mutable.update { it.copy(overlayReady = false, presented = null) }
+    }
+
+    fun pause() {
+        refresh()
+        mutable.update { it.copy(paused = !it.paused, phase = if (it.paused) "Watching for text…" else "Paused · overlay hidden") }
+    }
+
     fun stop() {
         generation.incrementAndGet()
         work?.cancel();reading.cancel()
-        mutable.update {it.copy(active=false,paused=false,overlayReady=false,phase="Screen reading stopped")}
+        mutable.update {it.copy(active=false,paused=false,overlayReady=false,presented=null,phase="Screen reading stopped")}
     }
     suspend fun close() {stop();owner.cancelAndJoin()}
+
+    private companion object { const val LIVE_POLL_MS = 250L }
+}
+
+internal fun frameReadingArea(image: BufferedImage, lowerThird: Boolean): OcrRect {
+    val y = if (lowerThird) image.height * 2 / 3 else 0
+    return OcrRect(0, y, image.width, image.height - y)
 }
 
 /** A 96×96 RGB thumbnail ignores tiny cursor/blink noise while detecting scrolling and new lettering. */
-internal fun readingFrameSignature(image: BufferedImage): IntArray {
+internal fun readingFrameSignature(image: BufferedImage, area: OcrRect = OcrRect(0, 0, image.width, image.height)): IntArray {
     require(image.width in 1..2048 && image.height in 1..2048)
-    return IntArray(96*96) {index -> image.getRGB((index%96*image.width/96).coerceAtMost(image.width-1),
-        (index/96*image.height/96).coerceAtMost(image.height-1)) and 0xffffff}
+    return IntArray(96*96) { index ->
+        image.getRGB(area.x + index % 96 * area.width / 96, area.y + index / 96 * area.height / 96) and 0xffffff
+    }
 }
 internal fun readingFrameChanged(before: IntArray, after: IntArray): Boolean {
     require(before.size==96*96 && after.size==before.size)

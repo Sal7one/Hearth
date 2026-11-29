@@ -22,6 +22,7 @@ internal class ReadingTrigger {
         /** Migrate retired accessibility shortcuts; unknown values must not start capture automatically. */
         fun supportedMode(saved: String?): String = when(saved) {
             "page", "distance", "scrolls" -> "page"
+            "live" -> "live"
             else -> "manual"
         }
     }

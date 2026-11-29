@@ -252,13 +252,17 @@ class ReadingStartActivity : AppCompatActivity() {
                             }
                         }
                         ReadingSetupSection(text(R.string.reading_setup_refresh)) {
+                            val liveAvailable = profile.engine == "paddle"
+                            val activeMode = settings.mode.takeUnless { it == "live" && !liveAvailable } ?: "manual"
                             listOf("manual" to (R.string.reading_setup_manual to R.string.reading_setup_manual_help),
-                                "page" to (R.string.reading_setup_auto to R.string.reading_setup_auto_help)).forEach { (mode, labels) ->
+                                "page" to (R.string.reading_setup_auto to R.string.reading_setup_auto_help),
+                                "live" to (R.string.reading_live_title to R.string.reading_live_help))
+                                .filter { liveAvailable || it.first != "live" }.forEach { (mode, labels) ->
                                 OutlinedCard(onClick = { settingsStore.update { it.copy(mode = mode) } },
-                                    modifier = Modifier.fillMaxWidth().semantics { selected = settings.mode == mode },
-                                    colors = CardDefaults.outlinedCardColors(containerColor = if (settings.mode == mode) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
+                                    modifier = Modifier.fillMaxWidth().semantics { selected = activeMode == mode },
+                                    colors = CardDefaults.outlinedCardColors(containerColor = if (activeMode == mode) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
                                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        RadioButton(selected = settings.mode == mode, onClick = null)
+                                        RadioButton(selected = activeMode == mode, onClick = null)
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(text(labels.first), style = MaterialTheme.typography.titleSmall)
                                             Text(text(labels.second), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -305,7 +309,7 @@ class ReadingStartActivity : AppCompatActivity() {
                         UserPreferences.store(this@ReadingStartActivity, "translation-browser").edit().putBoolean("open", true).apply()
                         startActivity(Intent(this@ReadingStartActivity, com.sal7one.transiber.MainActivity::class.java)
                             .putExtra("page", 1).putExtra("returnToReading", true).putExtra("ocrTranslationSelection", true))
-                    }, initiallyExpanded = true, onSelect = { id, model ->
+                    }, initiallyExpanded = true, filterByLanguagePair = true, onSelect = { id, model ->
                         try { selectionStore.update { it.withTranslator(id, model) }; error = null }
                         catch (failure: Exception) { error = failure.message ?: failure.toString() }
                     })

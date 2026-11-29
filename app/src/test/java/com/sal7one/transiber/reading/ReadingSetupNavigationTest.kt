@@ -76,6 +76,18 @@ class ReadingSetupNavigationTest {
         compose.runOnIdle { assertEquals("page", preferences.read().mode) }
     }
 
+    @Test fun liveSubtitlesCardPersistsTheChoiceAndMangaUsesItsOwnPageControls() {
+        val activity = compose.activity
+        val live = compose.onNodeWithText(activity.getString(R.string.reading_live_title))
+        live.performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("live", ReadingOverlayPreferences(activity).read().mode) }
+        compose.onNodeWithText(activity.getString(R.string.reading_content_manga)).performScrollTo().performClick()
+        live.assertDoesNotExist()
+        compose.onNodeWithText(activity.getString(R.string.reading_content_websites)).performScrollTo().performClick()
+        live.assertExists()
+        compose.runOnIdle { assertEquals("live", ReadingOverlayPreferences(activity).read().mode) }
+    }
+
     @Test fun setupAppearanceUsesTheSameSavedPaletteAsTheLiveOverlayAndKeepsOtherChoices() {
         val activity = compose.activity
         val preferences = ReadingOverlayPreferences(activity)

@@ -1,5 +1,7 @@
 package com.sal7one.transiber.ocr
 
+import com.sal7one.hearth.core.vision.OcrText
+
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
