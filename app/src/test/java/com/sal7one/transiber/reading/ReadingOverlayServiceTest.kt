@@ -5,7 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.view.KeyEvent
 import android.view.View
@@ -23,6 +25,7 @@ import com.sal7one.hearth.core.vision.ComicMask
 import com.sal7one.hearth.core.vision.MangaPaint
 import com.sal7one.hearth.core.vision.OcrRect
 import com.sal7one.hearth.core.vision.OcrRegion
+import com.sal7one.hearth.core.vision.RelativeReadingArea
 import com.sal7one.transiber.ocr.TranslatedOcrBox
 import com.sal7one.transiber.ocr.PixelCrop
 import com.sal7one.transiber.ocr.CameraOcrController
@@ -305,7 +308,7 @@ class ReadingOverlayServiceTest {
     @Test fun setupSuppressionAndRepeatedOptionsNavigationKeepTheCompletedPage() = withWindows { service ->
         call(service, "configureOptions", ClassParameter.from(ReadingOverlaySettings::class.java, ReadingOverlaySettings(mode = "page")))
         val saved = completePage(service)
-        val region = RectF(.1f, .2f, .8f, .9f)
+        val region = checkNotNull(RelativeReadingArea.fromFractions(.1f, .2f, .8f, .9f))
         ReflectionHelpers.setField(service, "region", region)
         val layer = field<ReadingTranslationView>(service, "pageView")
         val panel = field<ReadingOverlayControls>(service, "panel")
@@ -326,7 +329,7 @@ class ReadingOverlayServiceTest {
         assertEquals(firstGeneration + 1, suppressedGeneration)
         assertSame(saved.completed, field<Any>(service, "completedPage"))
         assertEquals(saved.crop, field<PixelCrop>(service, "pageCrop"))
-        assertSame(region, field<RectF>(service, "region"))
+        assertSame(region, field<RelativeReadingArea>(service, "region"))
         call(service, "suppressForSetup", ClassParameter.from(Boolean::class.javaPrimitiveType!!, false))
         assertEquals(suppressedGeneration, field<Long>(service, "generation"))
         assertNull(field<Job?>(service, "captureJob"))
@@ -593,7 +596,7 @@ class ReadingOverlayServiceTest {
     }
 
     @Test fun redrawingAnAreaAdmitsTheWholeImageInsteadOfThePreviousSelectedCrop() = withWindows { service ->
-        ReflectionHelpers.setField(service, "region", RectF(.2f, .3f, .7f, .8f))
+        ReflectionHelpers.setField(service, "region", RelativeReadingArea.fromFractions(.2f, .3f, .7f, .8f))
         fun crop(useSelectedArea: Boolean): PixelCrop = ReflectionHelpers.callInstanceMethod(service, "captureCrop",
             ClassParameter.from(Int::class.javaPrimitiveType!!, 100),
             ClassParameter.from(Int::class.javaPrimitiveType!!, 200),
@@ -603,6 +606,76 @@ class ReadingOverlayServiceTest {
         assertNotEquals(selected, redraw)
         ReflectionHelpers.setField(service, "region", null)
         assertEquals("Selecting a replacement area must inspect the normal whole-page capture", crop(true), redraw)
+    }
+
+    @Test fun savedSubtitleAreaPersistsAndIsRestoredOnlyForLiveModeAndCompatibleCapture() = withWindows { service ->
+        val live = ReadingOverlaySettings(mode = "live")
+        val area = checkNotNull(RelativeReadingArea.fromFractions(.1f, .74f, .9f, .92f))
+        val landscape = ImageReader.newInstance(1280, 720, PixelFormat.RGBA_8888, 3)
+        ReflectionHelpers.setField(service, "reader", landscape)
+        call(service, "applyOptions", ClassParameter.from(ReadingOverlaySettings::class.java, live))
+        ReflectionHelpers.setField(service, "region", area)
+        call(service, "showPanel")
+        val panel = field<ReadingOverlayControls>(service, "panel")
+        fun button(id: Int) = descendants(panel).filterIsInstance<Button>().single { it.text == service.getString(id) }
+        button(R.string.reading_live_saved_areas).performClick()
+        val name = descendants(panel).filterIsInstance<android.widget.EditText>()
+            .single { it.hint == service.getString(R.string.reading_live_area_name) }
+        name.setText("Game UI")
+        button(R.string.reading_live_area_save).performClick()
+        val stored = UserPreferences.store(service, "reading-overlay").getString("saved-subtitle-areas", null)
+        val saved = SavedSubtitleAreas.decode(stored)
+        assertEquals("Game UI", saved.selected)
+        assertEquals(area, saved.active?.area)
+        call(service, "resumeReader")
+        call(service, "applyOptions", ClassParameter.from(ReadingOverlaySettings::class.java, live.copy(mode = "page")))
+        assertNull(field<RelativeReadingArea?>(service, "region"))
+        call(service, "applyOptions", ClassParameter.from(ReadingOverlaySettings::class.java, live))
+        assertEquals(area, field<RelativeReadingArea?>(service, "region"))
+
+        fun resize(width: Int, height: Int) = call(service, "resize",
+            ClassParameter.from(Int::class.javaPrimitiveType!!, width),
+            ClassParameter.from(Int::class.javaPrimitiveType!!, height))
+        panel.originalText.text = "Earlier line"
+        panel.translatedText.text = "Earlier translation"
+        resize(720, 1280)
+        assertNull(field<RelativeReadingArea?>(service, "region"))
+        assertEquals("", panel.originalText.text.toString())
+        assertEquals("", panel.translatedText.text.toString())
+        resize(1024, 576)
+        assertEquals(area, field<RelativeReadingArea?>(service, "region"))
+        assertEquals(PixelCrop(102, 426, 922, 530), ReflectionHelpers.callInstanceMethod<PixelCrop>(service, "captureCrop",
+            ClassParameter.from(Int::class.javaPrimitiveType!!, 1024),
+            ClassParameter.from(Int::class.javaPrimitiveType!!, 576),
+            ClassParameter.from(Boolean::class.javaPrimitiveType!!, true)))
+
+        val otherArea = checkNotNull(RelativeReadingArea.fromFractions(.2f, .3f, .8f, .5f))
+        ReflectionHelpers.setField(service, "region", otherArea)
+        call(service, "showPanel")
+        name.setText("Menu UI")
+        button(R.string.reading_live_area_save).performClick()
+        val pending = Job()
+        ReflectionHelpers.setField(service, "captureJob", pending)
+        ReflectionHelpers.setField(service, "viewingBox", true)
+        descendants(panel).filterIsInstance<Button>().single { it.text == "Game UI" }.performClick()
+        assertEquals(View.GONE, panel.visibility)
+        assertTrue(pending.isCancelled)
+        assertFalse(field<Boolean>(service, "viewingBox"))
+        assertEquals(area, field<RelativeReadingArea?>(service, "region"))
+
+        val temporary = Bitmap.createBitmap(1024, 576, Bitmap.Config.ARGB_8888)
+        call(service, "selectRegion", ClassParameter.from(Bitmap::class.java, temporary),
+            ClassParameter.from(Boolean::class.javaPrimitiveType!!, false))
+        val selector = field<LinearLayout>(service, "selector")
+        val picker = selector.getChildAt(2)
+        picker.layout(0, 0, 1024, 576)
+        ReflectionHelpers.setField(picker, "box", RectF(160f, 350f, 860f, 510f))
+        descendants(selector).filterIsInstance<Button>().single {
+            it.text == service.getString(R.string.service_read_area_9c448)
+        }.performClick()
+        assertNotEquals(area, field<RelativeReadingArea?>(service, "region"))
+        val afterDraw = UserPreferences.store(service, "reading-overlay").getString("saved-subtitle-areas", null)
+        assertEquals("Game UI", SavedSubtitleAreas.decode(afterDraw).selected)
     }
 
     @Test fun successfulManualOriginalOnlyResultNeverOpensTheOptions() = withWindows { service ->

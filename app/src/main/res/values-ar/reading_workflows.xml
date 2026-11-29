@@ -13,5 +13,18 @@
     <string name="reading_live_refresh">حدّث الترجمة</string>
     <string name="reading_live_watching">جاري رصد النص على الشاشة</string>
     <string name="reading_live_smaller_area">ارسم منطقة أقصر حول النص، بارتفاع لا يتجاوز نصف الشاشة.</string>
+    <string name="reading_live_saved_areas">مناطق الترجمة المحفوظة</string>
+    <string name="reading_live_saved_areas_help">استخدم منطقة محفوظة على شاشة بالأبعاد النسبية نفسها. سيتذكر التطبيق آخر منطقة استخدمتها.</string>
+    <string name="reading_live_saved_areas_empty">ارسم منطقة الترجمة لتحفظها هنا.</string>
+    <string name="reading_live_area_name">اسم المنطقة</string>
+    <string name="reading_live_area_save">احفظ المنطقة الحالية</string>
+    <string name="reading_live_area_remove">إزالة</string>
+    <string name="reading_live_area_remove_named">أزل %1$s</string>
+    <string name="reading_live_area_active">المنطقة الحالية: %1$s</string>
+    <string name="reading_live_area_name_required">أدخل اسمًا لهذه المنطقة.</string>
+    <string name="reading_live_area_name_taken">توجد منطقة بهذا الاسم.</string>
+    <string name="reading_live_area_limit">أزل منطقة قبل حفظ منطقة أخرى.</string>
+    <string name="reading_live_area_unavailable">ارسم منطقة للترجمة على هذه الشاشة أولًا.</string>
+    <string name="reading_live_area_other_shape">%1$s · أبعاد مختلفة للشاشة</string>
     <string name="reading_translator_compatible">متوافق مع اللغتين المختارتين</string>
 </resources>

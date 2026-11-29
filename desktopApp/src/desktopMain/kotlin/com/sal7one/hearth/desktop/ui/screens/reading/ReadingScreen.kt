@@ -31,8 +31,10 @@ import androidx.compose.ui.unit.*
 import com.sal7one.hearth.core.vision.OcrRect
 import com.sal7one.hearth.core.vision.MangaArtifacts
 import com.sal7one.hearth.core.vision.PaddleArtifacts
+import com.sal7one.hearth.core.vision.RelativeReadingArea
 import com.sal7one.hearth.desktop.DesktopReadingState
 import com.sal7one.hearth.desktop.DesktopScreenReadingState
+import com.sal7one.hearth.desktop.data.DesktopObsCrops
 import com.sal7one.hearth.desktop.ui.components.*
 import com.sal7one.hearth.desktop.ui.icons.HearthIcons
 import com.sal7one.hearth.desktop.ui.language.LanguageOption
@@ -65,8 +67,10 @@ internal fun ReadingScreen(
     choosingScreen: Boolean = false, onRefresh: () -> Unit = {},
     screenPollMs: Long = 2000, onScreenPoll: (Long)->Unit = {},
     onScreenStart: ()->Unit = {}, onScreenStop: ()->Unit = {}, onWebsiteSetup: ()->Unit = {},
-    onObsStart: (ObsScreenshotClient, String, Boolean) -> Unit = { client, _, _ -> client.close() },
-    onObsSnapshot: (BufferedImage, String, Boolean) -> Unit = { _, _, _ -> },
+    obsCrops: DesktopObsCrops = DesktopObsCrops.decode(null),
+    onObsCrop: (Int, String, RelativeReadingArea?) -> Unit = { _, _, _ -> },
+    onObsStart: (ObsScreenshotClient, String, RelativeReadingArea?) -> Unit = { client, _, _ -> client.close() },
+    onObsSnapshot: (BufferedImage, String, RelativeReadingArea?) -> Unit = { _, _, _ -> },
     shareScreenWithObs: Boolean = false, onShareScreenWithObs: (Boolean) -> Unit = {},
     obsOutputAvailable: Boolean = false, onObsOutput: () -> Unit = {},
 ) {
@@ -180,7 +184,7 @@ internal fun ReadingScreen(
         }
         if (selected == ReadingWorkflow.Obs) {
             Spacer(Modifier.height(14.dp))
-            ObsReadingCard(ready, screenState.sourceName.takeIf { screenState.active }, onObsStart, onObsSnapshot)
+            ObsReadingCard(ready, screenState.sourceName.takeIf { screenState.active }, obsCrops, onObsCrop, onObsStart, onObsSnapshot)
         }
         if (live) {
             Spacer(Modifier.height(10.dp))
@@ -270,7 +274,7 @@ private fun Results(state: DesktopReadingState, translate: Boolean, source: Stri
 }
 
 @Composable
-private fun PageImage(state: DesktopReadingState, original: Boolean, selecting: Boolean, onCrop: (OcrRect) -> Unit, modifier: Modifier) {
+internal fun PageImage(state: DesktopReadingState, original: Boolean, selecting: Boolean, onCrop: (OcrRect) -> Unit, modifier: Modifier) {
     val image = state.image
     val bitmap = remember(image,state.text,state.translations.keys,original) {
         if(image==null)null else if(original || state.translations.isEmpty())image.toComposeImageBitmap()
@@ -287,6 +291,7 @@ private fun PageImage(state: DesktopReadingState, original: Boolean, selecting: 
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    val selectedCrop by rememberUpdatedState(onCrop)
     val density = LocalDensity.current
     val scale = if(image == null) 1f else min(viewport.width.toFloat()/image.width, viewport.height.toFloat()/image.height).coerceAtLeast(.001f)
     val dx = (viewport.width - (image?.width ?: 0)*scale)/2f
@@ -304,11 +309,11 @@ private fun PageImage(state: DesktopReadingState, original: Boolean, selecting: 
             color = HearthTheme.colors.muted, style = HearthType.small)
         Canvas(Modifier.fillMaxSize().pointerInput(image, viewport, selecting, state.busy) {
             if(selecting && !state.busy) detectDragGestures(
-                onDragStart = { dragStart = it; dragEnd = it },
+                orientationLock = null,
+                onDragStart = { down, _, _ -> dragStart = down.position; dragEnd = down.position },
                 onDragCancel = { dragStart = null; dragEnd = null },
-                onDragEnd = {
-                    val a = dragStart; val b = dragEnd
-                    if(a != null && b != null) rect(a,b)?.let(onCrop)
+                onDragEnd = { up ->
+                    dragStart?.let { rect(it, up.position)?.let(selectedCrop) }
                     dragStart = null; dragEnd = null
                 },
                 onDrag = { change, _ -> change.consume(); dragEnd = change.position },

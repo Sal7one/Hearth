@@ -2,7 +2,11 @@ package com.sal7one.hearth.desktop
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.sal7one.hearth.core.vision.OcrRect
+import com.sal7one.hearth.core.vision.RelativeReadingArea
+import com.sal7one.hearth.core.vision.SubtitlePixels
 import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.nio.file.Path
@@ -47,17 +51,17 @@ internal class DesktopScreenReadingController(
     fun start(
         region: DesktopScreenRegion, directory: Path, translate: Boolean, profileId: String,
         sourceLanguage: String = "ja", live: Boolean = false,
-    ): Job = startReading(region, null, directory, translate, profileId, sourceLanguage, live, false, { capture(region) }, {})
+    ): Job = startReading(region, null, directory, translate, profileId, sourceLanguage, live, null, { capture(region) }, {})
 
     fun startSource(
         name: String, directory: Path, translate: Boolean, profileId: String, sourceLanguage: String,
-        captureFrame: suspend () -> BufferedImage, closeSource: () -> Unit, lowerThird: Boolean = false,
-    ): Job = startReading(null, name, directory, translate, profileId, sourceLanguage, true, lowerThird, captureFrame, closeSource)
+        captureFrame: suspend () -> BufferedImage, closeSource: () -> Unit, crop: RelativeReadingArea? = null,
+    ): Job = startReading(null, name, directory, translate, profileId, sourceLanguage, true, crop, captureFrame, closeSource)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun startReading(
         region: DesktopScreenRegion?, sourceName: String?, directory: Path, translate: Boolean,
-        profileId: String, sourceLanguage: String, live: Boolean, lowerThird: Boolean, captureFrame: suspend () -> BufferedImage,
+        profileId: String, sourceLanguage: String, live: Boolean, crop: RelativeReadingArea?, captureFrame: suspend () -> BufferedImage,
         closeSource: () -> Unit,
     ): Job {
         val token=generation.incrementAndGet()
@@ -75,7 +79,7 @@ internal class DesktopScreenReadingController(
                 withContext(NonCancellable) {previous?.join()}
                 ensureActive()
                 if (live) {
-                    watchLive(directory, translate, profileId, sourceLanguage, lowerThird, captureFrame)
+                    watchLive(directory, translate, profileId, sourceLanguage, crop, captureFrame)
                     return@launch
                 }
                 var last: IntArray?=null
@@ -128,10 +132,11 @@ internal class DesktopScreenReadingController(
     /** Reading has one native call in flight. Validate each returned box against newer pixels. */
     private suspend fun watchLive(
         directory: Path, translate: Boolean, profileId: String, sourceLanguage: String,
-        lowerThird: Boolean, captureFrame: suspend () -> BufferedImage,
+        crop: RelativeReadingArea?, captureFrame: suspend () -> BufferedImage,
     ) {
         val regions = LiveTextRegions()
         var last: IntArray? = null
+        var lastFrameSize: Pair<Int, Int>? = null
         var lastReadAt = 0L
         var revision = refresh.get()
         while (currentCoroutineContext().isActive) {
@@ -143,23 +148,52 @@ internal class DesktopScreenReadingController(
             if (state.value.paused) { delay(LIVE_POLL_MS); continue }
             val started = System.nanoTime()
             val captured = captureFrame()
-            val area = frameReadingArea(captured, lowerThird)
+            val size = captured.width to captured.height
+            val area = frameReadingArea(captured, crop)
             val signature = readingFrameSignature(captured, area)
             if (revision != refresh.get()) continue
-            val same = last?.let { !readingFrameChanged(it, signature) } == true
+            val same = lastFrameSize == size && last?.let { !readingFrameChanged(it, signature) } == true
             val removed = regions.prune(captured)
             if (removed) showLive(regions.view(captured))
             if (!same || removed || started - lastReadAt >= 2_000_000_000L) {
                 mutable.update { it.copy(phase = "Reading live text…") }
-                val read = checkNotNull(reading.readFrame(captured, directory, translate, profileId, sourceLanguage, area)) {
+                var latestFrame: BufferedImage? = null
+                var sampledAt = 0L
+                val captureLock = Mutex()
+                val frameRevision = revision
+                suspend fun sampleFrame(reuse: Boolean = false): BufferedImage = captureLock.withLock {
+                    if (reuse && System.nanoTime() - sampledAt < LIVE_POLL_MS * 1_000_000L) {
+                        latestFrame?.let { return@withLock it }
+                    }
+                    captureFrame().also {
+                        latestFrame = it
+                        sampledAt = System.nanoTime()
+                    }
+                }
+                val liveRegion: (suspend (OcrRect) -> Boolean)? = if (translate) {
+                    visible@{ bounds ->
+                        if (frameRevision != refresh.get()) return@visible false
+                        // OCR can outlive its first subtitle. Sample once for cold work even if no text is displayed yet.
+                        val current = sampleFrame(reuse = true)
+                        frameRevision == refresh.get() && current.width == captured.width && current.height == captured.height &&
+                            (current === captured || (bounds.x >= 0 && bounds.y >= 0 && bounds.width > 0 && bounds.height > 0 &&
+                                bounds.right <= captured.width && bounds.bottom <= captured.height &&
+                                SubtitlePixels(bounds, captured::getRGB).matches(current::getRGB)))
+                    }
+                } else null
+                val read = checkNotNull(reading.readFrame(
+                    captured, directory, translate, profileId, sourceLanguage, area, regionStillVisible = liveRegion,
+                )) {
                     "The screen reader is closed"
                 }
                 while (revision == refresh.get() && withTimeoutOrNull(LIVE_POLL_MS) { read.join(); true } == null) {
-                    val partial = reading.state.value.takeIf {
-                        it.image === captured && if (translate) it.translations.isNotEmpty() else it.text.isNotEmpty()
+                    val observed = reading.state.value.takeIf { it.image === captured }
+                    val partial = observed?.takeIf {
+                        if (translate) it.translations.isNotEmpty() else it.text.isNotEmpty()
                     }
-                    if (partial == null && regions.isEmpty()) continue
-                    val current = captureFrame()
+                    val hasQueuedLines = translate && (observed?.text?.size ?: 0) > 1
+                    if (partial == null && regions.isEmpty() && !hasQueuedLines) continue
+                    val current = sampleFrame()
                     if (revision == refresh.get()) {
                         val pruned = regions.prune(current)
                         val updated = partial?.let { regions.admit(it, current, translate) }
@@ -171,12 +205,13 @@ internal class DesktopScreenReadingController(
                 val result = reading.state.value
                 result.error?.let { error(it) }
                 if (revision != refresh.get()) continue
-                val latest = captureFrame()
+                val latest = sampleFrame()
                 if (revision != refresh.get()) continue
                 regions.prune(latest)
                 val updated = regions.admit(result, latest, translate)
                 // A failed region match must not make the next, unchanged frame ineligible for OCR.
                 last = signature.takeIf { updated.allRecognizedRegionsAccepted }
+                lastFrameSize = size
                 lastReadAt = started
                 showLive(regions.view(latest), (System.nanoTime() - started) / 1_000_000)
             }
@@ -215,9 +250,11 @@ internal class DesktopScreenReadingController(
     private companion object { const val LIVE_POLL_MS = 250L }
 }
 
-internal fun frameReadingArea(image: BufferedImage, lowerThird: Boolean): OcrRect {
-    val y = if (lowerThird) image.height * 2 / 3 else 0
-    return OcrRect(0, y, image.width, image.height - y)
+internal fun frameReadingArea(image: BufferedImage, crop: RelativeReadingArea?): OcrRect {
+    if (crop == null) return OcrRect(0, 0, image.width, image.height)
+    return requireNotNull(crop.pixels(image.width, image.height)) {
+        "The saved area is too small for this OBS input. Preview it and draw a larger area."
+    }
 }
 
 /** A 96×96 RGB thumbnail ignores tiny cursor/blink noise while detecting scrolling and new lettering. */

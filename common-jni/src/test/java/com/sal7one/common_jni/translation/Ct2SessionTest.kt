@@ -42,12 +42,39 @@ class Ct2SessionTest {
         val driver=Driver();val session=Ct2TranslationSession.openWithRuntime(root,spec,driver)
         try {
             driver.output=" "
-            assertThrows(IllegalStateException::class.java) { runBlocking { session.translate("hello",TranslationDirection("en","ar")) } }
+            assertThrows(EmptyTranslationOutputException::class.java) {
+                runBlocking { session.translate("hello", TranslationDirection("en", "ar")) }
+            }
+            for (message in listOf("CT2 returned no translation", "CT2 returned empty text")) {
+                driver.failure = RuntimeException(message)
+                val empty = assertThrows(EmptyTranslationOutputException::class.java) {
+                    runBlocking { session.translate("hello", TranslationDirection("en", "ar")) }
+                }
+                assertEquals(message, empty.message)
+            }
             driver.failure=IllegalStateException("CT2 translation exceeded 20 seconds")
             val error=assertThrows(IllegalStateException::class.java) { runBlocking { session.translate("hello",TranslationDirection("en","ar")) } }
             assertEquals("CT2 translation exceeded 20 seconds",error.message)
         } finally { session.close() }
         assertEquals(1,driver.destroyed)
+    }
+
+    @Test fun standaloneDecorationSkipsInferenceButLanguageAndNumbersStillUseTheModel() = fixture { root,spec ->
+        val driver = Driver()
+        Ct2TranslationSession.openWithRuntime(root, spec, driver).use { session ->
+            val direction = TranslationDirection("en", "ar")
+            for (source in listOf("☐", "؟", " ⚙️ ", "🔎", "…")) {
+                assertEquals(source, runBlocking { session.translate(source, direction) })
+            }
+            assertTrue(driver.inputs.isEmpty())
+            for (source in listOf("Save ☑", "٢٥", "\uD840\uDC00")) {
+                assertEquals("translated", runBlocking { session.translate(source, direction) })
+            }
+            assertEquals(listOf("Save ☑", "٢٥", "\uD840\uDC00"), driver.inputs)
+            assertThrows(TranslationContentLimitException::class.java) {
+                runBlocking { session.translate("☐".repeat(3001), direction) }
+            }
+        }
     }
     @Test fun cancelledLateNativeResultIsSuppressedAndCloseRetiresExactlyOnce() = fixture { root,spec ->
         val driver=Driver();val session=Ct2TranslationSession.openWithRuntime(root,spec,driver)

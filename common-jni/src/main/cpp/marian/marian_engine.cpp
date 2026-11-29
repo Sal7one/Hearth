@@ -316,26 +316,24 @@ bool MarianEngine::init(const std::string& modelDir, int numThreads,
     return true;
 }
 
-bool MarianEngine::runEncoder(const std::vector<int64_t>& ids,
-                              std::vector<float>& hidden,
-                              std::string* error) {
+bool MarianEngine::runEncoder(std::vector<int64_t>& ids, std::string* error) {
     const int64_t n = static_cast<int64_t>(ids.size());
     const int64_t shape[2] = {1, n};
+    // The decoder consumes this same buffer while the session mutex is held.
+    hidden_.resize(ids.size() * kHiddenDim);
     OrtStatus* status = nullptr;
 
     OrtValue* inputIds = nullptr;
     OrtValue* attention = nullptr;
     status = api_->CreateTensorWithDataAsOrtValue(
-        memoryInfo_, const_cast<int64_t*>(ids.data()),
-        sizeof(int64_t) * static_cast<size_t>(n), shape, 2,
+        memoryInfo_, ids.data(), ids.size() * sizeof(int64_t), shape, 2,
         ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &inputIds);
     if (status) {
         api_->ReleaseStatus(status);
         return setError(error, "failed to create encoder input_ids tensor");
     }
-    std::vector<int64_t> mask(static_cast<size_t>(n), 1);
     status = api_->CreateTensorWithDataAsOrtValue(
-        memoryInfo_, mask.data(), sizeof(int64_t) * static_cast<size_t>(n),
+        memoryInfo_, attention_.data(), attention_.size() * sizeof(int64_t),
         shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &attention);
     if (status) {
         api_->ReleaseStatus(status);
@@ -345,13 +343,14 @@ bool MarianEngine::runEncoder(const std::vector<int64_t>& ids,
 
     const int64_t outShape[3] = {1, n, kHiddenDim};
     OrtValue* output = nullptr;
-    status = api_->CreateTensorAsOrtValue(
-        allocator_, outShape, 3, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &output);
+    status = api_->CreateTensorWithDataAsOrtValue(
+        memoryInfo_, hidden_.data(), hidden_.size() * sizeof(float),
+        outShape, 3, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &output);
     if (status) {
         api_->ReleaseStatus(status);
         api_->ReleaseValue(attention);
         api_->ReleaseValue(inputIds);
-        return setError(error, "failed to allocate encoder output tensor");
+        return setError(error, "failed to bind encoder output tensor");
     }
 
     const OrtValue* inputs[2] = {inputIds, attention};
@@ -361,33 +360,18 @@ bool MarianEngine::runEncoder(const std::vector<int64_t>& ids,
 
     status = api_->Run(encoderSession_, runOptions_, inputNames, inputs, 2,
                        outputNames, 1, outputs);
-    if (status) {
+    const bool succeeded = status == nullptr;
+    if (!succeeded) {
         const char* msg = api_->GetErrorMessage(status);
         std::string message = std::string("encoder run failed: ") +
                               (msg ? msg : "unknown error");
         api_->ReleaseStatus(status);
-        api_->ReleaseValue(output);
-        api_->ReleaseValue(attention);
-        api_->ReleaseValue(inputIds);
-        return setError(error, message);
+        setError(error, message);
     }
-
-    float* data = nullptr;
-    status = api_->GetTensorMutableData(output, reinterpret_cast<void**>(&data));
-    if (status) {
-        api_->ReleaseStatus(status);
-        api_->ReleaseValue(output);
-        api_->ReleaseValue(attention);
-        api_->ReleaseValue(inputIds);
-        return setError(error, "failed to read encoder output");
-    }
-    const size_t count = static_cast<size_t>(n) * kHiddenDim;
-    hidden.assign(data, data + count);
-
     api_->ReleaseValue(output);
     api_->ReleaseValue(attention);
     api_->ReleaseValue(inputIds);
-    return true;
+    return succeeded;
 }
 
 bool MarianEngine::decodeLoop(const std::vector<float>& hidden, size_t encLen,
@@ -442,7 +426,7 @@ MarianEngine::TranslateResult MarianEngine::translate(const std::string& text) {
     }
 
     const auto tokenizeStart = std::chrono::steady_clock::now();
-    const auto encoded = tokenizer_.encode(text);
+    auto encoded = tokenizer_.encode(text);
     result.stages.tokenizeMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - tokenizeStart).count();
     if (!encoded.ok) {
@@ -457,12 +441,11 @@ MarianEngine::TranslateResult MarianEngine::translate(const std::string& text) {
     if (encoded.ids.size() > 512) { result.error = "Marian input exceeds 512 tokens"; return result; }
     if (interrupted(&result.error)) return result;
     const size_t encLen = encoded.ids.size();
-    encIds_ = encoded.ids;
     attention_.assign(encLen, 1);
 
     std::string error;
     const auto encoderStart = std::chrono::steady_clock::now();
-    if (!runEncoder(encIds_, hidden_, &error)) {
+    if (!runEncoder(encoded.ids, &error)) {
         result.error = error;
         interrupted(&result.error);
         return result;

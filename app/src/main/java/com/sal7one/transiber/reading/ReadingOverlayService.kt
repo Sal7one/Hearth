@@ -28,6 +28,7 @@ import com.sal7one.transiber.ocr.*
 import com.sal7one.hearth.core.vision.OcrRect
 import com.sal7one.hearth.core.vision.OcrRegion
 import com.sal7one.hearth.core.vision.MangaPaint
+import com.sal7one.hearth.core.vision.RelativeReadingArea
 import com.sal7one.common_jni.ocr.OcrLine
 import com.sal7one.transiber.translation.*
 import com.sal7one.transiber.voice.*
@@ -104,7 +105,9 @@ class ReadingOverlayService : Service() {
     private var stopping=false
     private var setupSuppressed=false
     private var recoverAfterSetup=false
-    private var region: RectF?=null
+    private var region: RelativeReadingArea?=null
+    private var subtitleAreas = SavedSubtitleAreas()
+    private var usingTemporarySubtitleArea = false
     private val trigger=ReadingTrigger()
     private val pageGuard=ReadingPageGuard()
     private var pageTicket: ReadingPageGuard.Ticket?=null
@@ -177,6 +180,8 @@ class ReadingOverlayService : Service() {
             profile=ocrModels.effectiveProfile(selection);source=selection.source;target=selection.target
             options=overlayPreferences.read()
             configureOptions(options)
+            subtitleAreas = SavedSubtitleAreas.decode(prefs.all[SUBTITLE_AREAS_KEY] as? String)
+            restoreSubtitleArea()
             createWindows()
             scope.launch {overlayPreferences.values().collect {applyOptions(it)}}
             // Always observe the worker, including when initial configuration fails.
@@ -328,7 +333,15 @@ class ReadingOverlayService : Service() {
             if(old.mode == "live" || options.mode == "live") {
                 resetLive()
                 clearPage(forgetCompleted = true)
-                if (options.mode == "live") region = region?.takeIf { it.height() <= .5f }
+                clearReadingText()
+                if (old.mode == "live") {
+                    if (!usingTemporarySubtitleArea && subtitleAreas.active?.area == region) region = null
+                    usingTemporarySubtitleArea = false
+                }
+                if (options.mode == "live") {
+                    region = region?.takeIf { it.bottom - it.top <= .5f }
+                    restoreSubtitleArea()
+                }
                 controller.stop()
             } else if(working && frameSubmitted)clearPage()
             cancelAttempt();trigger.reset()
@@ -353,8 +366,55 @@ class ReadingOverlayService : Service() {
             boxBackgroundArgb=options.boxBackgroundArgb,boxTextArgb=options.boxTextArgb,boxOpacity=options.boxOpacity,
             excludedAreas=options.motionExclusions.size,
             inactiveExcludedAreas=options.motionExclusions.count {it.cropFor(pageWidth,pageHeight)==null},
-            liveAvailable=::profile.isInitialized && profile.engine=="paddle")
+            liveAvailable=::profile.isInitialized && profile.engine=="paddle",
+            savedSubtitleAreas=subtitleAreas.entries.map { SavedSubtitleAreaChoice(it.name, canUseSubtitleArea(it)) },
+            activeSubtitleArea=subtitleAreas.active?.takeIf {
+                !usingTemporarySubtitleArea && it.area == region && canUseSubtitleArea(it) && options.mode == "live"
+            }?.name)
         handle?.render(state);panel?.render(state)
+    }
+
+    private fun canUseSubtitleArea(area: SavedSubtitleArea) =
+        reader?.let { area.fits(it.width, it.height) } == true
+
+    private fun restoreSubtitleArea() {
+        if (options.mode == "live" && !usingTemporarySubtitleArea) {
+            subtitleAreas.active?.takeIf(::canUseSubtitleArea)?.let { region = it.area }
+        }
+    }
+
+    private fun storeSubtitleAreas(value: SavedSubtitleAreas) {
+        subtitleAreas = value
+        prefs.edit().putString(SUBTITLE_AREAS_KEY, value.encode()).apply()
+    }
+
+    private fun saveSubtitleArea(value: String): String? {
+        val name = value.trim()
+        if (name.isBlank() || name.any { it.isISOControl() }) return uiText(UiR.string.reading_live_area_name_required)
+        if (subtitleAreas.entries.any { it.name.equals(name, ignoreCase = true) }) return uiText(UiR.string.reading_live_area_name_taken)
+        if (subtitleAreas.entries.size >= SavedSubtitleAreas.MAX_AREAS) return uiText(UiR.string.reading_live_area_limit)
+        val input = reader
+        val area = region
+        if (input == null || area == null || options.mode != "live") return uiText(UiR.string.reading_live_area_unavailable)
+        val next = subtitleAreas.adding(SavedSubtitleArea(name, area, input.width, input.height))
+            ?: return uiText(UiR.string.reading_live_area_unavailable)
+        storeSubtitleAreas(next)
+        usingTemporarySubtitleArea = false
+        renderControls()
+        return null
+    }
+
+    private fun useSubtitleArea(name: String) {
+        if (options.mode != "live" || setupSuppressed || stopping || panel?.visibility != View.VISIBLE) return
+        val selected = subtitleAreas.entries.firstOrNull { it.name == name && canUseSubtitleArea(it) } ?: return
+        storeSubtitleAreas(subtitleAreas.copy(selected = selected.name))
+        usingTemporarySubtitleArea = false
+        region = selected.area
+        clearPage(forgetCompleted = true)
+        sessionError = null
+        clearReadingText()
+        resumeReader()
+        renderControls()
     }
     private fun cancelAttempt() {
         captureJob?.cancel();captureJob=null;generation++;working=false;frameSubmitted=false;manualPage=false
@@ -434,12 +494,16 @@ class ReadingOverlayService : Service() {
         display?.resize(w,h,resources.configuration.densityDpi)
         display?.surface=reader!!.surface
         if(::controller.isInitialized)cancelAttempt()
+        if (selector != null) closeSelection()
         clearPage(forgetCompleted=true);region=null;resetMotion();trigger.reset()
+        if (options.mode == "live") clearReadingText()
+        restoreSubtitleArea()
         resetLive()
+        renderControls()
         if(setupReady && trigger.mode=="page" && !paused)trigger.movement(now())
     }
     private fun captureCrop(width: Int,height: Int,useSelectedArea: Boolean=true): PixelCrop = region?.takeIf {useSelectedArea}?.let {r->
-        ReadingSelection.crop(width,height,width.toFloat(),height.toFloat(),r.left*width,r.top*height,r.right*width,r.bottom*height)
+        r.pixels(width, height)?.let { PixelCrop(it.x, it.y, it.right.toInt(), it.bottom.toInt()) }
             ?: error(uiText(UiR.string.service_selected_area_is_too_small_draw_it_again_79441))
     } ?: run {
         // Status/navigation glyphs must not make a protected black page look readable.
@@ -868,6 +932,11 @@ class ReadingOverlayService : Service() {
         pageView?.update(emptyList());pageView?.updateRegions(emptyList());pageView?.visibility=View.INVISIBLE;pageCrop=null;updatePaintRevision()
         if(forgetCompleted){completedPage=null;pageView?.sourceColours=null;pageGuard.reset();pageTicket=null}
     }
+    private fun clearReadingText() {
+        viewingBox = false
+        original?.text = ""
+        translated?.text = ""
+    }
     private fun hidePanelInput() {
         panel?.let { root ->
             getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken,0)
@@ -989,6 +1058,11 @@ class ReadingOverlayService : Service() {
             changeSensitivity={value->overlayPreferences.update {it.copy(changeSensitivity=value)}},
             compactHandle={value->overlayPreferences.update {it.copy(compactHandle=value)}},
             appearance={value->overlayPreferences.update {it.withReadingAppearance(value)}},
+            saveSubtitleArea=::saveSubtitleArea,useSubtitleArea=::useSubtitleArea,
+            removeSubtitleArea={ name ->
+                storeSubtitleAreas(subtitleAreas.removing(name))
+                renderControls()
+            },
             copy={getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Hearth reading",translated?.text?.takeIf {it.isNotBlank()} ?: original?.text))},
             speak={sourceText,system->speak(sourceText,if(system)VoicePlaybackMode.SYSTEM else VoicePlaybackMode.DEFAULT)},
             stopVoice={voice.stop()},history={showHistory()},
@@ -1105,8 +1179,12 @@ class ReadingOverlayService : Service() {
                     Toast.makeText(this, uiText(UiR.string.reading_live_smaller_area), Toast.LENGTH_SHORT).show()
                     return@applyArea
                 }
-                region=RectF(crop.left.toFloat()/bitmap.width,crop.top.toFloat()/bitmap.height,crop.right.toFloat()/bitmap.width,crop.bottom.toFloat()/bitmap.height)
+                region = RelativeReadingArea.fromPixels(
+                    OcrRect(crop.left, crop.top, crop.width, crop.height), bitmap.width, bitmap.height,
+                )
                 if (options.mode == "live") {
+                    usingTemporarySubtitleArea = true
+                    clearReadingText()
                     closeSelection();resetLive();manualPage=false;sessionError=null
                     if (paused) togglePause()
                     renderControls()
@@ -1149,8 +1227,11 @@ class ReadingOverlayService : Service() {
         super.onConfigurationChanged(newConfig)
         com.sal7one.transiber.caption.CaptionConfigStore.onOrientationChanged(newConfig.orientation)
         cancelAttempt();clearPage(forgetCompleted=true);val bounds=screenSize();region=null;resetMotion();resetLive();trigger.reset()
+        if (options.mode == "live") clearReadingText()
         layerParams.width=bounds.first;layerParams.height=bounds.second;pageView?.let {wm.updateViewLayout(it,layerParams)}
         if(Build.VERSION.SDK_INT<34)resize(bounds.first,bounds.second)
+        // A projected app window can have a different shape from the display.
+        restoreSubtitleArea()
         closeSelection();handleParams.x=dp(8);handleParams.y=dp(70);handle?.let {wm.updateViewLayout(it,handleParams)}
         panelParams.width=minOf(bounds.first-dp(24),dp(440));panelParams.height=minOf(bounds.second-dp(80),dp(720))
         panelParams.x=(bounds.first-panelParams.width)/2;panelParams.y=maxOf(dp(24),bounds.second-panelParams.height-dp(24));resumeReader();renderControls()
@@ -1180,5 +1261,6 @@ class ReadingOverlayService : Service() {
 
         private const val CHANNEL="reading-overlay"
         private const val NOTIFICATION=912
+        private const val SUBTITLE_AREAS_KEY = "saved-subtitle-areas"
     }
 }

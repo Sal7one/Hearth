@@ -139,13 +139,12 @@ internal class CameraOcrController(
                             publish(request) {it.copy(translating=true)}
                             if(positioned) {
                                 val batch = if (snapshot.cloud?.provider?.supportsTextBatch == true) ::translateBatch else null
-                                val lines = if (subtitleStillVisible == null) request.lines else request.lines.filter(subtitleStillVisible)
-                                OcrPageTranslation.run(lines, {current(request)}, ::translate, { boxes ->
+                                OcrPageTranslation.run(request.lines, {current(request)}, ::translate, { boxes ->
                                     publish(request) {
                                         val refreshed=OcrPageTranslation.refreshGeometry(boxes,it.lines,request.preservesRegions)
                                         it.copy(boxTranslations=refreshed,translation=refreshed.joinToString("\n") {box->box.translation},error=null)
                                     }
-                                }, cached = { cache[it] }, translateBatch = batch)
+                                }, cached = { cache[it] }, translateBatch = batch, lineIsCurrent = subtitleStillVisible ?: { true })
                             } else {
                                 val output=translate(request.text)
                                 publish(request) {it.copy(translation=output,error=null)}

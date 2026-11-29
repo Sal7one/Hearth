@@ -67,6 +67,29 @@ class OcrPageTranslationTest {
         assertEquals((novel.filterNot { it.text == "Line 9" } + repeated + known), boxes.map { it.line })
         assertEquals("ترجمة Line 3", boxes.first { it.line == repeated }.translation)
     }
+    @Test fun liveBatchPublishesVisibleCacheHitsAndRechecksEachPendingGroup() = runBlocking {
+        val novel = (0..16).map { line("Line $it", y = it * 60) }
+        val repeated = novel[9].copy(y = 1100)
+        val known = line("Known", y = 1160)
+        val hidden = line("Hidden", y = 1220)
+        val lines = novel + repeated + known + hidden
+        var visible = lines - hidden
+        val requests = mutableListOf<List<String>>()
+        val updates = mutableListOf<List<TranslatedOcrBox>>()
+        OcrPageTranslation.run(lines, { true }, { error("Scalar route not needed") }, { updates += it },
+            cached = { text -> "قديم".takeIf { text == known.text || text == hidden.text } },
+            translateBatch = { texts ->
+                if (requests.isEmpty()) {
+                    assertEquals(listOf(listOf(TranslatedOcrBox(known, "قديم"))), updates)
+                    visible = visible - listOf(novel[8], novel[9], novel[16])
+                }
+                requests += texts
+                texts.map { "ترجمة $it" }
+            }, lineIsCurrent = { it in visible })
+
+        assertEquals(listOf(novel.take(8).map { it.text }, (listOf(repeated) + novel.subList(10, 16)).map { it.text }), requests)
+        assertEquals(visible, updates.last().map { it.line })
+    }
     @Test fun cleanupRefinementKeepsTranslationAndUsesNewestExactBox() {
         val before=line("駅",10,20)
         val refined=before.copy(confidence=.95f)

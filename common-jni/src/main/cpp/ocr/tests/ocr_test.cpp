@@ -1,12 +1,45 @@
 #include "../ocr_geometry.h"
 #include "../japanese_geometry.h"
 #include "../comic_vision_geometry.h"
+#include "../paddle_input.h"
 #include <cassert>
 #include <iostream>
 #include <limits>
 #include <random>
 using namespace hearth::ocr;
+
+static void checkPaddleInput() {
+    std::mt19937 random(1175);
+    PaddleInput scratch;
+    for (const int width : {1, 13, 127}) for (const int height : {1, 8, 91}) {
+        std::vector<uint32_t> pixels(width * height);
+        for (auto& pixel : pixels) pixel = random();
+        for (bool detector : {true, false}) for (int h : {48, 96, 32}) {
+            const int w = detector ? 96 : 320;
+            const int content = detector ? w : 37;
+            const Box box{width / 3, height / 4, width - width / 3, height - height / 4, 1};
+            std::vector<float> expected(3 * w * h, 0.f);
+            const float mean[]{.485f, .456f, .406f}, sd[]{.229f, .224f, .225f};
+            for (int y = 0; y < h; ++y) for (int x = 0; x < content; ++x) {
+                const float fx = std::clamp(box.x + (x + .5f) * box.width / content - .5f, 0.f, float(width - 1));
+                const float fy = std::clamp(box.y + (y + .5f) * box.height / h - .5f, 0.f, float(height - 1));
+                const int x0 = int(fx), y0 = int(fy), x1 = std::min(x0 + 1, width - 1), y1 = std::min(y0 + 1, height - 1);
+                const float dx = fx - x0, dy = fy - y0;
+                for (int c = 0; c < 3; ++c) {
+                    const auto value = [&](int a, int b) { return float((pixels[b * width + a] >> (c * 8)) & 255) / 255.f; };
+                    const float v = (value(x0, y0) * (1 - dx) + value(x1, y0) * dx) * (1 - dy) +
+                                    (value(x0, y1) * (1 - dx) + value(x1, y1) * dx) * dy;
+                    expected[(c * h + y) * w + x] = detector ? (v - mean[c]) / sd[c] : (v - .5f) * 2;
+                }
+            }
+            const auto* actual = scratch.prepare(pixels.data(), width, height, box, w, h, content, detector);
+            assert(std::equal(expected.begin(), expected.end(), actual));
+        }
+    }
+}
+
 int main(){
+ checkPaddleInput();
  std::vector<float> map(100*40);assert(regions(map.data(),100,40).empty());
  for(int y=10;y<20;++y)for(int x=20;x<70;++x)map[y*100+x]=.9f;
  auto boxes=regions(map.data(),100,40);assert(boxes.size()==1);assert(boxes[0].x<20&&boxes[0].y<10);assert(boxes[0].x+boxes[0].width>70);assert(boxes[0].y+boxes[0].height<=40);

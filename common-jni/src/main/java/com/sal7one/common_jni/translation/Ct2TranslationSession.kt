@@ -6,6 +6,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -46,12 +47,47 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
             context.ensureActive()
             check(!cancelled.get() && handle.get()==current) { "CT2 translation cancelled or closed" }
         }
+        ensureRunning()
+        if (text.length <= Ct2TextTranslation.MAX_REQUEST_CHARACTERS && text.isStandaloneDecoration()) {
+            return@withContext text
+        }
         val normalized=TranslationLanguages.normalize(direction.target)
         val target=when { spec.tokenizerMode==2 || spec.tokenizerMode==4 -> arabicDialect; spec.tokenizerMode==1 && normalized=="fil" -> "tl"; else -> normalized }
         val targetBytes=target.toByteArray(Charsets.UTF_8)
-        Ct2TextTranslation.translate(text,::ensureRunning) { part ->
-            runtime.translate(current,part.toByteArray(Charsets.UTF_8),targetBytes).toString(Charsets.UTF_8)
+        try {
+            Ct2TextTranslation.translate(text, ::ensureRunning) { part ->
+                runtime.translate(current, part.toByteArray(Charsets.UTF_8), targetBytes).toString(Charsets.UTF_8)
+            }
+        } catch (error: RuntimeException) {
+            if (error is CancellationException ||
+                (error.message != "CT2 returned no translation" && error.message != "CT2 returned empty text")
+            ) throw error
+            ensureRunning()
+            throw EmptyTranslationOutputException(checkNotNull(error.message)).apply { initCause(error) }
         }
+    }
+
+    // Tiny OCR regions often contain a checkbox or punctuation. Sending them to a
+    // text model can generate words from visual decoration, even with greedy decoding.
+    private fun String.isStandaloneDecoration(): Boolean {
+        var offset = 0
+        var hasDecoration = false
+        while (offset < length) {
+            val codePoint = codePointAt(offset)
+            offset += Character.charCount(codePoint)
+            if (Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint) ||
+                codePoint == 0xFE0E || codePoint == 0xFE0F
+            ) continue
+            when (Character.getType(codePoint).toByte()) {
+                Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION,
+                Character.START_PUNCTUATION, Character.END_PUNCTUATION,
+                Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION,
+                Character.OTHER_PUNCTUATION, Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL,
+                Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL -> hasDecoration = true
+                else -> return false
+            }
+        }
+        return hasDecoration
     }
     override fun cancel() { cancelled.set(true);handle.get().takeIf { it!=0L }?.let(runtime::cancel) }
     override fun close() { cancelled.set(true);handle.getAndSet(0).takeIf { it!=0L }?.let(runtime::destroy) }

@@ -35,11 +35,11 @@ def checked_copy(source, destination, expected_sha256=None):
     return {"name": destination.name, "bytes": size, "sha256": sha256}
 
 
-def stage_apks(root, staging, asset_version):
+def stage_apks(root, staging, asset_version, abis=ABIS):
     """Each verified ABI/flavor gets its own installable release asset, never an APK bundle ZIP."""
     apks = []
     for flavor in ("play", "foss"):
-        for abi in ABIS:
+        for abi in abis:
             source = root / f"app/build/outputs/apk/{flavor}/qa/app-{flavor}-{abi}-qa.apk"
             name = f"hearth-{asset_version}-{flavor}-{abi}-qa.apk"
             apks.append({"flavor": flavor, "abi": abi, **checked_copy(source, staging / name)})
@@ -92,7 +92,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--arm64-only", action="store_true", help="Package both ARM64 QA APKs")
     args = parser.parse_args()
+    delivery_abis = ("arm64-v8a",) if args.arm64_only else ABIS
     identity = configured_identity((ROOT / "app/build.gradle.kts").read_text(), "qa")
     if not re.fullmatch(r"v" + re.escape(identity.version_name) + r"(?:-rc\.[1-9]\d*)?", args.tag):
         parser.error("Tag must match the configured Android version, optionally followed by an RC number")
@@ -114,9 +116,14 @@ def main():
 
     # Recheck the actual bytes at the packaging boundary, including signatures,
     # current identity, ABI, source/runtime pins, exports, GPU linkage and FOSS permissions.
+    abi_configuration = json.loads((ROOT / "build/reports/android/abi-configuration.json").read_text())
+    if set(abi_configuration["activeAbis"]) != set(delivery_abis) - {"universal"}:
+        raise SystemExit(f"Build and audit the requested Android ABI configuration: {', '.join(delivery_abis)}")
+    verification = [sys.executable, str(ROOT / "scripts/verify-release.py")]
+    if args.arm64_only:
+        verification.append("--arm64-only")
     with (evidence / "apk-verification.log").open("w") as output:
-        subprocess.run([sys.executable, str(ROOT / "scripts/verify-release.py")], cwd=ROOT,
-                       stdout=output, stderr=subprocess.STDOUT, check=True)
+        subprocess.run(verification, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, check=True)
 
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if not sdk:
@@ -136,10 +143,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="android-qa-", dir=destination.parent) as temporary:
         staging = Path(temporary)
-        apks = stage_apks(ROOT, staging, asset_version)
-        abi_configuration = json.loads((ROOT / "build/reports/android/abi-configuration.json").read_text())
-        if set(abi_configuration["activeAbis"]) != set(ABIS) - {"universal"}:
-            raise SystemExit("Restore the full all-ABI release configuration before packaging")
+        apks = stage_apks(ROOT, staging, asset_version, delivery_abis)
         manifest = {"schemaVersion": 2, "assetLayout": "individual", "versionName": identity.version_name, "versionCode": identity.version_code,
             "tag": args.tag, "sourceCommit": commit, "applicationId": identity.package, "buildType": "qa",
             "signing": "Existing QA debug/test certificate; not production signing", "modelWeightsBundled": False,

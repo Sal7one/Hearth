@@ -109,6 +109,39 @@ class CameraOcrControllerTest {
         assertEquals(1, translator.closed)
     }
 
+    @Test fun liveSubtitlesSkipAQueuedLineThatDisappearsDuringTranslation() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val first = line("First line").copy(y = 0)
+        val obsolete = line("Obsolete line")
+        val last = line("Last line").copy(y = 40)
+        val lines = listOf(first, obsolete, last)
+        var visible = lines
+        val reader = Reader { lines }
+        val translator = Translator()
+        val controller = CameraOcrController({ reader }, { translator }, { AutoCloseable {} },
+            dispatcher, dispatcher, dispatcher)
+        try {
+            controller.start(profile, "en", "ar", route, live = false, positioned = true, liveSubtitles = true,
+                subtitleStillVisible = { it in visible })
+            runCurrent()
+            controller.offerScreenPixels(IntArray(240 * 80), 240, 80, emptyList())
+            runCurrent()
+            assertEquals(listOf(first.text), translator.calls)
+
+            visible = listOf(first, last)
+            translator.pending.single().complete("السطر الأول")
+            runCurrent()
+            assertEquals(listOf(first.text, last.text), translator.calls)
+            assertEquals(listOf(first), controller.state.value.boxTranslations.map { it.line })
+            translator.pending.last().complete("السطر الأخير")
+            runCurrent()
+
+            assertEquals(visible, controller.state.value.boxTranslations.map { it.line })
+            assertFalse(controller.state.value.translating)
+            assertNull(controller.state.value.error)
+        } finally { controller.close(); runCurrent() }
+    }
+
     @Test fun retryAfterAProviderCancelsOneCallKeepsTheTranslationWorkerAlive() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val reader = Reader { listOf(line("Coffee starts here")) }

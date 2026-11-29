@@ -190,6 +190,9 @@ no temporary private copy/export is used for original downloads.
 - `ocr_geometry.h`: production native detector/CTC consumer; ASan/UBSan host checks
   cover expansion, clipping, noise rejection and CTC repeat/blank semantics.
   `PaddleOcr` additionally consumes the shared, host-tested lease registry.
+- `paddle_input.h` provides native PaddleOCR preprocessing on Android and desktop.
+  The OCR host suite compares reused buffers, padding, clipped edges and channel
+  values with the scalar implementation.
 
 ## Hearth 0.10.0 additions
 

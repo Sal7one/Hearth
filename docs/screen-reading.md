@@ -24,7 +24,7 @@ feature stops the other; Android's projection session is never reused after stop
 3. Open the website, app or manga reader. **Translate** reads the visible page; **Draw area** captures a still
    page and lets you circle/drag a bounding rectangle. The standalone Manga OCR bubble reader requires a selected
    bubble; the compact/Koharu page bundles find regions automatically. Center/Whole image offer button
-   alternatives to drawing. The area is reused for this session; rotation clears it.
+   alternatives to drawing. A page or manual area is reused for this session, and rotation clears it.
 4. Translations appear **over detected text in the actual reader**, with a transparent
    background outside the text boxes. The reader remains live; no screenshot viewer
    replaces it. With **🔒 Scroll through** enabled, taps and scrolling pass through the text layer,
@@ -48,6 +48,14 @@ Android Share also accepts an image into Camera or text into Type to translate.
 Shared text starts in manual mode, so the user chooses when to translate it.
 Model import accepts multiple ONNX files in one picker selection. Downloads retain
 original files in Downloads/Hearth/models or the folder selected in Downloads.
+
+## Save a live subtitle area
+
+Choose **Websites & apps → Live subtitles** and draw a tight region around visible
+subtitles. Open the overlay's **⋯ → Saved subtitle areas**, name the selection
+and choose **Save current area**. Select a named area there to switch regions.
+Hearth reuses the last saved area you used when you start another live session
+with a matching capture shape. Draw a new region to use it for this session.
 
 ## Automatic reading
 

@@ -20,6 +20,7 @@ import com.sal7one.hearth.desktop.readingModelLanguages
 import com.sal7one.hearth.desktop.readingModelSettings
 import com.sal7one.hearth.desktop.DesktopWorkspaceController
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
+import com.sal7one.hearth.desktop.data.DesktopObsCrops
 import com.sal7one.hearth.desktop.WorkspaceInput
 import com.sal7one.hearth.desktop.chooseFile
 import com.sal7one.hearth.desktop.chooseSaveFile
@@ -140,6 +141,7 @@ internal fun HearthDesktopRoot(
     val readingSources = readingModelLanguages(readingModelId)
     val readingSource = savedReadingSource.takeIf { it in readingSources } ?: readingSources.first()
     var readingWorkflow by remember { mutableStateOf(ReadingWorkflow.restore(initialUi)) }
+    var obsCrops by remember { mutableStateOf(DesktopObsCrops.decode(initialUi[DesktopObsCrops.KEY])) }
     var showBrowserIntegrationFirst by remember { mutableStateOf(false) }
     var shareScreenWithObs by remember { mutableStateOf(false) }
     var readingPollMs by remember { mutableStateOf(initialUi["reading-screen-poll-ms"]?.toLongOrNull()?.takeIf {it in setOf(1000L,2000L,5000L)} ?: 2000L) }
@@ -876,15 +878,21 @@ internal fun HearthDesktopRoot(
                         screenPollMs = readingPollMs,
                         onScreenPoll = {readingPollMs=it;saveUi(mapOf("reading-screen-poll-ms" to it.toString()))},
                         onScreenStop = {screenReading.stop();onShowWindow()},
-                        onObsStart = { client, source, lowerThird ->
+                        obsCrops = obsCrops,
+                        onObsCrop = { port, input, crop ->
+                            val updated = obsCrops.withArea(port, input, crop)
+                            obsCrops = updated
+                            saveUi(mapOf(DesktopObsCrops.KEY to updated.encode()))
+                        },
+                        onObsStart = { client, source, crop ->
                             val path = obsOcrPath()
                             watchedSetup = screenSetup
                             screenReading.startSource(source, path, readingTranslate,
-                                readingModelId, readingSource, { client.screenshot(source) }, client::close, lowerThird)
+                                readingModelId, readingSource, { client.screenshot(source) }, client::close, crop)
                         },
-                        onObsSnapshot = { image, source, lowerThird ->
+                        onObsSnapshot = { image, source, crop ->
                             reading.readFrame(image, obsOcrPath(), readingTranslate, readingModelId, readingSource,
-                                frameReadingArea(image, lowerThird), "OBS · $source")
+                                frameReadingArea(image, crop), "OBS · $source")
                         },
                         shareScreenWithObs = shareScreenWithObs,
                         onShareScreenWithObs = { shareScreenWithObs = it },

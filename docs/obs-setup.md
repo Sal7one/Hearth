@@ -77,10 +77,11 @@ in the picture. The audio caption browser source above can run separately.
    script, such as **Latin** for English or **Arabic** for Arabic. Choose the
    source language, translator, and output language. Turn off **Translate** if
    you want the recognized text.
-3. Enter the local port and password and select **Find OBS
-   inputs**. Choose the capture input. Use **Read bottom third** for subtitles
-   near the bottom of the picture, then select **Watch OBS input**.
-   **Read one frame** opens a still image with its OCR and translation in Hearth.
+3. Enter the local port and password and select **Find OBS inputs**. Choose the
+   capture input, select **Preview input**, and drag around the text you want
+   to read. **Whole frame** and **Bottom third** are shortcuts. Hearth saves
+   the crop for this input and scales it if the source resolution changes.
+   Select **Watch OBS input** for live text or **Read one frame** for a still.
 4. Turn on **Send live text to OBS**. Start the server in Hearth's
    **Integrations**, then copy the browser link from the reader or Integrations. Paste it into a separate OBS
    Browser source. Set the browser dimensions to the capture input's aspect ratio,

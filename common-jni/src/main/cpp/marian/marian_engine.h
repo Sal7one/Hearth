@@ -115,8 +115,7 @@ private:
     bool init(const std::string& modelDir, int numThreads, std::string* error);
     bool loadSession(const std::string& path, OrtSession** session,
                      std::string* error);
-    bool runEncoder(const std::vector<int64_t>& ids,
-                    std::vector<float>& hidden, std::string* error);
+    bool runEncoder(std::vector<int64_t>& ids, std::string* error);
     // Returns decoded ids (without </s>) via tokenizerDecoded on success.
     bool decodeLoop(const std::vector<float>& hidden, size_t encLen,
                     std::vector<int64_t>& decodedIds, std::string* error,
@@ -148,7 +147,6 @@ private:
     int64_t padId_ = -1;
 
     // Reused scratch buffers (guarded by mutex_).
-    std::vector<int64_t> encIds_;
     std::vector<int64_t> attention_;
     std::vector<float> hidden_;
     std::vector<std::string> nameStorage_;

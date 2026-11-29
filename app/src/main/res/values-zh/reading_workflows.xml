@@ -13,5 +13,18 @@
     <string name="reading_live_refresh">刷新字幕</string>
     <string name="reading_live_watching">正在监测字幕</string>
     <string name="reading_live_smaller_area">请在字幕周围划出更小的区域，高度不超过屏幕的一半。</string>
+    <string name="reading_live_saved_areas">保存的字幕区域</string>
+    <string name="reading_live_saved_areas_help">在宽高比相同的屏幕上使用保存的区域。Hearth 会记住上次使用的区域。</string>
+    <string name="reading_live_saved_areas_empty">划出字幕区域即可在此保存。</string>
+    <string name="reading_live_area_name">区域名称</string>
+    <string name="reading_live_area_save">保存当前区域</string>
+    <string name="reading_live_area_remove">移除</string>
+    <string name="reading_live_area_remove_named">移除 %1$s</string>
+    <string name="reading_live_area_active">正在使用 %1$s</string>
+    <string name="reading_live_area_name_required">请输入区域名称。</string>
+    <string name="reading_live_area_name_taken">已有同名区域。</string>
+    <string name="reading_live_area_limit">请先移除一个区域，再保存新区域。</string>
+    <string name="reading_live_area_unavailable">请先在当前屏幕划出字幕区域。</string>
+    <string name="reading_live_area_other_shape">%1$s · 屏幕宽高比不同</string>
     <string name="reading_translator_compatible">支持当前语言组合</string>
 </resources>

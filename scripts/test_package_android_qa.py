@@ -34,6 +34,23 @@ class IndividualQaAssetsTest(unittest.TestCase):
             self.assertEqual({(flavor, abi) for flavor in ("play", "foss") for abi in packager.ABIS},
                              {(item["flavor"], item["abi"]) for item in receipts})
 
+    def test_arm64_staging_ignores_apks_from_a_previous_universal_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staging = root / "staging"
+            staging.mkdir()
+            for flavor in ("play", "foss"):
+                outputs = root / f"app/build/outputs/apk/{flavor}/qa"
+                outputs.mkdir(parents=True)
+                (outputs / f"app-{flavor}-arm64-v8a-qa.apk").write_bytes(b"current")
+                (outputs / f"app-{flavor}-universal-qa.apk").write_bytes(b"stale")
+            receipts = packager.stage_apks(root, staging, "0.30.5-rc.2", ("arm64-v8a",))
+            self.assertEqual(len(receipts), 2)
+            self.assertEqual({path.name for path in staging.iterdir()}, {
+                "hearth-0.30.5-rc.2-play-arm64-v8a-qa.apk",
+                "hearth-0.30.5-rc.2-foss-arm64-v8a-qa.apk",
+            })
+
     def test_individual_evidence_preserves_bytes_and_uses_safe_flat_validation_names(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -9,10 +9,13 @@ if not __debug__:
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--build-type", choices=["qa", "release"], default="qa")
+parser.add_argument("--arm64-only", action="store_true", help="Verify both ARM64 QA APKs")
 parser.add_argument("--allow-unsigned-for-signing", action="store_true",
                     help="Release-only internal pre-sign checks; unsigned APKs are NOT installable delivery artifacts")
 args = parser.parse_args()
 build_type = args.build_type
+if args.arm64_only and build_type != "qa":
+    parser.error("--arm64-only applies only to QA builds")
 if args.allow_unsigned_for_signing and build_type != "release":
     parser.error("--allow-unsigned-for-signing applies only to internal Release signing preparation")
 root = Path(__file__).resolve().parents[1]
@@ -252,7 +255,8 @@ arm64_only_libs = {
 platform = {'liblog.so','libandroid.so','libjnigraphics.so','libm.so','libdl.so','libc.so','libz.so'}
 delivery_signers = None
 unsigned_inputs = 0
-for flavor, architecture in [(f, a) for f in ('play','foss') for a in (*ABIS, 'universal')]:
+delivery_abis = ('arm64-v8a',) if args.arm64_only else (*ABIS, 'universal')
+for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_abis]:
     flavor_libs = expected_libs | ({"libtranslate_jni.so"} if flavor == "play" else set())
     apk = root/f'app/build/outputs/apk/{flavor}/{build_type}/app-{flavor}-{architecture}-{build_type}.apk'
     if build_type == 'release' and not apk.is_file():

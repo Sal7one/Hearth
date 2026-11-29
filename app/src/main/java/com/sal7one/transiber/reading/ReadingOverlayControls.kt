@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.InputFilter
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -17,6 +19,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ImageButton
@@ -60,7 +63,11 @@ internal data class ReadingOverlayUiState(
     val boxTextArgb: Int = 0xff1f2937.toInt(),
     val boxOpacity: Int = 95,
     val liveAvailable: Boolean = false,
+    val savedSubtitleAreas: List<SavedSubtitleAreaChoice> = emptyList(),
+    val activeSubtitleArea: String? = null,
 )
+
+internal data class SavedSubtitleAreaChoice(val name: String, val available: Boolean)
 
 internal data class ReadingOverlayCallbacks(
     val translate: () -> Unit,
@@ -89,6 +96,9 @@ internal data class ReadingOverlayCallbacks(
     val excludeArea: () -> Unit = {},
     val clearExclusions: () -> Unit = {},
     val appearance: (ReadingOverlaySettings) -> Unit = {},
+    val saveSubtitleArea: (String) -> String? = { null },
+    val useSubtitleArea: (String) -> Unit = {},
+    val removeSubtitleArea: (String) -> Unit = {},
 )
 
 /**
@@ -287,6 +297,10 @@ internal class ReadingOverlayControls(
     private val primaryButton: Button
     private val pauseButton: Button
     private val selectedAreaText: TextView
+    private val subtitleAreaSection: LinearLayout
+    private val subtitleAreaList: LinearLayout
+    private val subtitleAreaEmpty: TextView
+    private val subtitleAreaEditor: LinearLayout
     private val excludedAreaText: TextView
     private val excludeAreaButton: Button
     private val clearExclusionsButton: Button
@@ -391,6 +405,30 @@ internal class ReadingOverlayControls(
         wholeScreenButton = palette.button(text(R.string.reading_overlay_whole_screen), callbacks.wholePage)
         controlsPage.addView(buttonRow(palette.button(text(R.string.reading_overlay_select_area), callbacks.selectArea),
             wholeScreenButton), spaced(bottom = 12))
+        subtitleAreaSection = vertical()
+        val areaOptions = disclosure(subtitleAreaSection, R.string.reading_live_saved_areas)
+        areaOptions.addView(palette.label(text(R.string.reading_live_saved_areas_help), 13f), spaced(bottom = 8))
+        subtitleAreaEmpty = palette.label(text(R.string.reading_live_saved_areas_empty), 13f)
+        areaOptions.addView(subtitleAreaEmpty, spaced(bottom = 8))
+        subtitleAreaList = vertical()
+        areaOptions.addView(subtitleAreaList)
+        subtitleAreaEditor = vertical()
+        val name = EditText(context).apply {
+            hint = text(R.string.reading_live_area_name)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine(true)
+            filters = arrayOf(InputFilter.LengthFilter(SavedSubtitleAreas.MAX_NAME))
+            setTextColor(palette.ink)
+            setHintTextColor(palette.muted)
+            minHeight = palette.dp(48)
+        }
+        subtitleAreaEditor.addView(name, spaced(bottom = 6))
+        subtitleAreaEditor.addView(palette.button(text(R.string.reading_live_area_save), {
+            name.error = callbacks.saveSubtitleArea(name.text.toString())
+            if (name.error == null) name.text.clear()
+        }), spaced(bottom = 8))
+        areaOptions.addView(subtitleAreaEditor)
+        controlsPage.addView(subtitleAreaSection)
         controlsPage.addView(sectionLabel(R.string.reading_exclusions_title))
         excludedAreaText = palette.label("", 13f)
         controlsPage.addView(excludedAreaText, spaced(bottom = 6))
@@ -474,7 +512,8 @@ internal class ReadingOverlayControls(
 
     /** Calling render never fires a callback, changes tabs, or resets scroll position. */
     fun render(value: ReadingOverlayUiState) {
-        val previousError = state.error
+        val previous = state
+        val previousError = previous.error
         state = value
         rendering = true
         try {
@@ -503,12 +542,33 @@ internal class ReadingOverlayControls(
             replacementTouchNote.visibility = if (opaqueReplacement) VISIBLE else GONE
             visibilitySwitch.isChecked = value.translationsVisible
             originalSwitch.isChecked = value.showOriginal
-            selectedAreaText.text = text(when {
+            selectedAreaText.text = value.activeSubtitleArea?.let { text(R.string.reading_live_area_active, it) } ?: text(when {
                 value.selectedArea -> R.string.reading_overlay_selected_area
                 value.mode == "live" -> R.string.reading_live_select
                 else -> R.string.reading_overlay_full_screen
             })
             wholeScreenButton.visibility = if (value.mode == "live") GONE else VISIBLE
+            subtitleAreaSection.visibility = if (live) VISIBLE else GONE
+            subtitleAreaEditor.visibility = if (value.selectedArea) VISIBLE else GONE
+            subtitleAreaEmpty.visibility = if (!value.selectedArea && value.savedSubtitleAreas.isEmpty()) VISIBLE else GONE
+            if (previous.savedSubtitleAreas != value.savedSubtitleAreas || previous.activeSubtitleArea != value.activeSubtitleArea) {
+                subtitleAreaList.removeAllViews()
+                value.savedSubtitleAreas.forEach { choice ->
+                    val label = if (choice.available) choice.name else text(R.string.reading_live_area_other_shape, choice.name)
+                    val use = palette.button(label, { callbacks.useSubtitleArea(choice.name) }).apply {
+                        isEnabled = choice.available
+                        styleSelected(this, choice.name == value.activeSubtitleArea)
+                    }
+                    val remove = palette.button(text(R.string.reading_live_area_remove), { callbacks.removeSubtitleArea(choice.name) }).apply {
+                        contentDescription = text(R.string.reading_live_area_remove_named, choice.name)
+                    }
+                    val row = LinearLayout(context).apply {
+                        addView(use, LayoutParams(0, WRAP_CONTENT, 1f))
+                        addView(remove, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = palette.dp(8) })
+                    }
+                    subtitleAreaList.addView(row, spaced(bottom = 6))
+                }
+            }
             excludedAreaText.text = when {
                 value.inactiveExcludedAreas > 0 -> text(R.string.reading_exclusions_inactive, value.excludedAreas, value.inactiveExcludedAreas)
                 value.excludedAreas > 0 -> text(R.string.reading_exclusions_count, value.excludedAreas, MAX_MOTION_EXCLUSIONS)
