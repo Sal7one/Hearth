@@ -31,6 +31,7 @@ internal data class CameraOcrState(
     val stage: PageOcrStage? = null,
     val boxTranslations: List<TranslatedOcrBox> = emptyList(),
     val ocrMs: Long = 0, val translating: Boolean = false, val error: String? = null,
+    val firstTranslationMs: Long? = null,
 )
 /** Bounded OCR + translation workers; stale translations cannot replace a newer camera view. */
 internal class CameraOcrController(
@@ -134,6 +135,8 @@ internal class CameraOcrController(
                     }
                     suspend fun translateRequest(request: TextRequest) {
                         if(!current(request))return
+                        val began = System.nanoTime()
+                        fun elapsedMs() = (System.nanoTime() - began) / 1_000_000
                         try {
                             check(request.text.length <= 3000) { "Recognized text exceeds the 3,000-character translation limit. Capture a smaller area; original text is preserved." }
                             publish(request) {it.copy(translating=true)}
@@ -142,12 +145,13 @@ internal class CameraOcrController(
                                 OcrPageTranslation.run(request.lines, {current(request)}, ::translate, { boxes ->
                                     publish(request) {
                                         val refreshed=OcrPageTranslation.refreshGeometry(boxes,it.lines,request.preservesRegions)
-                                        it.copy(boxTranslations=refreshed,translation=refreshed.joinToString("\n") {box->box.translation},error=null)
+                                        it.copy(boxTranslations=refreshed,translation=refreshed.joinToString("\n") {box->box.translation},error=null,
+                                            firstTranslationMs=it.firstTranslationMs ?: elapsedMs().takeIf { refreshed.isNotEmpty() })
                                     }
                                 }, cached = { cache[it] }, translateBatch = batch, lineIsCurrent = subtitleStillVisible ?: { true })
                             } else {
                                 val output=translate(request.text)
-                                publish(request) {it.copy(translation=output,error=null)}
+                                publish(request) {it.copy(translation=output,error=null,firstTranslationMs=elapsedMs())}
                             }
                         } catch(e: CancellationException) {
                             // A provider can cancel only its own call. The translation worker
@@ -232,7 +236,7 @@ internal class CameraOcrController(
                         val settled = stability.observe(text,frame.captured)
                         if(text.isBlank() && !frame.captured && !settled) continue
                         if(!progressive && (positioned || text != mutable.value.text)) {
-                            revision++;translationWork.invalidate();mutable.update {it.copy(text=text,translation="",boxTranslations=emptyList())}
+                            revision++;translationWork.invalidate();mutable.update {it.copy(text=text,translation="",boxTranslations=emptyList(),firstTranslationMs=null)}
                         }
                         // Register final work before publishing processing=false. An older
                         // progressive request's finally must not make this page terminal.
@@ -289,7 +293,8 @@ internal class CameraOcrController(
             frameEpoch.incrementAndGet(); revision++
             translationWork.invalidate()
             activePositionedTranslation?.cancel()
-            mutable.update { it.copy(live=false,processing=true,detecting=false,text="",translation="",boxTranslations=emptyList(),lines=emptyList(),regions=emptyList(),error=null) }
+            mutable.update { it.copy(live=false,processing=true,detecting=false,text="",translation="",boxTranslations=emptyList(),lines=emptyList(),regions=emptyList(),error=null,
+                ocrMs=0,firstTranslationMs=null) }
             frame.copy(epoch=frameEpoch.get())
         } else frame
         if(!queue.trySend(admitted).isSuccess)admitted.release()
@@ -298,7 +303,8 @@ internal class CameraOcrController(
     fun invalidate() {
         frameEpoch.incrementAndGet();revision++;translationWork.invalidate()
         activePositionedTranslation?.cancel()
-        mutable.update { it.copy(text="",translation="",boxTranslations=emptyList(),lines=emptyList(),regions=emptyList(),processing=false,detecting=false,error=null,translating=false) }
+        mutable.update { it.copy(text="",translation="",boxTranslations=emptyList(),lines=emptyList(),regions=emptyList(),processing=false,detecting=false,error=null,translating=false,
+            ocrMs=0,firstTranslationMs=null) }
     }
     suspend fun awaitStopped() { job?.join() }
     fun freeze() { mutable.update { it.copy(live=false) } }

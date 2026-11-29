@@ -13,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -30,12 +28,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sal7one.transiber.R
@@ -49,10 +45,8 @@ import com.sal7one.transiber.preferences.UserPreferences
 import com.sal7one.transiber.settings.SettingsOcrLocalUi
 import com.sal7one.transiber.shortcuts.OverlaySetupVisibility
 import com.sal7one.transiber.translation.*
-import com.sal7one.transiber.ui.components.FeatureAction
 import com.sal7one.transiber.ui.components.FeatureOptionsSheet
 import com.sal7one.transiber.ui.theme.FFmpegStudioTheme
-import com.sal7one.transiber.ui.theme.FeatureBackdrop
 import com.sal7one.transiber.ui.theme.rememberThemeMode
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -183,113 +177,96 @@ class ReadingStartActivity : AppCompatActivity() {
             else launchCapture()
         }
 
-        FeatureBackdrop(R.drawable.home_screen) {
-            Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
-                Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, text(R.string.ui_back_b52b3)) }
-                        Text(text(R.string.tile_reading), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        IconButton(onClick = { sheet = "options" }) { Icon(Icons.Default.Tune, text(R.string.reading_setup_options)) }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, text(R.string.ui_back_b52b3)) }
+                    Text(text(R.string.tile_reading), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = { sheet = "options" }) { Icon(Icons.Default.Tune, text(R.string.reading_setup_options)) }
+                }
+                Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(pageScroll)
+                    .padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(text(R.string.reading_setup_intro_short), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Image(painterResource(R.drawable.screen_translation_hero), null,
+                            Modifier.size(92.dp, 62.dp), contentScale = ContentScale.Fit)
                     }
-                    Column(Modifier.weight(1f).verticalScroll(pageScroll).padding(horizontal = 24.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Image(painterResource(R.drawable.screen_translation_hero), null,
-                                Modifier.fillMaxWidth().height(104.dp), contentScale = ContentScale.Fit)
-                            Text(text(R.string.reading_setup_title), style = MaterialTheme.typography.headlineMedium)
-                            Text(text(R.string.reading_setup_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (running) {
-                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text(text(R.string.reading_setup_active), style = MaterialTheme.typography.titleMedium)
-                                    Text(text(R.string.reading_setup_active_help), style = MaterialTheme.typography.bodySmall)
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilledTonalButton(onClick = { recover() }) { Text(text(R.string.reading_setup_return)) }
-                                        TextButton(onClick = { stopService(Intent(this@ReadingStartActivity, ReadingOverlayService::class.java)) }) { Text(text(R.string.reading_setup_stop)) }
-                                    }
+                    if (running) {
+                        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(text(R.string.reading_setup_active), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                TextButton(onClick = { stopService(Intent(this@ReadingStartActivity, ReadingOverlayService::class.java)) }) {
+                                    Text(text(R.string.reading_setup_stop))
                                 }
                             }
                         }
-                        ReadingSetupSection(text(R.string.reading_content_kind)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ReadingContent.entries.forEach { next ->
-                                    val chosen = content == next
-                                    OutlinedCard(onClick = {
-                                        try {
-                                            bookmarkCurrent()
-                                            selectionStore.update { it.forReadingContent(next,
-                                                bookmarks.getString("${next.key}-profile", null), bookmarks.getString("${next.key}-source", null),
-                                                bookmarks.getBoolean("${next.key}-legacy-bubbles", false)) }
-                                            error = null
-                                        } catch (failure: Exception) { error = failure.message ?: failure.toString() }
-                                    }, modifier = Modifier.weight(1f).heightIn(min = 104.dp).semantics { selected = chosen },
-                                        colors = CardDefaults.outlinedCardColors(containerColor = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                                        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Icon(if (next == ReadingContent.WEBSITES) Icons.Default.Public else Icons.Default.AutoStories, null)
-                                            Text(text(if (next == ReadingContent.WEBSITES) R.string.reading_content_websites else R.string.reading_content_manga), style = MaterialTheme.typography.titleSmall)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (content == ReadingContent.MANGA) Text(text(R.string.ocr_reader_capture_only),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ReadingSetupSection(text(R.string.reading_setup_languages)) {
-                            OcrLanguageControls(selection, targets, translator,
-                                { next -> selectionStore.update { next }; error = null }, { sheet = "models" },
-                                showMangaModes = content == ReadingContent.MANGA,
-                                onTranslator = { sheet = "translator" }, translationIssue = translationIssue, reader = profile)
-                            if (profile.engine == "manga") Text(text(R.string.ui_manga_ocr_needs_a_drawn_area_around_one_speech_bubble_214c9),
-                                style = MaterialTheme.typography.bodySmall)
-                            if (!readerReady) {
-                                Text(text(R.string.ocr_reader_needs_files), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                                OutlinedButton(onClick = { sheet = "models" }) { Text(text(R.string.ui_get_ocr_models_245d8)) }
-                            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text(text(R.string.reading_setup_reader_ready), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        ReadingSetupSection(text(R.string.reading_setup_refresh)) {
-                            val liveAvailable = profile.engine == "paddle"
-                            val activeMode = settings.mode.takeUnless { it == "live" && !liveAvailable } ?: "manual"
-                            listOf("manual" to (R.string.reading_setup_manual to R.string.reading_setup_manual_help),
-                                "page" to (R.string.reading_setup_auto to R.string.reading_setup_auto_help),
-                                "live" to (R.string.reading_live_title to R.string.reading_live_help))
-                                .filter { liveAvailable || it.first != "live" }.forEach { (mode, labels) ->
-                                OutlinedCard(onClick = { settingsStore.update { it.copy(mode = mode) } },
-                                    modifier = Modifier.fillMaxWidth().semantics { selected = activeMode == mode },
-                                    colors = CardDefaults.outlinedCardColors(containerColor = if (activeMode == mode) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
-                                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        RadioButton(selected = activeMode == mode, onClick = null)
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(text(labels.first), style = MaterialTheme.typography.titleSmall)
-                                            Text(text(labels.second), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        FeatureAction(text(R.string.reading_setup_options), Icons.Default.Tune, { sheet = "options" },
-                            detail = text(R.string.reading_setup_options_detail))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(text(R.string.reading_setup_controls_hint), style = MaterialTheme.typography.bodySmall)
-                            Text(text(R.string.reading_capture_limits), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text(R.string.ui_starting_screen_translation_stops_live_audio_captions_17e29), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (starting) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Text(text(R.string.pipeline_waiting_cleanup))
-                        }
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
-                    Surface(shadowElevation = 6.dp) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(enabled = !starting, onClick = { startReading() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                                Text(text(if (running) R.string.reading_setup_return else R.string.ui_start_reading_overlay_c2be1))
+                    ReadingSetupSection(text(R.string.reading_content_kind)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReadingContent.entries.forEach { next ->
+                                FilterChip(selected = content == next, onClick = {
+                                    try {
+                                        bookmarkCurrent()
+                                        selectionStore.update { it.forReadingContent(next,
+                                            bookmarks.getString("${next.key}-profile", null), bookmarks.getString("${next.key}-source", null),
+                                            bookmarks.getBoolean("${next.key}-legacy-bubbles", false)) }
+                                        error = null
+                                    } catch (failure: Exception) { error = failure.message ?: failure.toString() }
+                                }, leadingIcon = {
+                                    Icon(if (next == ReadingContent.WEBSITES) Icons.Default.Public else Icons.Default.AutoStories, null, Modifier.size(16.dp))
+                                }, label = {
+                                    Text(text(if (next == ReadingContent.WEBSITES) R.string.reading_content_websites else R.string.reading_content_manga), style = MaterialTheme.typography.titleSmall)
+                                })
                             }
-                            Text(text(R.string.reading_setup_saved), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (content == ReadingContent.MANGA) Text(text(R.string.ocr_reader_capture_only),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ReadingSetupSection(text(R.string.reading_setup_languages)) {
+                        OcrLanguageControls(selection, targets, translator,
+                            { next -> selectionStore.update { next }; error = null }, { sheet = "models" },
+                            showMangaModes = content == ReadingContent.MANGA,
+                            onTranslator = { sheet = "translator" }, translationIssue = translationIssue, reader = profile)
+                        if (profile.engine == "manga") Text(text(R.string.ui_manga_ocr_needs_a_drawn_area_around_one_speech_bubble_214c9),
+                            style = MaterialTheme.typography.bodySmall)
+                        if (!readerReady) {
+                            Text(text(R.string.ocr_reader_needs_files), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    ReadingSetupSection(text(R.string.reading_setup_refresh)) {
+                        val liveAvailable = profile.engine == "paddle"
+                        val activeMode = settings.mode.takeUnless { it == "live" && !liveAvailable } ?: "manual"
+                        val modes = listOf("manual" to R.string.reading_setup_tap_short, "page" to R.string.reading_setup_page_short) +
+                            if (liveAvailable) listOf("live" to R.string.reading_live_title) else emptyList()
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((mode, label) in modes) {
+                                FilterChip(selected = activeMode == mode, onClick = { settingsStore.update { it.copy(mode = mode) } },
+                                    label = { Text(text(label)) })
+                            }
+                        }
+                        Text(text(when (activeMode) {
+                            "live" -> R.string.reading_live_help
+                            "page" -> R.string.reading_setup_auto_help
+                            else -> R.string.reading_setup_manual_help
+                        }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (starting) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(text(R.string.pipeline_waiting_cleanup))
+                    }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+                Surface(Modifier.fillMaxWidth(), shadowElevation = 4.dp) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Button(enabled = !starting, onClick = { startReading() }, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 52.dp)) {
+                            Text(text(when {
+                                running -> R.string.reading_setup_return
+                                !readerReady -> R.string.ui_get_ocr_models_245d8
+                                translationIssue != null -> R.string.reading_setup_translator
+                                else -> R.string.ui_start_reading_overlay_c2be1
+                            }))
                         }
                     }
                 }
@@ -316,6 +293,8 @@ class ReadingStartActivity : AppCompatActivity() {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             "options" -> FeatureOptionsSheet(text(R.string.reading_setup_options), { sheet = null }, optionsScroll) {
+                Text(text(R.string.reading_capture_limits), style = MaterialTheme.typography.bodySmall)
+                Text(text(R.string.ui_starting_screen_translation_stops_live_audio_captions_17e29), style = MaterialTheme.typography.bodySmall)
                 ReadingSetupSection(text(R.string.reading_setup_display)) {
                     ReadingOptionSwitch(text(R.string.reading_passthrough),
                         text(if (settings.opaqueReplacementActive) R.string.reading_style_opaque_help else R.string.reading_setup_passthrough_help),

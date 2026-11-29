@@ -1,6 +1,5 @@
 package com.sal7one.transiber.reading
 
-import android.graphics.Bitmap
 import android.graphics.Color
 import com.sal7one.transiber.ocr.PixelCrop
 import kotlin.math.ceil
@@ -49,16 +48,15 @@ internal class ReadingColourSamples private constructor(
 
     companion object {
         const val MAX_AXIS=512
-        fun from(bitmap: Bitmap): ReadingColourSamples {
-            require(!bitmap.isRecycled && bitmap.width>0 && bitmap.height>0)
-            val scale=minOf(1.0,MAX_AXIS.toDouble()/maxOf(bitmap.width,bitmap.height))
-            val width=maxOf(1,(bitmap.width*scale).toInt());val height=maxOf(1,(bitmap.height*scale).toInt())
-            val thumbnail=if(width==bitmap.width && height==bitmap.height)bitmap else Bitmap.createScaledBitmap(bitmap,width,height,false)
-            return try {
-                ReadingColourSamples(IntArray(width*height).also {thumbnail.getPixels(it,0,width,0,0,width,height)},
-                    width,height,bitmap.width,bitmap.height)
-            } finally {if(thumbnail!==bitmap)thumbnail.recycle()}
+        fun from(argb: IntArray, sourceWidth: Int, sourceHeight: Int): ReadingColourSamples {
+            require(sourceWidth > 0 && sourceHeight > 0)
+            val scale = minOf(1.0, MAX_AXIS.toDouble() / maxOf(sourceWidth, sourceHeight))
+            val width = maxOf(1, (sourceWidth * scale).toInt())
+            val height = maxOf(1, (sourceHeight * scale).toInt())
+            return ReadingColourSamples(ReadingCaptureFrames.sampleArgb(argb, sourceWidth, sourceHeight, width, height),
+                width, height, sourceWidth, sourceHeight)
         }
+
         private fun contrast(a: Int,b: Int): Double {
             fun luminance(colour: Int): Double {
                 fun channel(value: Int)= (value/255.0).let {if(it<=.04045)it/12.92 else Math.pow((it+.055)/1.055,2.4)}

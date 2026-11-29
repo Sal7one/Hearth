@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_performance_title">الأداء</string>
+    <string name="reading_performance_empty">ترجم نصًا لقياس أداء هذه الجلسة.</string>
+    <string name="reading_performance_reset">إعادة ضبط القياسات</string>
+    <string name="reading_performance_detail">p50 هو الزمن الوسيط. يعرض p95 زمن المحاولات الأبطأ. استخدم نصوصًا مختلفة لتقليل نتائج الذاكرة المؤقتة. تُصفّر القياسات عند تغيير القارئ أو المترجم.</string>
+    <string name="reading_performance_ocr_only">التعرّف على النص فقط</string>
+    <string name="reading_performance_tap">يدوي</string>
+    <string name="reading_performance_page">تلقائي · بعد استقرار الصفحة</string>
+    <string name="reading_performance_live">مباشر · من استلام الإطار</string>
+    <string name="reading_performance_distribution">%1$s · p50 %2$d / p95 %3$d مللي ثانية (%4$d)</string>
+    <string name="reading_performance_draw">أول عرض</string>
+    <string name="reading_performance_capture">الالتقاط والتحضير</string>
+    <string name="reading_performance_recognition">التعرّف على النص</string>
+    <string name="reading_performance_translation">أول ترجمة</string>
+    <string name="reading_performance_counts">%1$d محاولة · %2$d فشل · %3$d مقطوعة · %4$d بلا عرض جديد</string>
+    <string name="reading_setup_intro_short">ترجم النص الظاهر في أي تطبيق. اختر القارئ ووقت التحديث.</string>
+    <string name="reading_setup_tap_short">عند النقر</string>
+    <string name="reading_setup_page_short">تغيّر الصفحة</string>
+</resources>

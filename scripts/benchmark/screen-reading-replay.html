@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth subtitle replay</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { background: #121b22; color: #eff7fa; margin: 0; }
+  main { box-sizing: border-box; margin: auto; max-width: 52rem; padding: 1.25rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .55rem; }
+  p { max-width: 38rem; color: #c0d1db; line-height: 1.5; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  select, button { min-height: 2.75rem; border-radius: .5rem; border: 1px solid #607984; font: inherit; padding: .4rem .7rem; }
+  button { color: #102c29; background: #62e2cf; font-weight: 650; }
+  button:disabled { color: #c0d1db; background: #25343e; }
+  :focus-visible { outline: 2px solid #62e2cf; outline-offset: 3px; }
+  #cue { box-sizing: border-box; min-height: 5.7rem; margin-top: 1.1rem; padding: .6rem .75rem; background: #080b0d;
+    border: 2px solid #6a919d; border-radius: .7rem; display: grid; place-items: center; text-align: center;
+    color: #fff; font-size: clamp(1.1rem, 3.3vw, 1.65rem); font-weight: 600; line-height: 1.36; }
+  #progress { margin: .6rem 0 0; }
+  @media (orientation: landscape) and (max-height: 520px) { main { padding: .65rem 1.25rem; } }
+</style>
+<main>
+  <h1>Hearth subtitle replay</h1>
+  <p>In Hearth, start Live subtitles and select only the outlined box below. Start this replay, then open Hearth’s Performance panel when it finishes. Compare runs with the same language, crop and model settings.</p>
+  <div class="controls">
+    <label for="source">Source</label>
+    <select id="source"><option value="0">English</option><option value="1">العربية</option></select>
+    <button id="start" type="button">Start 60-second replay</button>
+    <button id="stop" type="button" disabled>Stop</button>
+  </div>
+  <div id="cue" aria-label="Subtitle area"></div>
+  <p id="progress" role="status">24 short subtitles · 2.5 seconds each</p>
+</main>
+<script>
+  const samples = [
+    ['Wait for the signal before crossing.', 'انتظر الإشارة قبل العبور.'],
+    ['Tickets are available from 9:30 to 17:00.', 'التذاكر متاحة من الساعة 9:30 إلى الساعة 17:00.'],
+    ['Rinse the paper filter before brewing.', 'اشطف الفلتر الورقي قبل التحضير.'],
+    ['Do not pour boiling water onto the coffee.', 'لا تصب الماء المغلي على القهوة.'],
+    ['The museum opens at nine in the morning.', 'يفتح المتحف في التاسعة صباحًا.'],
+    ['Bring your ticket to the east entrance.', 'أحضر تذكرتك إلى المدخل الشرقي.'],
+    ['Read more about the project.', 'اقرأ المزيد عن المشروع.'],
+    ['Hold the handle and slide it to the left.', 'أمسك المقبض وحرّكه إلى اليسار.'],
+    ['The next bus leaves from bay four.', 'تنطلق الحافلة التالية من الرصيف الرابع.'],
+    ['We need fifteen grams of coffee.', 'نحتاج إلى خمسة عشر غرامًا من القهوة.'],
+    ['Start the timer when the water reaches the filter.', 'شغّل المؤقت عندما يصل الماء إلى الفلتر.'],
+    ['Ahmed saved a copy of the article.', 'حفظ أحمد نسخة من المقال.'],
+    ['Turn the volume down a little.', 'اخفض مستوى الصوت قليلًا.'],
+    ['I left my keys on the table.', 'تركت مفاتيحي على الطاولة.'],
+    ['Please give me two more minutes.', 'أعطني دقيقتين إضافيتين من فضلك.'],
+    ['You can change the language in settings.', 'يمكنك تغيير اللغة من الإعدادات.'],
+    ['The library is closed on Friday.', 'المكتبة مغلقة يوم الجمعة.'],
+    ['Let the coffee cool before you taste it.', 'اترك القهوة تبرد قبل أن تتذوقها.'],
+    ['The meeting was moved to room twelve.', 'نُقل الاجتماع إلى القاعة رقم اثني عشر.'],
+    ['Put the empty cups on the top shelf.', 'ضع الأكواب الفارغة على الرف العلوي.'],
+    ['We will send the results tomorrow.', 'سنرسل النتائج غدًا.'],
+    ['The lights went out during the storm.', 'انطفأت الأضواء أثناء العاصفة.'],
+    ['Keep the translation visible while you scroll.', 'أبقِ الترجمة ظاهرة أثناء التمرير.'],
+    ['Try again after the download finishes.', 'حاول مرة أخرى بعد اكتمال التنزيل.'],
+  ];
+  const source = document.getElementById('source');
+  const cue = document.getElementById('cue');
+  const progress = document.getElementById('progress');
+  const start = document.getElementById('start');
+  const stop = document.getElementById('stop');
+  const duration = 2500;
+  let timer = null;
+
+  function stopReplay(message) {
+    clearTimeout(timer);
+    timer = null;
+    source.disabled = start.disabled = false;
+    stop.disabled = true;
+    progress.textContent = message;
+  }
+
+  start.onclick = () => {
+    const language = Number(source.value);
+    source.disabled = start.disabled = true;
+    stop.disabled = false;
+    cue.lang = language ? 'ar' : 'en';
+    cue.dir = language ? 'rtl' : 'ltr';
+    const started = performance.now();
+    function tick() {
+      const elapsed = performance.now() - started;
+      const index = Math.floor(elapsed / duration);
+      if (index >= samples.length) return stopReplay('Done. Open Hearth’s Performance panel to read your results.');
+      cue.textContent = samples[index][language];
+      progress.textContent = `${index + 1} / ${samples.length}`;
+      timer = setTimeout(tick, Math.ceil((index + 1) * duration - elapsed));
+    }
+    tick();
+  };
+  stop.onclick = () => stopReplay('Stopped. Reset timings in Hearth before starting another run.');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timer !== null) stopReplay('Page hidden. Reset timings in Hearth and start again.');
+  });
+</script>
+</html>

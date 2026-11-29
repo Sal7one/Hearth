@@ -75,6 +75,20 @@ internal class ReadingCaptureFrames {
             }
             return pixels
         }
+
+        fun sampleArgb(pixels: IntArray, width: Int, height: Int, sampleWidth: Int, sampleHeight: Int): IntArray {
+            require(width > 0 && height > 0 && width.toLong() * height == pixels.size.toLong())
+            require(sampleWidth in 1..512 && sampleHeight in 1..512)
+            if (width == sampleWidth && height == sampleHeight) return pixels.copyOf()
+            val columns = IntArray(sampleWidth) { ((it + .5) * width / sampleWidth).toInt() }
+            val sample = IntArray(sampleWidth * sampleHeight)
+            for (y in 0 until sampleHeight) {
+                val sourceRow = ((y + .5) * height / sampleHeight).toInt() * width
+                val targetRow = y * sampleWidth
+                for (x in columns.indices) sample[targetRow + x] = pixels[sourceRow + columns[x]]
+            }
+            return sample
+        }
     }
 
 }

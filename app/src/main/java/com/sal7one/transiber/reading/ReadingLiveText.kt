@@ -6,6 +6,8 @@ import com.sal7one.hearth.core.vision.SubtitlePixels
 import com.sal7one.transiber.ocr.OcrExcludedAreas
 import com.sal7one.transiber.ocr.PixelCrop
 import com.sal7one.transiber.ocr.TranslatedOcrBox
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
 
 /** The retained MediaProjection image stays with the service. Only admitted crop pixels are copied. */
 internal class ReadingLiveText {
@@ -82,6 +84,25 @@ internal class ReadingLiveText {
             // A protected black projection never goes to the reader as a successful frame.
             return hash.takeIf { high > 8 }
         }
+    }
+}
+
+/** Screen frames wake the reader immediately. The owner keeps only the most recent image. */
+internal suspend fun paceLiveFrames(
+    signals: ReceiveChannel<Unit>,
+    now: () -> Long,
+    interval: () -> Long,
+    eligible: () -> Boolean,
+    sample: () -> Unit,
+) {
+    var lastScan: Long? = null
+    for (signal in signals) {
+        if (!eligible()) continue
+        val wait = lastScan?.let { it + interval() - now() } ?: 0
+        if (wait > 0) delay(wait)
+        if (!eligible()) continue
+        lastScan = now()
+        sample()
     }
 }
 

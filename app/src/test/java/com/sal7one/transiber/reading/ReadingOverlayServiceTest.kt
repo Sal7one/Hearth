@@ -294,7 +294,7 @@ class ReadingOverlayServiceTest {
     @Test fun completedPageKeepsOnlyItsBoundedColourGridAndForgetDropsIt() = withWindows { service ->
         val layer=field<ReadingTranslationView>(service,"pageView")
         val bitmap=Bitmap.createBitmap(200,100,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.CYAN)}
-        val samples=try {ReadingColourSamples.from(bitmap)} finally {bitmap.recycle()}
+        val samples=try {colourSamples(bitmap)} finally {bitmap.recycle()}
         layer.sourceColours=samples
         completePage(service)
         layer.sourceColours=null
@@ -903,8 +903,15 @@ class ReadingOverlayServiceTest {
         val second = first.copy(Bitmap.Config.ARGB_8888, true)
         for (y in 10 until 25) for (x in 0 until 100) second.setPixel(x,y,Color.BLACK)
         val ignored = listOf(PixelCrop(0,10,100,25))
-        fun signature(image: Bitmap, areas: List<PixelCrop>) = ReflectionHelpers.callInstanceMethod<IntArray>(service, "signature",
-            ClassParameter.from(Bitmap::class.java, image), ClassParameter.from(List::class.java, areas))
+        fun signature(image: Bitmap, areas: List<PixelCrop>): IntArray {
+            val pixels = IntArray(image.width * image.height)
+            image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+            return ReflectionHelpers.callInstanceMethod(service, "signature",
+                ClassParameter.from(IntArray::class.java, pixels),
+                ClassParameter.from(Int::class.javaPrimitiveType!!, image.width),
+                ClassParameter.from(Int::class.javaPrimitiveType!!, image.height),
+                ClassParameter.from(List::class.java, areas))
+        }
         try {
             assertFalse(signature(first,emptyList()).contentEquals(signature(second,emptyList())))
             assertArrayEquals(signature(first,ignored),signature(second,ignored))

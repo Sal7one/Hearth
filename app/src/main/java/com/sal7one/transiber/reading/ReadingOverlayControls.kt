@@ -65,6 +65,7 @@ internal data class ReadingOverlayUiState(
     val liveAvailable: Boolean = false,
     val savedSubtitleAreas: List<SavedSubtitleAreaChoice> = emptyList(),
     val activeSubtitleArea: String? = null,
+    val performance: String? = null,
 )
 
 internal data class SavedSubtitleAreaChoice(val name: String, val available: Boolean)
@@ -99,6 +100,7 @@ internal data class ReadingOverlayCallbacks(
     val saveSubtitleArea: (String) -> String? = { null },
     val useSubtitleArea: (String) -> Unit = {},
     val removeSubtitleArea: (String) -> Unit = {},
+    val resetPerformance: () -> Unit = {},
 )
 
 /**
@@ -178,8 +180,8 @@ internal class ReadingOverlayHandle(
     init {
         orientation = VERTICAL
         layoutDirection = if (text.locale.language == "ar") LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-        background = palette.surface(24)
-        elevation = palette.dp(8).toFloat()
+        background = palette.surface(17)
+        elevation = palette.dp(5).toFloat()
         setPadding(palette.dp(6), palette.dp(4), palette.dp(6), palette.dp(4))
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         val grip = FrameLayout(context).apply {
@@ -190,7 +192,7 @@ internal class ReadingOverlayHandle(
             setImageResource(R.drawable.ic_launcher)
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, FrameLayout.LayoutParams(palette.dp(32), palette.dp(32), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(palette.dp(26), palette.dp(26), Gravity.CENTER))
         dragIndicator = TextView(context).apply {
             text = "⠿"; textSize = 11f; gravity = Gravity.CENTER
             setTextColor(palette.muted)
@@ -289,6 +291,7 @@ internal class ReadingOverlayControls(
     private val text = context.uiText()
     private var rendering = false
     private var state = ReadingOverlayUiState()
+    private var hasRendered = false
     private val expandedSections = mutableListOf<Pair<Button, LinearLayout>>()
     val statusText: TextView
     val originalText: TextView
@@ -319,6 +322,8 @@ internal class ReadingOverlayControls(
     private val scan: SeekBar
     private val scanLabel: TextView
     private val historyButton: Button
+    private val performanceText: TextView
+    private val resetPerformance: Button
     private val cooldown: SeekBar
     private val cooldownLabel: TextView
     private val sensitivityButtons: List<Pair<String, Button>>
@@ -335,7 +340,7 @@ internal class ReadingOverlayControls(
     init {
         orientation = VERTICAL
         layoutDirection = if (text.locale.language == "ar") LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-        background = palette.surface(28)
+        background = palette.surface(24)
         clipToOutline = true
         elevation = palette.dp(16).toFloat()
         setPadding(palette.dp(16), palette.dp(12), palette.dp(16), palette.dp(12))
@@ -365,20 +370,22 @@ internal class ReadingOverlayControls(
         }, LayoutParams(palette.dp(48), palette.dp(48)))
         addView(heading, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         statusText = palette.label(text(R.string.reading_overlay_ready), 13f).apply {
-            setPadding(palette.dp(12), palette.dp(10), palette.dp(12), palette.dp(10))
-            background = palette.fill(palette.raised, 12)
+            setPadding(palette.dp(4), palette.dp(4), palette.dp(4), palette.dp(4))
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        addView(statusText, spaced(top = 10, bottom = 10))
-        val tabs = LinearLayout(context)
+        addView(statusText, spaced(top = 4, bottom = 6))
+        val tabs = LinearLayout(context).apply {
+            background = palette.fill(palette.raised, 13)
+            setPadding(palette.dp(3), palette.dp(3), palette.dp(3), palette.dp(3))
+        }
         controlsTab = palette.button(text(R.string.reading_overlay_controls), { selectText(false) })
         textTab = palette.button(text(R.string.reading_overlay_text), { selectText(true) })
         tabs.addView(controlsTab, LayoutParams(0, palette.dp(48), 1f))
-        tabs.addView(textTab, LayoutParams(0, palette.dp(48), 1f).apply { marginStart = palette.dp(8) })
+        tabs.addView(textTab, LayoutParams(0, palette.dp(48), 1f).apply { marginStart = palette.dp(3) })
         addView(tabs, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         scroll = ScrollView(context).apply {
             isFillViewport = false
-            isVerticalScrollBarEnabled = true
+            isVerticalScrollBarEnabled = false
             clipToPadding = false
             // Space after Stop screen translation is intentional, including on devices whose
             // overlay insets are already fitted by WindowManager and therefore report zero.
@@ -394,17 +401,13 @@ internal class ReadingOverlayControls(
 
         primaryButton = palette.button(text(R.string.reading_overlay_translate), callbacks.translate, primary = true)
         pauseButton = palette.button(text(R.string.reading_overlay_pause), callbacks.pause)
-        controlsPage.addView(buttonRow(primaryButton, pauseButton), spaced(bottom = 12))
-        passThrough = toggle(R.string.reading_overlay_passthrough, R.string.reading_overlay_passthrough_detail, callbacks.passThrough)
-        replacementTouchNote = palette.label(text(R.string.reading_style_opaque_help), 12f).apply { visibility = GONE }
-        controlsPage.addView(replacementTouchNote, spaced(bottom = 12))
-        originalSwitch = toggle(R.string.reading_overlay_original, R.string.reading_overlay_original_detail, callbacks.showOriginal)
+        controlsPage.addView(buttonRow(primaryButton, pauseButton), spaced(bottom = 6))
         controlsPage.addView(sectionLabel(R.string.reading_overlay_area))
         selectedAreaText = palette.label("", 13f)
         controlsPage.addView(selectedAreaText, spaced(bottom = 6))
         wholeScreenButton = palette.button(text(R.string.reading_overlay_whole_screen), callbacks.wholePage)
         controlsPage.addView(buttonRow(palette.button(text(R.string.reading_overlay_select_area), callbacks.selectArea),
-            wholeScreenButton), spaced(bottom = 12))
+            wholeScreenButton), spaced(bottom = 6))
         subtitleAreaSection = vertical()
         val areaOptions = disclosure(subtitleAreaSection, R.string.reading_live_saved_areas)
         areaOptions.addView(palette.label(text(R.string.reading_live_saved_areas_help), 13f), spaced(bottom = 8))
@@ -429,16 +432,34 @@ internal class ReadingOverlayControls(
         }), spaced(bottom = 8))
         areaOptions.addView(subtitleAreaEditor)
         controlsPage.addView(subtitleAreaSection)
-        controlsPage.addView(sectionLabel(R.string.reading_exclusions_title))
-        excludedAreaText = palette.label("", 13f)
-        controlsPage.addView(excludedAreaText, spaced(bottom = 6))
-        controlsPage.addView(palette.label(text(R.string.reading_exclusions_detail), 12f), spaced(bottom = 8))
-        excludeAreaButton = palette.button(text(R.string.reading_exclusions_add), callbacks.excludeArea)
-        clearExclusionsButton = palette.button(text(R.string.reading_exclusions_clear), callbacks.clearExclusions)
-        controlsPage.addView(excludeAreaButton, spaced(bottom = 6))
-        controlsPage.addView(clearExclusionsButton, spaced(bottom = 12))
+        controlsPage.addView(divider(), spaced(top = 8, bottom = 4))
+        passThrough = toggle(R.string.reading_overlay_passthrough, null, callbacks.passThrough)
+        replacementTouchNote = palette.label(text(R.string.reading_style_opaque_help), 12f).apply { visibility = GONE }
+        controlsPage.addView(replacementTouchNote, spaced(bottom = 8))
+        originalSwitch = toggle(R.string.reading_overlay_original, null, callbacks.showOriginal)
+        controlsPage.addView(divider(), spaced(top = 4, bottom = 4))
+        val performance = disclosure(controlsPage, R.string.reading_performance_title)
+        performanceText = palette.label("", 13f).apply {
+            setTextIsSelectable(true)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setTextColor(palette.ink)
+            setPadding(palette.dp(12), palette.dp(10), palette.dp(12), palette.dp(10))
+            background = palette.fill(palette.raised, 12)
+        }
+        performance.addView(performanceText, spaced(bottom = 8))
+        performance.addView(palette.label(text(R.string.reading_performance_detail), 12f), spaced(bottom = 8))
+        resetPerformance = palette.button(text(R.string.reading_performance_reset), callbacks.resetPerformance)
+        performance.addView(resetPerformance, spaced(bottom = 8))
 
         automation = disclosure(controlsPage, R.string.reading_overlay_automation)
+        automation.addView(sectionLabel(R.string.reading_exclusions_title))
+        excludedAreaText = palette.label("", 13f)
+        automation.addView(excludedAreaText, spaced(bottom = 6))
+        automation.addView(palette.label(text(R.string.reading_exclusions_detail), 12f), spaced(bottom = 8))
+        excludeAreaButton = palette.button(text(R.string.reading_exclusions_add), callbacks.excludeArea)
+        clearExclusionsButton = palette.button(text(R.string.reading_exclusions_clear), callbacks.clearExclusions)
+        automation.addView(excludeAreaButton, spaced(bottom = 6))
+        automation.addView(clearExclusionsButton, spaced(bottom = 12))
         automation.addView(palette.label(text(R.string.reading_overlay_automation_detail), 13f), spaced(bottom = 8))
         pageMode = palette.button(text(R.string.reading_overlay_after_change), { callbacks.mode("page") })
         manualMode = palette.button(text(R.string.reading_overlay_on_tap), { callbacks.mode("manual") })
@@ -513,12 +534,17 @@ internal class ReadingOverlayControls(
     /** Calling render never fires a callback, changes tabs, or resets scroll position. */
     fun render(value: ReadingOverlayUiState) {
         val previous = state
+        if (hasRendered && previous == value) return
+        hasRendered = true
         val previousError = previous.error
         state = value
         rendering = true
         try {
             languageText.text = value.languagePair
             languageText.visibility = if (value.languagePair.isBlank()) GONE else VISIBLE
+            val performance = value.performance ?: text(R.string.reading_performance_empty)
+            if (performanceText.text.toString() != performance) performanceText.text = performance
+            resetPerformance.isEnabled = value.performance != null
             val error = value.error?.takeIf { it.isNotBlank() && !value.working }
             if (error != null) statusText.text = error
             else if (previousError != null && statusText.text.toString() == previousError) {
@@ -635,8 +661,8 @@ internal class ReadingOverlayControls(
         setPadding(0, palette.dp(14), 0, palette.dp(8))
     }
 
-    private fun toggle(title: Int, detail: Int, change: (Boolean) -> Unit, parent: LinearLayout = controlsPage): Switch {
-        val group = vertical().apply { setPadding(0, 0, 0, palette.dp(12)) }
+    private fun toggle(title: Int, detail: Int?, change: (Boolean) -> Unit, parent: LinearLayout = controlsPage): Switch {
+        val group = vertical().apply { if (detail != null) setPadding(0, 0, 0, palette.dp(8)) }
         val control = Switch(context).apply {
             text = this@ReadingOverlayControls.text(title)
             textSize = 15f
@@ -647,14 +673,17 @@ internal class ReadingOverlayControls(
             setOnCheckedChangeListener { _, checked -> if (!rendering) change(checked) }
         }
         group.addView(control, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        group.addView(palette.label(text(detail), 12f))
+        if (detail != null) group.addView(palette.label(text(detail), 12f))
         parent.addView(group, spaced(bottom = 2))
         return control
     }
 
     private fun disclosure(parent: LinearLayout, label: Int): LinearLayout {
         val content = vertical().apply { visibility = GONE }
-        val button = palette.button(text(label), {}).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.START }
+        val button = palette.button(text(label), {}).apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            background = palette.ripple(palette.panel, 9)
+        }
         button.setOnClickListener {
             val expanded = content.visibility != VISIBLE
             content.visibility = if (expanded) VISIBLE else GONE
@@ -662,7 +691,7 @@ internal class ReadingOverlayControls(
         }
         updateDisclosure(button, false)
         expandedSections += button to content
-        parent.addView(button, spaced(top = 8, bottom = 8))
+        parent.addView(button, spaced(top = 2, bottom = 2))
         parent.addView(content, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         return content
     }
@@ -698,6 +727,10 @@ internal class ReadingOverlayControls(
         addView(first, LayoutParams(0, WRAP_CONTENT, 1f))
         addView(second, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = palette.dp(8) })
     }
+    private fun divider() = View(context).apply {
+        minimumHeight = palette.dp(1)
+        setBackgroundColor(palette.line)
+    }
     private fun spaced(top: Int = 0, bottom: Int = 0) = LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
         topMargin = palette.dp(top); bottomMargin = palette.dp(bottom)
     }
@@ -717,6 +750,7 @@ internal class ReadingOverlayPalette(private val context: Context) {
     val ink = if (dark) Color.rgb(238, 243, 246) else Color.rgb(24, 34, 40)
     val muted = if (dark) Color.rgb(169, 184, 193) else Color.rgb(83, 101, 110)
     val raised = if (dark) Color.rgb(38, 51, 58) else Color.rgb(233, 241, 243)
+    val panel = if (dark) Color.rgb(19, 31, 37) else Color.rgb(250, 253, 253)
     val line = if (dark) Color.rgb(83, 108, 116) else Color.rgb(165, 190, 195)
     val accent = if (dark) Color.rgb(98, 226, 207) else Color.rgb(0, 106, 97)
     val accentSurface = if (dark) Color.rgb(31, 73, 70) else Color.rgb(204, 244, 235)
@@ -728,7 +762,7 @@ internal class ReadingOverlayPalette(private val context: Context) {
     fun fill(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     fun ripple(color: Int, radius: Int) = RippleDrawable(ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000), fill(color, radius), null)
     fun surface(radius: Int) = GradientDrawable().apply {
-        setColor(if (dark) Color.rgb(19, 31, 37) else Color.rgb(250, 253, 253))
+        setColor(panel)
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), if (dark) Color.rgb(59, 77, 84) else Color.rgb(206, 224, 228))
     }

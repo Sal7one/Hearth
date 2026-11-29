@@ -180,8 +180,10 @@ internal fun TranslatorChooser(
                 (if (filterByLanguagePair) compact.sortedBy { it.bytes } else compact).forEach { model ->
                     val ready=model.id in installed
                     if (!localPairVisible(model.id) || !localTranslatorVisible(ready, localId == model.id, showUnavailable, query,
-                        model.label, model.id, ModelSearch.languageTerms(model.sources + model.targets))) return@forEach
-                    TranslatorRow(model.label, "${model.bytes/1_048_576} MiB · CPU" + pair(model::supports),
+                        model.selectionLabel, model.id, ModelSearch.languageTerms(model.sources + model.targets))) return@forEach
+                    val detail = listOf("${model.bytes / 1_048_576} MiB · CPU", pair(model::supports))
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    TranslatorRow(model.selectionLabel, detail,
                         providerId=="local" && localId==model.id, enabled && !inventory.checking && inventory.failure == null && com.sal7one.transiber.translation.Ct2Package.runtimeSupported(), actionLabel=if(ready)null else "Set up") {
                         if(ready) { onSelect("local",model.id);expanded=location!=null } else onModels()
                     }

@@ -65,6 +65,19 @@ class ReadingOverlayVisualTest {
         assertVisibleTargetsFit(view)
     }
 
+    @Test fun performanceIsReachableAndShowsMeasuredStagesWithoutCrowdingTheMainControls() = withActivity { activity ->
+        val view = ReadingOverlayControls(localized(activity, "en", dark = true), callbacks())
+        activity.setContentView(view)
+        view.render(ReadingOverlayUiState(mode = "live", languagePair = "English → Arabic", liveAvailable = true,
+            selectedArea = true, performance = "PaddleOCR · Jisr 50M\n\nLive · from frame received\nFirst draw · p50 143 / p95 211 ms (18)"))
+        val performance = descendants(view).filterIsInstance<Button>().single { it.text == "Performance" }
+        performance.performClick()
+        render(view, "performance-en-dark", 400, 700)
+        assertTrue(performance.isShown)
+        assertTrue(descendants(view).filterIsInstance<Button>().single { it.text == "Reset timings" }.isEnabled)
+        assertVisibleTargetsFit(view)
+    }
+
     @Test fun compactAndExpandedHandlesFitAllActions() = withActivity { activity ->
         val context = localized(activity, "en", dark = true)
         val view = ReadingOverlayHandle(context, {}, {})

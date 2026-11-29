@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_performance_title">Performance</string>
+    <string name="reading_performance_empty">Translate some text to measure this session.</string>
+    <string name="reading_performance_reset">Reset timings</string>
+    <string name="reading_performance_detail">p50 is the middle result. p95 shows slower runs. Use different text to limit cache hits. Timings reset when the reader or translator changes.</string>
+    <string name="reading_performance_ocr_only">OCR only</string>
+    <string name="reading_performance_tap">Manual</string>
+    <string name="reading_performance_page">Automatic · after settling</string>
+    <string name="reading_performance_live">Live · from frame received</string>
+    <string name="reading_performance_distribution">%1$s · p50 %2$d / p95 %3$d ms (%4$d)</string>
+    <string name="reading_performance_draw">First draw</string>
+    <string name="reading_performance_capture">Capture and prepare</string>
+    <string name="reading_performance_recognition">OCR worker</string>
+    <string name="reading_performance_translation">First translation</string>
+    <string name="reading_performance_counts">%1$d attempts · %2$d failed · %3$d interrupted · %4$d no new draw</string>
+    <string name="reading_setup_intro_short">Translate visible text in another app. Choose a reader and when to update.</string>
+    <string name="reading_setup_tap_short">On tap</string>
+    <string name="reading_setup_page_short">Page changes</string>
+</resources>

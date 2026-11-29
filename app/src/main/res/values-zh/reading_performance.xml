@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_performance_title">性能</string>
+    <string name="reading_performance_empty">翻译一些文字以测量本次会话。</string>
+    <string name="reading_performance_reset">重置计时</string>
+    <string name="reading_performance_detail">p50 为中位耗时，p95 反映较慢的尝试。请使用不同文字以减少缓存命中。更换识别器或翻译器时会重置计时。</string>
+    <string name="reading_performance_ocr_only">仅文字识别</string>
+    <string name="reading_performance_tap">手动</string>
+    <string name="reading_performance_page">自动 · 页面稳定之后</string>
+    <string name="reading_performance_live">实时 · 从收到画面开始</string>
+    <string name="reading_performance_distribution">%1$s · p50 %2$d / p95 %3$d 毫秒（%4$d 次）</string>
+    <string name="reading_performance_draw">首次绘制</string>
+    <string name="reading_performance_capture">捕获和准备</string>
+    <string name="reading_performance_recognition">文字识别</string>
+    <string name="reading_performance_translation">首次翻译</string>
+    <string name="reading_performance_counts">%1$d 次尝试 · %2$d 次失败 · %3$d 次中断 · %4$d 次未绘制新内容</string>
+    <string name="reading_setup_intro_short">翻译其他应用中可见的文字。选择识别器和更新时机。</string>
+    <string name="reading_setup_tap_short">点按时</string>
+    <string name="reading_setup_page_short">页面变化时</string>
+</resources>

@@ -1,6 +1,8 @@
 package com.sal7one.transiber.reading
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.widget.EditText
 import androidx.compose.ui.test.assertIsDisplayed
@@ -32,8 +34,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 
 /** Exercise the actual setup Activity without requesting projection or loading a speech/OCR engine. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +66,25 @@ class ReadingSetupNavigationTest {
         compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText(activity.getString(R.string.reading_setup_display)).assertDoesNotExist()
         compose.runOnIdle { assertFalse("Back must dismiss the options, not the setup Activity", activity.isFinishing) }
-        compose.onNodeWithText(activity.getString(R.string.reading_setup_title)).assertExists()
+        compose.onNodeWithText(activity.getString(R.string.tile_reading)).assertIsDisplayed()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun setupKeepsThePrimaryActionVisibleAlongsideContentSelection() {
+        val activity = compose.activity
+        compose.onNodeWithText(activity.getString(R.string.reading_content_websites)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.ui_get_ocr_models_245d8)).assertIsDisplayed()
+        val directory = System.getenv("HEARTH_READING_UI_ARTIFACTS") ?: return
+        compose.runOnIdle {
+            val view = activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            try {
+                view.draw(Canvas(bitmap))
+                File(directory).apply { mkdirs() }.resolve("screen-translation-setup.png").outputStream().use {
+                    assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { bitmap.recycle() }
+        }
     }
 
     @Test fun overlayPreferenceChangesAppearWithoutRestartingOrResettingTheSavedMode() {

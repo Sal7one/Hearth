@@ -397,7 +397,7 @@ class ReadingTranslationViewTest {
             for(sampled in listOf(false,true)) {
                 val view=ReadingTranslationView(activity.get()){}
                 activity.get().setContentView(view);layoutOverlay(view,400,300)
-                if(sampled)view.setSourceImage(source)
+                if(sampled)view.sourceColours = colourSamples(source)
                 view.applyAppearance(ReadingOverlaySettings(replaceText=true,boxWidthPercent=50,
                     boxHeightPercent=50,boxOpacity=10,boxBackgroundArgb=fallbackColour))
                 view.update(listOf(box),400,300,PixelCrop(0,0,400,300));layoutOverlay(view,400,300)
@@ -558,7 +558,7 @@ class ReadingTranslationViewTest {
         val view=ReadingTranslationView(activity.get()){}
         try {
             layoutPhoneOverlay(view)
-            view.setSourceImage(source)
+            view.sourceColours = colourSamples(source)
             view.applyAppearance(ReadingOverlaySettings(replaceText=true,boxWidthPercent=180,boxHeightPercent=170))
             val boxes=listOf(TranslatedOcrBox(OcrLine(400,1200,100,25,"Coffee article",1f),"مقالة عن القهوة وطرق تحضيرها"))
             view.update(boxes,720,1600,PixelCrop(0,59,720,1504));layoutPhoneOverlay(view)

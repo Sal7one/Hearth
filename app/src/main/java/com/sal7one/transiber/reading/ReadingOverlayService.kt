@@ -33,6 +33,7 @@ import com.sal7one.common_jni.ocr.OcrLine
 import com.sal7one.transiber.translation.*
 import com.sal7one.transiber.voice.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,6 +71,7 @@ class ReadingOverlayService : Service() {
     private var frameWaiter: CancellableContinuation<*>?=null
     private var latestImage: Image?=null
     private var imageGeneration=0L
+    private var imageReceivedAt=0L
     private var frameConsumer: ((Image)->Unit)?=null
     private var handle: ReadingOverlayHandle?=null
     private var panel: ReadingOverlayControls?=null
@@ -78,6 +80,8 @@ class ReadingOverlayService : Service() {
     private var liveCaption: TextView? = null
     private var liveCaptionParams: WindowManager.LayoutParams? = null
     private val liveText = ReadingLiveText()
+    private val timing = ReadingTiming()
+    private val liveWakeups = Channel<Unit>(Channel.CONFLATED)
     private var liveCapture: ReadingLiveText.Capture? = null
     private var liveGeneration = -1L
     private var liveResumeAfter = 0L
@@ -192,25 +196,22 @@ class ReadingOverlayService : Service() {
                     prepareSession()
                     // Initial capture waits for the saved translator snapshot.
                     if(trigger.mode=="page")trigger.movement(now())
+                    wakeLive()
                 }catch(e: CancellationException){throw e}
                 catch(e: Exception){setupError=e.message ?: e.toString();showError(setupError!!)}
             }
+            val power = getSystemService(PowerManager::class.java)
             scope.launch {
-                val power = getSystemService(android.os.PowerManager::class.java)
+                paceLiveFrames(liveWakeups, ::now, { thermalInterval(power, LIVE_FRAME_INTERVAL_MS) }, ::canReadLive, ::sampleLive)
+            }
+            scope.launch {
                 while(isActive) {
-                    val base = if (trigger.mode == "live") 180L else scanMs
-                    val interval = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val thermal = power?.currentThermalStatus ?: android.os.PowerManager.THERMAL_STATUS_NONE
-                        when {
-                            thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE -> base * 4
-                            thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> base * 2
-                            else -> base
-                        }
-                    } else base
-                    delay(interval)
+                    // The image listener drives live reads. This tick covers static images
+                    // when a control closes or a retry/cooldown expires without a new frame.
+                    delay(thermalInterval(power, if (trigger.mode == "live") 250L else scanMs))
                     if(!setupReady || setupError!=null || setupSuppressed || paused || selector!=null || panel?.visibility==View.VISIBLE || captureJob?.isActive==true)continue
                     if (trigger.mode == "live") {
-                        sampleLive()
+                        wakeLive()
                         continue
                     }
                     if(profile.engine=="manga" && region==null)continue
@@ -220,6 +221,23 @@ class ReadingOverlayService : Service() {
             }
         }catch(e: Exception) {Toast.makeText(this,e.message ?: e.toString(),Toast.LENGTH_LONG).show();stopSelf()}
         return START_NOT_STICKY
+    }
+
+    private fun thermalInterval(power: PowerManager?, base: Long): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return base
+        return when (power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE) {
+            in PowerManager.THERMAL_STATUS_SEVERE..Int.MAX_VALUE -> base * 4
+            in PowerManager.THERMAL_STATUS_MODERATE until PowerManager.THERMAL_STATUS_SEVERE -> base * 2
+            else -> base
+        }
+    }
+
+    private fun canReadLive() = trigger.mode == "live" && setupReady && setupError == null && !setupSuppressed &&
+        !paused && !stopping && !liveReadFailed && selector == null && panel?.visibility != View.VISIBLE &&
+        captureJob?.isActive != true && (region != null || !controller.state.value.running)
+
+    private fun wakeLive() {
+        if (canReadLive()) liveWakeups.trySend(Unit)
     }
     /** One saved OCR/translator selection for each admitted page, never an in-flight reroute. */
     private suspend fun prepareSession() = setupMutex.withLock {
@@ -244,6 +262,7 @@ class ReadingOverlayService : Service() {
                 try {withTimeout(30_000) {controller.awaitStopped()}}
                 catch(e: TimeoutCancellationException){throw IllegalStateException(uiText(UiR.string.pipeline_cleanup_timeout),e)}
             }
+            timing.reset()
             pageGuard.reset();completedPage=null
             profile=nextProfile;source=selection.source;target=selection.target
             snapshot=nextSnapshot;sessionSelection=selection
@@ -264,6 +283,7 @@ class ReadingOverlayService : Service() {
             showError(value.error)
             return
         }
+        if (!value.loading && value.running && !value.processing && !value.closing) wakeLive()
         val ticket=pageTicket
         if(stopping || setupSuppressed || !working || ticket==null || !pageGuard.isCurrent(ticket) || !frameSubmitted){renderControls();return}
         if(!viewingBox && value.text.isNotBlank())original?.text=value.text
@@ -271,6 +291,8 @@ class ReadingOverlayService : Service() {
         // Progressive OCR can invalidate every translated box while retaining the
         // page. An empty authoritative list must also remove stale labels/cleanup.
         showTranslations(value.boxTranslations)
+        observeTiming(value)
+        if (pageView?.isShown == true && pageView?.hasRenderedLabels == true) timing.expectDraw()
         if(!viewingBox)translated?.text=value.translation
         val terminal=!value.loading && !value.processing && !value.translating && !value.detecting && !value.closing
         sessionError=value.error
@@ -286,6 +308,7 @@ class ReadingOverlayService : Service() {
             else->uiText(UiR.string.service_open_a_reader_then_tap_translate_or_draw_area_a9c06)
         }
         if(terminal) {
+            finishTiming(value)
             finishAttempt(value)
             if(value.error!=null)showError(value.error)
             else if(value.text.isNotBlank()) {
@@ -296,6 +319,47 @@ class ReadingOverlayService : Service() {
             } else status?.text=uiText(UiR.string.service_no_text_found_in_this_area_draw_a_smaller_region_o_0c8b8)
         }
         renderControls()
+    }
+
+    private fun observeTiming(value: CameraOcrState) {
+        timing.worker(value.ocrMs.takeIf { !value.processing && it > 0 }, value.firstTranslationMs)
+    }
+
+    private fun finishTiming(value: CameraOcrState) {
+        timing.finish(when {
+            value.error != null -> ReadingTiming.Outcome.FAILED
+            value.text.isBlank() -> ReadingTiming.Outcome.NO_TEXT
+            else -> ReadingTiming.Outcome.COMPLETE
+        })
+    }
+
+    private fun performanceReport(): String? {
+        val samples = timing.samples()
+        if (samples.isEmpty()) return null
+        val engine = snapshot?.label ?: uiText(UiR.string.reading_performance_ocr_only)
+        return buildString {
+            appendLine("${uiText.label(profile)} · $engine")
+            for ((mode, group) in samples.groupBy { it.mode }) {
+                appendLine()
+                appendLine(uiText(when (mode) {
+                    ReadingTiming.Mode.TAP -> UiR.string.reading_performance_tap
+                    ReadingTiming.Mode.PAGE -> UiR.string.reading_performance_page
+                    ReadingTiming.Mode.LIVE -> UiR.string.reading_performance_live
+                }))
+                fun stat(label: Int, value: (ReadingTiming.Sample) -> Long?) {
+                    val data = ReadingTiming.distribution(group.mapNotNull(value)) ?: return
+                    appendLine(uiText(UiR.string.reading_performance_distribution, uiText(label), data.p50, data.p95, data.count))
+                }
+                stat(UiR.string.reading_performance_draw) { it.firstDrawMs }
+                stat(UiR.string.reading_performance_capture) { it.captureMs }
+                stat(UiR.string.reading_performance_recognition) { it.ocrMs }
+                stat(UiR.string.reading_performance_translation) { it.translationMs }
+                appendLine(uiText(UiR.string.reading_performance_counts, group.size,
+                    group.count { it.outcome == ReadingTiming.Outcome.FAILED },
+                    group.count { it.outcome == ReadingTiming.Outcome.SUPERSEDED },
+                    group.count { it.outcome == ReadingTiming.Outcome.NO_DRAW || it.outcome == ReadingTiming.Outcome.NO_TEXT }))
+            }
+        }.trimEnd()
     }
     private fun notification(): Notification {
         fun action(id: Int,name: String)=PendingIntent.getService(this,id,Intent(this,ReadingOverlayService::class.java).setAction(name),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -370,7 +434,7 @@ class ReadingOverlayService : Service() {
             savedSubtitleAreas=subtitleAreas.entries.map { SavedSubtitleAreaChoice(it.name, canUseSubtitleArea(it)) },
             activeSubtitleArea=subtitleAreas.active?.takeIf {
                 !usingTemporarySubtitleArea && it.area == region && canUseSubtitleArea(it) && options.mode == "live"
-            }?.name)
+            }?.name, performance = if (panel?.visibility == View.VISIBLE) performanceReport() else null)
         handle?.render(state);panel?.render(state)
     }
 
@@ -417,6 +481,7 @@ class ReadingOverlayService : Service() {
         renderControls()
     }
     private fun cancelAttempt() {
+        timing.discard()
         captureJob?.cancel();captureJob=null;generation++;working=false;frameSubmitted=false;manualPage=false
         liveCapture=null
         pageGuard.cancel();pageTicket=null;controller.invalidate()
@@ -485,9 +550,10 @@ class ReadingOverlayService : Service() {
                 if(images!==reader || stopping)return@setOnImageAvailableListener
                 try {
                     val next=images.acquireLatestImage() ?: return@setOnImageAvailableListener
-                    val previous=latestImage;latestImage=next;imageGeneration++
+                    val previous=latestImage;latestImage=next;imageGeneration++;imageReceivedAt=now()
                     previous?.close()
                     frameConsumer?.invoke(next)
+                    wakeLive()
                 }catch(e: Exception){frameWaiter?.let {if(it.isActive)it.resumeWithException(e)}}
             },handler)
         }
@@ -521,7 +587,7 @@ class ReadingOverlayService : Service() {
         var blankCandidate: T?=null
         if(clean){handle?.visibility=View.INVISIBLE;panel?.visibility=View.GONE;pageView?.visibility=View.INVISIBLE;liveCaption?.visibility=View.INVISIBLE;updatePaintRevision()}
         try {
-            if(clean)delay(100) // Allow Android to compose the hidden overlay before inspecting the buffer.
+            if(needsFresh)delay(100) // Allow Android to compose the hidden overlay before inspecting the buffer.
             checkNotNull(reader){uiText(UiR.string.service_screen_capture_has_stopped_c682a)}
             checkNotNull(display){uiText(UiR.string.service_screen_capture_has_stopped_c682a)}
             return@withLock withTimeout(5000) {suspendCancellableCoroutine {continuation: CancellableContinuation<T>->
@@ -566,17 +632,19 @@ class ReadingOverlayService : Service() {
         }
     }
     private fun imageBitmap(image: Image, crop: PixelCrop): Bitmap {
+        return Bitmap.createBitmap(imagePixels(image, crop), crop.width, crop.height, Bitmap.Config.ARGB_8888)
+    }
+    private fun imagePixels(image: Image, crop: PixelCrop): IntArray {
         val plane=image.planes[0];check(plane.pixelStride==4){uiText(UiR.string.service_unsupported_screen_pixel_stride_1_s_69dba, plane.pixelStride)}
-        return Bitmap.createBitmap(ReadingCaptureFrames.copyOpaqueArgb(plane.buffer,image.width,image.height,plane.rowStride,plane.pixelStride,crop),
-            crop.width,crop.height,Bitmap.Config.ARGB_8888)
+        return ReadingCaptureFrames.copyOpaqueArgb(plane.buffer,image.width,image.height,plane.rowStride,plane.pixelStride,crop)
     }
     private suspend fun screenshot(clean: Boolean=true,useSelectedArea: Boolean=true): Bitmap = capture(clean,useSelectedArea=useSelectedArea,dispose={it.recycle()}) { image ->
         imageBitmap(image, PixelCrop(0,0,image.width,image.height))
     }
-    private data class CapturedArea(val bitmap: Bitmap,val crop: PixelCrop,val width: Int,val height: Int)
-    private suspend fun captureArea(): CapturedArea = capture(true,dispose={it.bitmap.recycle()}) { image ->
+    private data class CapturedArea(val argb: IntArray,val crop: PixelCrop,val width: Int,val height: Int)
+    private suspend fun captureArea(): CapturedArea = capture(true) { image ->
         val crop=captureCrop(image.width,image.height)
-        CapturedArea(imageBitmap(image,crop),crop,image.width,image.height)
+        CapturedArea(imagePixels(image,crop),crop,image.width,image.height)
     }
     private data class MotionFrame(val pixels: IntArray,val width: Int,val height: Int,val generation: Long)
     private suspend fun motionFrame(): MotionFrame = capture(false) { image ->
@@ -584,13 +652,19 @@ class ReadingOverlayService : Service() {
         check(plane.pixelStride==4){uiText(UiR.string.service_unsupported_screen_pixel_stride_1_s_69dba, plane.pixelStride)}
         MotionFrame(ReadingMotionSampler.sample(plane.buffer,image.width,image.height,plane.rowStride,plane.pixelStride),image.width,image.height,imageGeneration)
     }
-    private fun signature(bitmap: Bitmap, excludedAreas: List<PixelCrop> = emptyList()): IntArray {
-        val tiny=Bitmap.createScaledBitmap(bitmap,32,48,false)
-        return IntArray(32*48).also {pixels->tiny.getPixels(pixels,0,32,0,0,32,48);pixels.indices.forEach {i->
-            val x=(i%32+.5)*bitmap.width/32;val y=(i/32+.5)*bitmap.height/48
-            val ignored=excludedAreas.any {x>=it.left && x<it.right && y>=it.top && y<it.bottom}
-            val p=pixels[i];pixels[i]=if(ignored)127 else (Color.red(p)*3+Color.green(p)*6+Color.blue(p))/10
-        };if(tiny!==bitmap)tiny.recycle()}
+    private fun signature(argb: IntArray, width: Int, height: Int, excludedAreas: List<PixelCrop>): IntArray {
+        return ReadingCaptureFrames.sampleArgb(argb, width, height, 32, 48).also { pixels ->
+            var readable = false
+            for (i in pixels.indices) {
+                val x = (i % 32 + .5) * width / 32
+                val y = (i / 32 + .5) * height / 48
+                val p = pixels[i]
+                val luminance = (Color.red(p) * 3 + Color.green(p) * 6 + Color.blue(p)) / 10
+                readable = readable || luminance > 8
+                pixels[i] = if (excludedAreas.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) 127 else luminance
+            }
+            check(readable) { uiText(UiR.string.service_the_captured_area_is_black_check_that_the_reader_i_87046) }
+        }
     }
     private fun ignoredAreas(width: Int,height: Int)=options.motionExclusions.mapNotNull {it.cropFor(width,height)}
     /** Window elevation is drawn outside View bounds (Samsung adds 2*elevation outsets). */
@@ -605,6 +679,7 @@ class ReadingOverlayService : Service() {
     }
 
     private fun resetLive() {
+        timing.discard(liveOnly = true)
         liveCapture = null
         liveText.reset()
         liveGeneration = imageGeneration
@@ -641,7 +716,10 @@ class ReadingOverlayService : Service() {
             val area = captureCrop(image.width, image.height)
             val read = pixelsOf(image)
             val lostText = liveText.prune(read)
-            if (lostText) renderLiveCaption()
+            if (lostText) {
+                timing.invalidateDraw(live = true)
+                renderLiveCaption()
+            }
 
             val pending = liveCapture
             if (pending != null) {
@@ -651,6 +729,7 @@ class ReadingOverlayService : Service() {
                 if (!state.translating || state.lines.isEmpty() || state.lines.any { pending.evidence(it)?.matches(read) == true }) return
                 liveCapture = null
                 working = false
+                timing.discard(liveOnly = true)
                 controller.invalidate()
             }
             if (working || controller.state.value.loading) return
@@ -662,8 +741,9 @@ class ReadingOverlayService : Service() {
             if (!liveText.needsRead(signature, began, lostText || pending != null)) return
             val exclusions = ignoredAreas(image.width, image.height) +
                 listOfNotNull(handle?.takeIf { it.isShown }?.let { controlMotionCrop(it, image.width, image.height) })
-            val plane = image.planes[0]
-            val argb = ReadingCaptureFrames.copyOpaqueArgb(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, area)
+            timing.begin(ReadingTiming.Mode.LIVE, imageReceivedAt.coerceAtMost(began))
+            val argb = imagePixels(image, area)
+            timing.captured(now())
             liveCapture = ReadingLiveText.Capture(area, image.width, image.height, argb, began)
             liveText.accepted(signature, began)
             sessionError = null
@@ -675,15 +755,18 @@ class ReadingOverlayService : Service() {
 
     private fun onLiveResult(capture: ReadingLiveText.Capture, state: CameraOcrState) {
         val ready = !state.loading && !state.processing && !state.translating && !state.detecting && !state.closing
+        observeTiming(state)
         if (!paused && !setupSuppressed && selector == null && panel?.visibility != View.VISIBLE) {
             latestImage?.takeIf { it.width == capture.width && it.height == capture.height }?.let { image ->
                 val read = pixelsOf(image)
                 val hadText = liveText.hasText
-                liveText.prune(read)
+                if (liveText.prune(read)) timing.invalidateDraw(live = true)
+                val previous = liveText.text
                 val boxes = if (snapshot == null || source == target) state.lines.map { TranslatedOcrBox(it, it.text) }
                     else state.boxTranslations
                 liveText.publish(capture, boxes, read)
                 renderLiveCaption()
+                if (liveCaption?.isShown == true && liveText.hasText && liveText.text != previous) timing.expectDraw()
                 if (!hadText && liveText.hasText && (com.sal7one.transiber.BuildConfig.DEBUG || com.sal7one.transiber.BuildConfig.BUILD_TYPE == "qa")) {
                     android.util.Log.d("HearthReadingLive", "firstTextMs=${now()-capture.beganAt} ocrMs=${state.ocrMs} crop=${capture.area.width}x${capture.area.height}")
                 }
@@ -695,6 +778,7 @@ class ReadingOverlayService : Service() {
             if (ready && liveText.hasText) rememberReading(liveText.original, liveText.text)
         }
         if (ready) {
+            finishTiming(state)
             liveCapture = null
             working = false
             if (state.error != null && state.boxTranslations.isEmpty()) showError(state.error)
@@ -702,6 +786,7 @@ class ReadingOverlayService : Service() {
                 sessionError = state.error
                 status?.text = state.error ?: uiText(UiR.string.reading_live_watching)
                 renderControls()
+                wakeLive()
             }
         }
     }
@@ -721,7 +806,12 @@ class ReadingOverlayService : Service() {
             area, input.width, input.height, width, height) ?: return
         val available = liveSubtitlePlacement(sourceOnScreen, width, height, dp(12), dp(90)) ?: return
         val existing = liveCaption
-        val caption = existing ?: TextView(this).apply {
+        val caption = existing ?: object : TextView(this) {
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (isShown && !text.isNullOrBlank()) timing.drawn(live = true, now = now())
+            }
+        }.apply {
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             setTextColor(Color.WHITE)
@@ -790,8 +880,10 @@ class ReadingOverlayService : Service() {
                 onPageMotion(moved,motion.lastDiagnostics.kind)
             }
             if(trigger.ready(now()) && !working) {
+                timing.begin(ReadingTiming.Mode.PAGE, now())
                 val clean=captureArea()
-                if(paused || setupSuppressed || selector!=null || panel?.visibility==View.VISIBLE){clean.bitmap.recycle();return}
+                timing.captured(now())
+                if(paused || setupSuppressed || selector!=null || panel?.visibility==View.VISIBLE){timing.discard();return}
                 trigger.accepted(now());submitArea(clean,manual=false)
             }
         }catch(e: CancellationException){throw e}
@@ -805,12 +897,14 @@ class ReadingOverlayService : Service() {
         // configuration changes and a newer tap still cancel it normally.
         // In manual mode keep the finished snapshot readable until the next tap.
         if(manualPage && (working || trigger.mode=="manual"))return
+        timing.discard()
         clearPage();trigger.movement(now());generation++;working=false;frameSubmitted=false;manualPage=false
         pageGuard.cancel();pageTicket=null;controller.invalidate()
         original?.text="";translated?.text="";renderControls()
     }
     fun requestCapture(draw: Boolean,wholePage: Boolean=false) {
         if(setupSuppressed || stopping || projection==null || selector!=null)return
+        val tappedAt = now()
         val previousCapture=captureJob
         cancelAttempt();voice.stop();resumeReader();manualPage=true;sessionError=null;working=true;renderControls()
         val live = trigger.mode == "live"
@@ -830,7 +924,9 @@ class ReadingOverlayService : Service() {
                     val bitmap=screenshot(useSelectedArea=false);trigger.accepted(now())
                     selectRegion(bitmap)
                 } else {
+                    timing.begin(ReadingTiming.Mode.TAP, tappedAt)
                     val capture = captureArea()
+                    timing.captured(now())
                     trigger.accepted(now())
                     submitArea(capture, manual = true, prepared = true)
                 }
@@ -840,16 +936,17 @@ class ReadingOverlayService : Service() {
     }
     /** The draw-area selector hands off its frozen image. Ordinary reads copy the crop from the projection instead. */
     private suspend fun submit(bitmap: Bitmap, manual: Boolean) {
+        timing.begin(ReadingTiming.Mode.TAP, now())
         val capture = try {
             val crop = captureCrop(bitmap.width, bitmap.height)
-            CapturedArea(Bitmap.createBitmap(bitmap,crop.left,crop.top,crop.width,crop.height),crop,bitmap.width,bitmap.height)
-        } catch (error: Throwable) { bitmap.recycle();throw error }
-        if(capture.bitmap!==bitmap)bitmap.recycle()
+            val argb = IntArray(crop.width * crop.height)
+            bitmap.getPixels(argb, 0, crop.width, crop.left, crop.top, crop.width, crop.height)
+            CapturedArea(argb, crop, bitmap.width, bitmap.height)
+        } finally { bitmap.recycle() }
+        timing.captured(now())
         submitArea(capture,manual)
     }
     private suspend fun submitArea(capture: CapturedArea, manual: Boolean, prepared: Boolean = false) {
-        val input = capture.bitmap
-        var handedOff = false
         try {
             if (!prepared) prepareSession()
             check(setupReady){setupError ?: uiText(UiR.string.service_reading_settings_are_still_loading_tap_retry_in_a__cd6c6)}
@@ -857,10 +954,10 @@ class ReadingOverlayService : Service() {
             val crop=capture.crop
             val excluded=OcrExcludedAreas.localize(ignoredAreas(capture.width,capture.height),crop)
             // Check the actual capture before normalizing excluded signature pixels.
-            check(signature(input).any {it>8}){uiText(UiR.string.service_the_captured_area_is_black_check_that_the_reader_i_87046)}
-            val pixels=signature(input,excluded)
+            val pixels=signature(capture.argb,crop.width,crop.height,excluded)
             val ticket=pageGuard.begin(pixels,manual)
             if(ticket==null) {
+                timing.finish(ReadingTiming.Outcome.NO_DRAW)
                 restoreCompletedPage();renderControls();return
             }
             pageTicket=ticket;manualPage=manual;sessionError=null
@@ -871,18 +968,15 @@ class ReadingOverlayService : Service() {
             clearPage();pageWidth=capture.width;pageHeight=capture.height;pageCrop=crop
             // Capture() hid every Hearth window before these pixels were admitted.
             // Retain only a bounded colour grid; the OCR worker still owns/recycles input.
-            pageView?.setSourceImage(input)
+            pageView?.sourceColours = ReadingColourSamples.from(capture.argb, crop.width, crop.height)
             viewingBox=false;working=true;frameSubmitted=true;renderControls()
-            if(!controller.state.value.running)controller.start(profile,source,target,snapshot,false,input,positioned=true,excludedAreas=excluded)
-            else controller.offer(input,true,excludedAreas=excluded)
-            handedOff=true
+            if(!controller.state.value.running)controller.start(profile,source,target,snapshot,false,positioned=true)
+            controller.offerScreenPixels(capture.argb, crop.width, crop.height, excluded)
         }catch(e: CancellationException){throw e
         }catch(e: Exception){
             pageTicket?.let {pageGuard.complete(it)};pageTicket=null;completedPage=null
             clearPage()
             throw e
-        } finally {
-            if(!handedOff && !input.isRecycled)input.recycle()
         }
     }
     private fun suppressForSetup(suppressed: Boolean) {
@@ -926,6 +1020,7 @@ class ReadingOverlayService : Service() {
         }
     }
     private fun clearPage(forgetCompleted: Boolean=false) {
+        timing.invalidateDraw(live = false)
         if(paintedMasks.isNotEmpty())previousPaintedMasks=paintedMasks
         paintedMasks=emptyList();renderedRegions=emptyList();renderedBoxes=emptyList()
         if(lastPaintPixels!=null){lastPaintPixels=null;paintRevision++}
@@ -954,6 +1049,7 @@ class ReadingOverlayService : Service() {
         panel?.let {wm.updateViewLayout(it,panelParams)}
         handle?.visibility=if(setupSuppressed)View.GONE else View.VISIBLE
         applyLayerTouch();updateLayerVisibility()
+        wakeLive()
         // Closing controls is navigation, not another OCR request. The next normal
         // motion sample can still detect a real page change made while options were open.
     }
@@ -1014,6 +1110,7 @@ class ReadingOverlayService : Service() {
         }.also {view->
             view.showOriginal=options.showOriginal;view.applyAppearance(options)
             view.viewTreeObserver.addOnDrawListener {
+                if (view.isShown && view.hasRenderedLabels) timing.drawn(live = false, now = now())
                 updatePaintedMasks()
                 updatePaintRevision()
                 if(pendingPaintDraw) {
@@ -1068,6 +1165,7 @@ class ReadingOverlayService : Service() {
             stopVoice={voice.stop()},history={showHistory()},
             openSetup={startActivity(Intent(this,ReadingStartActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},
             openHearth={startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))},
+            resetPerformance={timing.reset();renderControls()},
             stop={stopSelf()},dismiss={resumeReader()})
         panel=ReadingOverlayControls(this,callbacks).also {root->
             root.visibility=View.GONE
@@ -1108,6 +1206,7 @@ class ReadingOverlayService : Service() {
     }
     private fun showPanel() {
         if(setupSuppressed || selector!=null)return
+        timing.discard()
         pageView?.visibility=View.INVISIBLE;liveCaption?.visibility=View.INVISIBLE;handle?.visibility=View.GONE;updatePaintRevision()
         panelParams.flags=ReadingOverlayControls.focusableFlags(panelParams.flags)
         panelParams.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -1120,6 +1219,7 @@ class ReadingOverlayService : Service() {
         status?.text=message;renderControls();showPanel()
     }
     private fun showError(message: String) {
+        timing.finish(ReadingTiming.Outcome.FAILED)
         if (options.mode == "live") {
             liveReadFailed = true
             liveCapture = null
@@ -1260,6 +1360,7 @@ class ReadingOverlayService : Service() {
         }
 
         private const val CHANNEL="reading-overlay"
+        private const val LIVE_FRAME_INTERVAL_MS = 90L
         private const val NOTIFICATION=912
         private const val SUBTITLE_AREAS_KEY = "saved-subtitle-areas"
     }

@@ -21,7 +21,7 @@ class ReadingColourSamplesTest {
         val source=Bitmap.createBitmap(240,120,Bitmap.Config.ARGB_8888).apply {eraseColor(background)}
         try {
             Canvas(source).drawRect(20f,35f,200f,42f,Paint().apply {color=ink})
-            val sampled=ReadingColourSamples.from(source).sample(PixelCrop(10,20,220,70))!!
+            val sampled=colourSamples(source).sample(PixelCrop(10,20,220,70))!!
             assertEquals(background,sampled.background)
             assertEquals(ink,sampled.foreground)
             assertEquals(background,source.getPixel(0,0))
@@ -33,7 +33,7 @@ class ReadingColourSamplesTest {
         val source=Bitmap.createBitmap(200,100,Bitmap.Config.ARGB_8888).apply {eraseColor(background)}
         try {
             Canvas(source).drawRect(20f,35f,170f,43f,Paint().apply {color=ink})
-            val samples=ReadingColourSamples.from(source)
+            val samples=colourSamples(source)
             assertEquals(ReadingSampledColours(background,ink),samples.sample(PixelCrop(10,20,180,70)))
             assertSame("Progressive redraws and style sliders reuse this source region's palette",
                 samples.sample(PixelCrop(10,20,180,70)),samples.sample(PixelCrop(10,20,180,70)))
@@ -41,9 +41,10 @@ class ReadingColourSamplesTest {
             assertNull(samples.sample(PixelCrop(-40,-40,-1,-1)))
         } finally {source.recycle()}
     }
-    @Test fun cleanCaptureRetentionIsBoundedAndIndependentOfWorkerBitmapOwnership() {
-        val source=Bitmap.createBitmap(2000,1000,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.rgb(40,70,100))}
-        val samples=try {ReadingColourSamples.from(source)} finally {source.recycle()}
+    @Test fun cleanCaptureRetentionIsBoundedAndIndependentOfWorkerPixels() {
+        val source = IntArray(2000 * 1000) { Color.rgb(40,70,100) }
+        val samples = ReadingColourSamples.from(source, 2000, 1000)
+        source.fill(Color.RED)
         assertTrue(samples.retainedPixelCount<=ReadingColourSamples.MAX_AXIS*ReadingColourSamples.MAX_AXIS)
         assertEquals(2000,samples.sourceWidth);assertEquals(1000,samples.sourceHeight)
         assertEquals(Color.rgb(40,70,100),samples.sample(PixelCrop(1800,800,2000,1000))!!.background)
@@ -51,13 +52,19 @@ class ReadingColourSamplesTest {
     @Test fun regionPaletteCacheIsBoundedToOneCaptureAndAReplacementImageGetsFreshColours() {
         val source=Bitmap.createBitmap(200,100,Bitmap.Config.ARGB_8888).apply {eraseColor(Color.YELLOW)}
         try {
-            val samples=ReadingColourSamples.from(source)
+            val samples=colourSamples(source)
             repeat(180) {x->samples.sample(PixelCrop(x,0,x+10,10))}
             val entries=org.robolectric.util.ReflectionHelpers.getField<Map<*,*>>(samples,"colours")
             assertEquals(128,entries.size)
             source.eraseColor(Color.BLUE)
             assertEquals(Color.YELLOW,samples.sample(PixelCrop(0,0,10,10))!!.background)
-            assertEquals(Color.BLUE,ReadingColourSamples.from(source).sample(PixelCrop(0,0,10,10))!!.background)
+            assertEquals(Color.BLUE,colourSamples(source).sample(PixelCrop(0,0,10,10))!!.background)
         } finally {source.recycle()}
     }
+}
+
+internal fun colourSamples(source: Bitmap): ReadingColourSamples {
+    val pixels = IntArray(source.width * source.height)
+    source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+    return ReadingColourSamples.from(pixels, source.width, source.height)
 }

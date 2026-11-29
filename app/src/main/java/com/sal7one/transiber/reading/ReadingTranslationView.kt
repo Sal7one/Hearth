@@ -56,7 +56,7 @@ internal class ReadingTranslationView(
     private val genericCleanup=LinkedHashMap<TranslatedOcrBox,Pair<PixelCrop,Int>>()
     var sourceColours: ReadingColourSamples?=null
         set(value) {if(field!==value){field=value;render()}}
-    fun setSourceImage(bitmap: Bitmap) {sourceColours=ReadingColourSamples.from(bitmap)}
+    val hasRenderedLabels get() = labels.isNotEmpty()
     fun applyAppearance(settings: ReadingOverlaySettings) {
         val next=ReadingBoxStyle.from(settings)
         if(style==next)return
