@@ -17,22 +17,20 @@ models with your own cloud or self-hosted connections; configure each stage inde
 | Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-0.30.4-foss-arm64-v8a-qa.apk) |
 | Android · other CPUs / TV | [All individual APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.4) |
 | **Mac · Apple silicon** | **[Desktop 1.0.7 DMG](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-1.0.7-macos-arm64.dmg)** |
-| **Windows · x64 · first build** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
+| **Windows · x64** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
 | Browser companion | [Website text extension](https://github.com/Sal7one/Hearth/releases/download/v0.30.0-rc.8/hearth-browser-extension-0.1.0.zip) · [setup](integrations/browser-extension/README.md) |
 
-Android 9+; device audio requires Android 10+. These APKs are QA builds for
-sideloading. Play and FOSS share `com.sal7one.transiber.qa` and replace each other.
-**Update without uninstalling** to retain your models and preferences. Model weights are separate.
-[APK selection, installation and checksum guide](docs/installing-qa.md).
-
-The Mac installer supports Apple silicon on macOS 13.3+ and is ad hoc signed,
-not notarized. The Windows installer is the first Windows build, for Windows 10 and 11
-on x64. It is not code-signed, so Windows asks before running it. It captions what the
-PC plays or a microphone, runs every local engine except Chatterbox, and can run
-Nemotron on an NVIDIA RTX 30-series or newer GPU with nothing but the driver installed.
-[What was and was not verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
-**TVs use cloud speech and
-translation, with installed system voices; local models are blocked.** FOSS stays offline on TVs.
+- **Android** 9+; capturing device audio needs Android 10+. The APKs are QA builds for
+  sideloading. Play and FOSS share `com.sal7one.transiber.qa`, so either replaces the other.
+  **Install updates over the app** to keep your models and settings; model weights download
+  separately. [Choosing, installing and checking an APK](docs/installing-qa.md).
+- **Android TV** uses cloud speech and translation with the TV's installed voices; local
+  models are blocked on TVs. FOSS stays offline there.
+- **Mac**: Apple silicon on macOS 13.3+. Ad hoc signed, not notarized.
+- **Windows**: Windows 10 and 11 on x64. Not code-signed, so Windows asks before running it.
+  Captions what the PC plays or a microphone, runs every local engine except Chatterbox, and
+  runs Nemotron on an NVIDIA RTX 30-series or newer GPU with only the driver installed.
+  [What was verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
 
 ## Screenshots
 
