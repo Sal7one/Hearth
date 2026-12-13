@@ -2,6 +2,7 @@ package com.sal7one.common_jni.translation
 
 import com.sal7one.common_jni.speech.TranslationDirection
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +22,52 @@ class CaptionTranslationBridgeTest {
         override fun cancel() { cancelled = true }
         override fun close() { closed = true }
     }
+    @Test fun repeatsKeepIdsAndResetForgetsThePreviousTimeline() = runBlocking {
+        for (reuse in listOf(true, false)) {
+            val fake = Fake().apply { release.complete(Unit) }
+            val ids = Channel<Long>(4)
+            val bridge = CaptionTranslationBridge(this, "ar", { fake }, { id, _, _ -> ids.trySend(id) }, {},
+                reuseLocalTranslations = reuse)
+            try {
+                suspend fun submit(id: Long, source: String) {
+                    assertTrue(bridge.offer(id, "hello", source))
+                    assertEquals(id, withTimeout(3000) { ids.receive() })
+                }
+                submit(1, "ru")
+                submit(2, "ru")
+                submit(3, "fil")
+                assertEquals(if (reuse) 2 else 3, fake.calls)
+                bridge.reset()
+                submit(4, "ru")
+                assertEquals(if (reuse) 3 else 4, fake.calls)
+            } finally { bridge.close(); bridge.awaitClosed() }
+        }
+    }
+
+    @Test fun failedLocalTranslationDoesNotPoisonTheNextAttempt() = runBlocking {
+        val events = Channel<String>(3)
+        var calls = 0
+        val fake = object : CancellableTextTranslator {
+            override val id = "local"
+            override val directions = setOf(TranslationDirection("ru", "ar"))
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                if (++calls == 1) error("failed inference")
+                return "ok"
+            }
+            override fun cancel() {}
+            override fun close() {}
+        }
+        val bridge = CaptionTranslationBridge(this, "ar", { fake }, { _, text, _ -> events.trySend(text) },
+            { if (it != null) events.trySend(it) }, reuseLocalTranslations = true)
+        try {
+            for ((index, expected) in listOf("failed inference", "ok", "ok").withIndex()) {
+                assertTrue(bridge.offer(index.toLong(), "привет", "ru"))
+                assertEquals(expected, withTimeout(3000) { events.receive() })
+            }
+            assertEquals(2, calls)
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     @Test fun queueIsBoundedAndAttachesToStableIds() = runBlocking {
         val fake = Fake(); val outputs = CopyOnWriteArrayList<Long>(); val errors = CopyOnWriteArrayList<String>()
         val complete = CompletableDeferred<Unit>()

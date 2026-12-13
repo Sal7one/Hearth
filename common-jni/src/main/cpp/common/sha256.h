@@ -7,6 +7,15 @@
 #include <cstring>
 #include <string_view>
 
+#if defined(__aarch64__) && !defined(__AARCH64EB__) && (defined(__ARM_FEATURE_SHA2) || (defined(__ANDROID__) && defined(__clang__)))
+#include <arm_neon.h>
+#if defined(__ANDROID__)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+#define HEARTH_ARM_SHA256 1
+#endif
+
 namespace stt {
 
 /**
@@ -51,6 +60,14 @@ public:
             }
         }
 
+#if defined(HEARTH_ARM_SHA256)
+        if (size >= kBlockSize && hasArmSha256()) {
+            const auto blocks = size / kBlockSize;
+            transformArm(input, blocks);
+            input += blocks * kBlockSize;
+            size -= blocks * kBlockSize;
+        }
+#endif
         while (size >= kBlockSize) {
             transform(input);
             input += kBlockSize;
@@ -132,6 +149,52 @@ private:
     static constexpr std::uint32_t smallSigma1(std::uint32_t value) noexcept {
         return rotateRight(value, 17U) ^ rotateRight(value, 19U) ^ (value >> 10U);
     }
+
+#if defined(HEARTH_ARM_SHA256)
+    static bool hasArmSha256() noexcept {
+#if defined(__ANDROID__)
+        static const bool available = (getauxval(AT_HWCAP) & HWCAP_SHA2) != 0;
+        return available;
+#else
+        return true;
+#endif
+    }
+
+#if defined(__ANDROID__)
+    __attribute__((target("sha2")))
+#endif
+    void transformArm(const std::uint8_t* input, std::size_t blocks) noexcept {
+        uint32x4_t abcd = vld1q_u32(state_.data());
+        uint32x4_t efgh = vld1q_u32(state_.data() + 4);
+        while (blocks--) {
+            const auto prevAbcd = abcd;
+            const auto prevEfgh = efgh;
+            uint32x4_t schedule[4];
+            for (int i = 0; i < 4; ++i) {
+                schedule[i] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(input + i * 16)));
+            }
+#if defined(__clang__)
+#pragma clang loop unroll(full)
+#endif
+            for (int i = 0; i < 16; ++i) {
+                auto& w = schedule[i & 3];
+                const auto wk = vaddq_u32(w, vld1q_u32(kRoundConstants.data() + i * 4));
+                if (i < 12) {
+                    w = vsha256su1q_u32(vsha256su0q_u32(w, schedule[(i + 1) & 3]),
+                                       schedule[(i + 2) & 3], schedule[(i + 3) & 3]);
+                }
+                const auto first = abcd;
+                abcd = vsha256hq_u32(first, efgh, wk);
+                efgh = vsha256h2q_u32(efgh, first, wk);
+            }
+            abcd = vaddq_u32(abcd, prevAbcd);
+            efgh = vaddq_u32(efgh, prevEfgh);
+            input += kBlockSize;
+        }
+        vst1q_u32(state_.data(), abcd);
+        vst1q_u32(state_.data() + 4, efgh);
+    }
+#endif
 
     void transform(const std::uint8_t* block) noexcept {
         std::array<std::uint32_t, 64> words{};
@@ -215,4 +278,5 @@ private:
 
 } // namespace stt
 
+#undef HEARTH_ARM_SHA256
 #endif // STT_SHA256_H

@@ -71,6 +71,13 @@ class NativeBundleMetadataTests(unittest.TestCase):
         prepared = module.prepare_translation_header(header)
         self.assertIn('mp.devices = devices;', prepared)
         self.assertIn('mp.split_mode = LLAMA_SPLIT_MODE_NONE;', prepared)
+        self.assertIn('hearth::greedyToken(llama_get_logits_ith(context.get(), -1), vocabularySize)', prepared)
+        self.assertNotIn('llama_sampler_init_greedy', prepared)
+        self.assertIn('llama_sampler_init_greedy', header)
+        with self.assertRaisesRegex(RuntimeError, 'sampling changed'):
+            module.prepare_translation_header(header.replace("llama_sampler_init_greedy", "other_sampler"))
+        with self.assertRaisesRegex(RuntimeError, 'sampling changed'):
+            module.prepare_translation_header(header + "cp.samplers = filters;")
         self.assertNotIn('mp.devices = devices;', header)
         jni = module.prepare_translation((module.ROOT / 'common-jni/src/main/cpp/translation/translation_jni.cpp').read_text(encoding='utf-8'))
         self.assertIn('createWithBackend', jni)

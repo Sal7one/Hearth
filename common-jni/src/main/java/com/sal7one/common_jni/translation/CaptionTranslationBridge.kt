@@ -1,6 +1,7 @@
 package com.sal7one.common_jni.translation
 
 import com.sal7one.common_jni.speech.TranslationDirection
+import com.sal7one.hearth.core.CaptionTranslations
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import java.util.concurrent.atomic.AtomicBoolean
@@ -22,7 +23,9 @@ class CaptionTranslationBridge(
     private val maxAgeMs: Long = 20_000,
     private val progress: (String) -> Unit = {},
     private val timing: (Long, TranslationTiming) -> Unit = { _, _ -> },
+    reuseLocalTranslations: Boolean = false,
 ) : AutoCloseable {
+    private val recent = if (reuseLocalTranslations) CaptionTranslations() else null
     private data class Request(val id: Long, val text: String, val source: String?, val at: Long, val generation: Long)
     private val lock = Any()
     private var generation = 0L
@@ -64,7 +67,11 @@ class CaptionTranslationBridge(
                     if (!isCurrent(request)) continue
                     val startedAt = clock()
                     publish(request) { progress("Translating ${source} → $to · CC continues") }
-                    val text = active.translate(request.text, direction)
+                    val cached = synchronized(lock) {
+                        if (closed.get() || request.generation != generation) null else recent?.lookup(request.text, source)
+                    }
+                    if (!isCurrent(request)) continue
+                    val text = cached ?: active.translate(request.text, direction)
                     check(text.isNotBlank()) { "${active.id} returned empty translation" }
                     check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation arrived too late; this line stays CC only" }
                     if (isActive) publish(request) {
@@ -73,6 +80,7 @@ class CaptionTranslationBridge(
                             queueMs = (startedAt - maxOf(request.at, preparedAt)).coerceAtLeast(0),
                             inferenceMs = (clock() - startedAt).coerceAtLeast(0),
                         )
+                        if (cached == null) recent?.remember(request.text, source, text)
                         result(request.id, text, stages.totalMs)
                         timing(request.id, stages)
                         notice(null)
@@ -89,7 +97,7 @@ class CaptionTranslationBridge(
                 }
             }
         } finally {
-            synchronized(lock) { closed.set(true); pending = 0; queue.cancel() }
+            synchronized(lock) { closed.set(true); pending = 0; recent?.clear(); queue.cancel() }
             withContext(NonCancellable) { translator?.close(); translator = null }
         }
     }
@@ -110,6 +118,7 @@ class CaptionTranslationBridge(
     fun reset() = synchronized(lock) {
         if (closed.get()) return
         generation++
+        recent?.clear()
         while (queue.tryReceive().isSuccess) { }
         pending = 0
         notice(null)
@@ -126,6 +135,7 @@ class CaptionTranslationBridge(
         synchronized(lock) {
             if (!closed.compareAndSet(false, true)) return
             pending = 0
+            recent?.clear()
             queue.cancel(); job.cancel()
         }
         translator?.cancel()

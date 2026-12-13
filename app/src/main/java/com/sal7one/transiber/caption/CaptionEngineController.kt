@@ -491,6 +491,7 @@ class CaptionEngineController(
         fun translationLabel() = snapshot.label
         localTranslationBridge = com.sal7one.common_jni.translation.CaptionTranslationBridge(
             scope = scope, target = config.target.languageTag,
+            reuseLocalTranslations = snapshot.cloud == null,
             open = {
                 pendingCleanup?.join()
                 CaptionDiagnostics.record(context, "${snapshot.label}: preparing text translation")

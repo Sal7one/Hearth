@@ -362,6 +362,7 @@ class SpeechFoundationTest {
         var onCreate: (() -> Unit)? = null
         var onPush: (() -> Unit)? = null
         var failPush: Throwable? = null
+        var quiet = false
         var infoFailure: Throwable? = null
         var execution = "CPU · fixture"
         var offset = 0L
@@ -370,13 +371,13 @@ class SpeechFoundationTest {
         val audio = mutableListOf<Short>()
         override fun probe(backend: String) = """{"available":false,"revision":"","error":"dlopen 原因"}"""
         override fun create(config: String): Long { this.config = JSONObject(config); onCreate?.invoke(); return 1 }
-        override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String {
+        override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String? {
             onPush?.invoke(); failPush?.let { throw it }
             assertEquals(offset, sampleOffset)
             val copy = buffer.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
             for (i in byteOffset until byteOffset + byteCount step 2) audio.add(copy.getShort(i))
             offset += byteCount / 2
-            return update("same sentence")
+            return if (quiet) null else update("same sentence")
         }
         fun update(text: String) = JSONObject().put("acceptedSamples", offset).put("events", JSONArray().put(JSONObject()
             .put("text", text).put("language", "ru-RU").put("utteranceId", ++id).put("revision", 1)
@@ -390,6 +391,24 @@ class SpeechFoundationTest {
         val availability = SpeechRuntime { FakeDriver() }.availability(SpeechBackend.NEMOTRON_3_5)
         assertFalse(availability.available); assertEquals("dlopen 原因", availability.error)
     }
+    @Test fun quietBlocksAdvanceTheClockAndDoNotHideTheNextFinal() = runBlocking {
+        val driver = FakeDriver().apply { quiet = true }
+        val session = SpeechSession(driver, 1, SpeechProfile.NEMOTRON_3_5_ASR_0_6B)
+        try {
+            assertTrue(session.accept(shortArrayOf(-1, 2, -3), 0).transcripts.isEmpty())
+            assertEquals(4L, session.accept(shortArrayOf(4), 3).acceptedSamples)
+            driver.quiet = false
+            val update = session.accept(shortArrayOf(5, 6), 4)
+            assertEquals(6L, update.acceptedSamples)
+            assertEquals("same sentence", update.transcripts.single().text)
+            assertEquals(shortArrayOf(-1, 2, -3, 4, 5, 6).toList(), driver.audio)
+            session.reset()
+            driver.quiet = true
+            assertEquals(1L, session.accept(shortArrayOf(0), 0).acceptedSamples)
+            assertEquals("tail", session.finish().transcripts.single().text)
+        } finally { session.close() }
+    }
+
     @Test fun pcmSilenceSignedSamplesAndRepeatedFinalsSurvive() = runBlocking {
         val d = FakeDriver(); val s = SpeechSession(d, 1, SpeechProfile.NEMOTRON_3_5_ASR_0_6B)
         try {

@@ -44,6 +44,60 @@ class HearthPipelineTest {
         assertEquals(listOf("translate:hello:en:ar", "speak:مرحبا:ar:female"), engines.calls)
         assertEquals(1, result.audio.size)
     }
+    @Test fun localRepeatsReuseOnlyTheTranslationAndStillSpeakEveryFinal() = runTest {
+        val engines = Engines().apply {
+            speech = { emit ->
+                emit(SpeechSegment("a", "hel", false))
+                emit(SpeechSegment("b", "hello", true, language = "en"))
+                emit(SpeechSegment("a", "hello", true, language = "en"))
+                emit(SpeechSegment("c", "hello", true, language = "fr"))
+            }
+        }
+        val pipeline = HearthPipeline(engines, this)
+        repeat(2) {
+            val result = pipeline.start(PipelineRequest(PipelineInput.AudioFile("clip.wav"), config)).state.first { it.terminal }
+            assertEquals(PipelineStatus.COMPLETED, result.status)
+            assertEquals(listOf("a", "b", "c"), result.segments.map { it.id })
+            assertEquals(List(3) { "مرحبا" }, result.segments.map { it.translation })
+            assertEquals(3, result.audio.size)
+        }
+        assertEquals(2, engines.calls.count { it == "translate:hello:en:ar" })
+        assertEquals(2, engines.calls.count { it == "translate:hello:fr:ar" })
+    }
+
+    @Test fun cloudRepeatsStillCallTheProviderAndSurfaceFailures() = runTest {
+        val base = Engines().apply {
+            speech = { emit -> repeat(2) { emit(SpeechSegment("id$it", "hello", true, language = "en")) } }
+            translation = { if (calls.size > 1) error("provider failed") else "first" }
+        }
+        val cloud = object : PipelineEngines by base {
+            override fun capabilities() = base.capabilities().map { it.copy(kind = EngineKind.CLOUD) }
+        }
+        val result = HearthPipeline(cloud, this).start(
+            PipelineRequest(PipelineInput.AudioFile("clip.wav"), config.copy(voice = null))
+        ).state.first { it.terminal }
+        assertEquals(PipelineStatus.FAILED, result.status)
+        assertEquals("provider failed", result.error)
+        assertEquals(2, base.calls.size)
+    }
+
+    @Test fun partialReplacementAndTranslationRespectTheSessionLimit() = runTest {
+        val engines = Engines().apply {
+            speech = { emit ->
+                repeat(11) { emit(SpeechSegment("partial", "x".repeat(100000), false)) }
+                emit(SpeechSegment("partial", "x", true, language = "en"))
+                repeat(10) { emit(SpeechSegment("id$it", "x".repeat(100000), true, language = "en")) }
+            }
+            translation = { "ok" }
+        }
+        val result = HearthPipeline(engines, this).start(
+            PipelineRequest(PipelineInput.AudioFile("clip.wav"), config.copy(voice = null))
+        ).state.first { it.terminal }
+        assertEquals(PipelineStatus.FAILED, result.status)
+        assertEquals("Session text limit reached", result.error)
+        assertEquals(10, result.segments.size)
+    }
+
     @Test fun translationFailureKeepsOriginalAndNeverSpeaks() = runTest {
         val engines = Engines().apply { translation = { error("model failed") } }
         val result = HearthPipeline(engines, this).start(PipelineRequest(PipelineInput.AudioFile("test.wav"), config)).state.first { it.terminal }

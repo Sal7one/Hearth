@@ -71,6 +71,19 @@ int main() {
         check(sha256ToHex(bytewise.digest()) == hexOf(""), "reset returns to the empty digest");
     }
 
+    {
+        std::vector<std::uint8_t> input(65538);
+        for (std::size_t i = 1; i < input.size(); ++i) input[i] = static_cast<std::uint8_t>((i - 1) * 37 + 19);
+        constexpr auto expected = "d96db8728920b0bbbf53048193bce0238a30a7d7d01b16ecd1c1c892d972bedb";
+        for (const std::size_t chunk : {1, 63, 64, 65, 129, 4095, 65536, 65537}) {
+            Sha256 hash;
+            for (std::size_t i = 1; i < input.size(); i += chunk) {
+                hash.update(input.data() + i, std::min(chunk, input.size() - i));
+            }
+            check(sha256ToHex(hash.digest()) == expected, "unaligned multi-block digest");
+        }
+    }
+
     // Expected-digest parsing and verification.
     ModelIntegrityError error = ModelIntegrityError::NONE;
     ExpectedSha256 parsed;

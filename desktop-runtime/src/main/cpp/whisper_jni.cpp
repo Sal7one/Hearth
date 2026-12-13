@@ -1,3 +1,4 @@
+#include "pcm_validation.h"
 #include "desktop_jni.h"
 #include "desktop_gpu.h"
 #include "lease_registry.h"
@@ -33,6 +34,7 @@ struct Model {
     whisper_context* context = nullptr;
     std::atomic<bool> cancelled{false};
     std::mutex inference;
+    std::vector<float> window;
     std::string language;
     int threads;
     std::string executionInfo;
@@ -103,12 +105,14 @@ jbyteArray transcribe(JNIEnv* env, jlong handle, jfloatArray pcm, bool live) {
     try {
         auto model = models.acquire(handle);
         if (!model) throw std::invalid_argument("Whisper model is closed");
-        if (!pcm || env->GetArrayLength(pcm) < 1 || env->GetArrayLength(pcm) > 30 * 16000) throw std::invalid_argument("Whisper accepts 1–30 seconds of 16 kHz mono PCM");
-        std::vector<float> samples(env->GetArrayLength(pcm));
-        env->GetFloatArrayRegion(pcm, 0, samples.size(), samples.data());
-        if (env->ExceptionCheck()) return nullptr;
-        for (auto value : samples) if (!std::isfinite(value) || value < -1 || value > 1) throw std::invalid_argument("Invalid Whisper PCM sample");
+        const auto count = pcm ? env->GetArrayLength(pcm) : 0;
+        if (count < 1 || count > 30 * 16000) throw std::invalid_argument("Whisper accepts 1–30 seconds of 16 kHz mono PCM");
         std::lock_guard<std::mutex> lock(model->inference);
+        auto& samples = model->window;
+        samples.resize(count);
+        env->GetFloatArrayRegion(pcm, 0, count, samples.data());
+        if (env->ExceptionCheck()) return nullptr;
+        if (!stt::pcm::normalized(samples.data(), samples.size())) throw std::invalid_argument("Invalid Whisper PCM sample");
         if (model->cancelled.load()) throw std::runtime_error("Whisper recognition cancelled");
         auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
         params.n_threads = model->threads; params.translate = false; params.no_context = true; params.no_timestamps = true;

@@ -60,15 +60,12 @@ JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_push(
     if (bytes > 32000) throw std::invalid_argument("Speech push exceeds one second of PCM16");
     auto* data = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer));
     if (!data) throw std::invalid_argument("Speech requires a direct PCM16 buffer");
-    std::vector<float> samples(bytes / 2);
-    // Explicit little-endian decoding, independent of buffer alignment/order.
-    for (size_t i = 0; i < samples.size(); ++i) {
-        const auto p = data + offset + i * 2;
-        const int value = static_cast<int>(p[0]) | (static_cast<int>(p[1]) << 8);
-        samples[i] = static_cast<float>(value >= 32768 ? value - 65536 : value) / 32768.0f;
-    }
     std::lock_guard<std::mutex> lock(lease->mutex);
-    return jni::utf8ToJString(env, lease->push(samples.data(), samples.size(), sampleOffset));
+    auto events = lease->pushPcm16(data + offset, static_cast<size_t>(bytes / 2), sampleOffset);
+    if (events.empty()) return nullptr;
+    auto result = jni::utf8ToJString(env, events);
+    if (!result && !env->ExceptionCheck()) throw std::runtime_error("Cannot encode speech results");
+    return result;
     } catch (const std::exception& e) { throwSpeechError(env, e.what()); return nullptr; }
     catch (...) { throwSpeechError(env, "Unknown speech native exception"); return nullptr; }
 }

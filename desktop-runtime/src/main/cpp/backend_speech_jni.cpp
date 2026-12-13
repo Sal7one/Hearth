@@ -1,3 +1,4 @@
+#include "pcm_validation.h"
 #include "desktop_jni.h"
 #include "lease_registry.h"
 #include "backend_abi.h"
@@ -63,6 +64,7 @@ struct Backend {
     const HearthSpeechBackend* api = nullptr;
     void* session = nullptr;
     std::mutex inference;
+    std::vector<float> window;
     std::atomic<bool> cancelled{false};
     std::string executionInfo;
     std::string lastLanguage;
@@ -126,13 +128,10 @@ struct Backend {
         if (library) closeLibrary(library);
     }
 
-    std::string transcribe(const std::vector<float>& samples) {
-        if (samples.empty()) throw std::invalid_argument("Speech requires non-empty 16 kHz audio");
-        if (samples.size() > kMaximumSamples) throw std::invalid_argument("Speech accepts at most 30 seconds per window");
-        for (float value : samples) {
-            if (!std::isfinite(value) || value < -1.0f || value > 1.0f) throw std::invalid_argument("Speech received an invalid PCM sample");
+    std::string transcribeLocked(const std::vector<float>& samples) {
+        if (!stt::pcm::normalized(samples.data(), samples.size())) {
+            throw std::invalid_argument("Speech received an invalid PCM sample");
         }
-        std::lock_guard<std::mutex> lock(inference);
         auto checkCancelled = [&] {
             if (cancelled.load()) throw std::runtime_error("Speech recognition cancelled");
         };
@@ -249,10 +248,13 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_sal7one_common_1jni_desktop_Des
         if (!pcm) throw std::invalid_argument("Speech requires a PCM buffer");
         const auto count = env->GetArrayLength(pcm);
         if (count <= 0) throw std::invalid_argument("Speech requires non-empty 16 kHz audio");
-        std::vector<float> samples(static_cast<size_t>(count));
+        if (static_cast<size_t>(count) > kMaximumSamples) throw std::invalid_argument("Speech accepts at most 30 seconds per window");
+        std::lock_guard<std::mutex> lock(model->inference);
+        auto& samples = model->window;
+        samples.resize(static_cast<size_t>(count));
         env->GetFloatArrayRegion(pcm, 0, count, samples.data());
         if (env->ExceptionCheck()) return nullptr;
-        return desktopBytes(env, model->transcribe(samples));
+        return desktopBytes(env, model->transcribeLocked(samples));
     } catch (const std::exception& e) { desktopFail(env, e.what()); return nullptr; }
     catch (...) { desktopFail(env, "Unknown speech backend inference failure"); return nullptr; }
 }

@@ -141,6 +141,47 @@ int main() {
         fails([&] { session.finish(); }, "原因: invalid graph 🧪");
     }
     check(destroyed == 2);
+    {
+        auto quiet = api;
+        quiet.push = [](void* opaque, const float* block, size_t count) {
+            auto& state = *static_cast<Fake*>(opaque);
+            for (size_t i = 0; i < count; ++i) {
+                const auto bits = static_cast<int>(state.offset + i);
+                const auto expected = static_cast<float>(bits >= 32768 ? bits - 65536 : bits) / 32768.f;
+                if (block[i] != expected) return 1;
+            }
+            state.offset += count;
+            return 0;
+        };
+        SpeechNativeSession session(quiet, config);
+        std::vector<uint8_t> raw(1 + 65536 * 2);
+        for (size_t i = 0; i < 65536; ++i) {
+            raw[1 + 2 * i] = static_cast<uint8_t>(i);
+            raw[2 + 2 * i] = static_cast<uint8_t>(i >> 8);
+        }
+        fails([&] { session.pushPcm16(nullptr, 1, 0); }, "1..16000");
+        fails([&] { session.pushPcm16(raw.data(), 16001, 0); }, "1..16000");
+        size_t offset = 0;
+        for (size_t n : {1, 16000, 16000, 16000, 16000, 1535}) {
+            check(session.pushPcm16(raw.data() + 1 + 2 * offset, n, offset).empty());
+            offset += n;
+        }
+        fails([&] { session.pushPcm16(raw.data(), 1, 0); }, "discontinuity");
+        const auto tail = session.finish();
+        check(tail.find("\"acceptedSamples\":65536") != std::string::npos);
+        check(tail.find("\"final\":true") != std::string::npos);
+        fails([&] { session.pushPcm16(raw.data(), 1, 65536); }, "finished");
+        session.reset();
+        check(session.pushPcm16(raw.data() + 1, 1, 0).empty());
+    }
+    {
+        const uint8_t block[] = {0, 0};
+        SpeechNativeSession session(api, config);
+        check(session.pushPcm16(block, 1, 0).find("\"final\":true") != std::string::npos);
+        SpeechNativeSession failed(broken, config);
+        fails([&] { failed.pushPcm16(block, 1, 0); }, "原因: invalid graph 🧪");
+        fails([&] { failed.pushPcm16(block, 1, 0); }, "原因: invalid graph 🧪");
+    }
     fails([] { loadBackend("not-a-backend"); }, "Unknown speech backend");
     fails([] { SpeechConfig c("{\"backend\":\"qwen3_asr\",\"backend\":\"nemotron_3_5\"}"); }, "Speech config");
     const std::string omni = R"({"backend":"omnilingual_ctc","model":"model.int8.onnx","frontend":"","encoder":"","decoder":"","tokenizer":"tokens.txt","language":"ar","numThreads":2,"rightContext":0,"maxUtteranceMs":4000,"silenceMs":400,"silenceThresholdDb":-45})";

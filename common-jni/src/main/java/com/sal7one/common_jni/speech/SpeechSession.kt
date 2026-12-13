@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal interface SpeechDriver {
     fun probe(backend: String): String
     fun create(config: String): Long
-    fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String
+    // Null acknowledges the whole block with no new transcript. Native errors throw.
+    fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
     fun finish(handle: Long): String
     fun reset(handle: Long)
     fun destroy(handle: Long)
@@ -26,7 +27,7 @@ internal object SpeechNative : SpeechDriver {
     init { System.loadLibrary("common_jni") }
     external override fun probe(backend: String): String
     external override fun create(config: String): Long
-    external override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String
+    external override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
     external override fun finish(handle: Long): String
     external override fun reset(handle: Long)
     external override fun destroy(handle: Long)
@@ -97,16 +98,19 @@ class SpeechSession internal constructor(
     private var finished = false
     private var failure: Throwable? = null
     private val pcm = ByteBuffer.allocateDirect(32000).order(ByteOrder.LITTLE_ENDIAN)
+    private val pcmShorts = pcm.asShortBuffer()
 
     suspend fun accept(samples: ShortArray, sampleOffset: Long): SpeechUpdate = operation {
         require(samples.size in 1..16000) { "Speech accept requires 1..16000 samples" }
         require(sampleOffset == accepted) { "Speech audio discontinuity: expected sample $accepted, received $sampleOffset" }
         check(!finished) { "Speech input is already finished" }
-        pcm.clear()
-        pcm.asShortBuffer().put(samples)
+        pcmShorts.clear()
+        pcmShorts.put(samples)
         val expected = accepted + samples.size
         val start = System.nanoTime()
-        val update = parse(driver.push(handle, pcm, 0, samples.size * 2, sampleOffset), System.nanoTime() - start)
+        val events = driver.push(handle, pcm, 0, samples.size * 2, sampleOffset)
+        val elapsed = System.nanoTime() - start
+        val update = if (events == null) SpeechUpdate(emptyList(), expected, elapsed) else parse(events, elapsed)
         check(update.acceptedSamples == expected) { "Speech backend accepted an unexpected sample count" }
         accepted = expected
         update

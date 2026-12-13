@@ -2,6 +2,7 @@
 // See assets/licenses/voice/ for attribution and pinned upstream provenance.
 #include "supertonic.h"
 #include "voice_bounds.h"
+#include "pcm_validation.h"
 #include "onnxruntime/onnxruntime_c_api.h"
 #include <algorithm>
 #include <atomic>
@@ -31,7 +32,12 @@ struct Tensor {
     Tensor(Tensor&& other) noexcept:value(other.value){other.value=nullptr;}
     ~Tensor(){if(value)api()->ReleaseValue(value);}
 };
-struct Output { std::vector<float> values; std::vector<int64_t> shape; };
+struct Output {
+    Tensor tensor;
+    std::vector<int64_t> shape;
+    float* values = nullptr;
+    size_t count = 0;
+};
 }
 struct Supertonic::Impl {
     OrtEnv* env=nullptr;
@@ -70,11 +76,10 @@ struct Supertonic::Impl {
     }
     Output infer(int session,const std::vector<const char*>& names,const std::vector<const OrtValue*>& values,const char* output) {
         if(cancelled.load())throw std::runtime_error("Speech synthesis cancelled");
-        Tensor result;
-        checked(api()->Run(sessions[session],run,names.data(),values.data(),values.size(),&output,1,&result.value));
-        OrtTensorTypeAndShapeInfo* info=nullptr;
-        checked(api()->GetTensorTypeAndShape(result.value,&info));
         Output out;
+        checked(api()->Run(sessions[session],run,names.data(),values.data(),values.size(),&output,1,&out.tensor.value));
+        OrtTensorTypeAndShapeInfo* info=nullptr;
+        checked(api()->GetTensorTypeAndShape(out.tensor.value,&info));
         try {
             ONNXTensorElementDataType type;
             checked(api()->GetTensorElementType(info,&type));
@@ -85,10 +90,11 @@ struct Supertonic::Impl {
             if(rank>4||count>5'000'000)throw std::runtime_error("Supertonic output exceeds tensor bound");
             out.shape.resize(rank);
             checked(api()->GetDimensions(info,out.shape.data(),rank));
-            float* data=nullptr;
-            checked(api()->GetTensorMutableData(result.value,reinterpret_cast<void**>(&data)));
-            out.values.assign(data,data+count);
-            if(!std::all_of(out.values.begin(),out.values.end(),[](float v){return std::isfinite(v);}))
+            void* data=nullptr;
+            checked(api()->GetTensorMutableData(out.tensor.value,&data));
+            out.values=static_cast<float*>(data);
+            out.count=count;
+            if((count && !out.values) || !stt::pcm::finite(out.values,count))
                 throw std::runtime_error("Supertonic returned non-finite values");
         }catch(...){api()->ReleaseTensorTypeAndShapeInfo(info);throw;}
         api()->ReleaseTensorTypeAndShapeInfo(info);
@@ -111,10 +117,9 @@ std::vector<float> Supertonic::synthesize(const std::vector<int64_t>& ids,std::v
     auto styleTtl=impl->floats(ttl,{1,50,256});
     auto styleDp=impl->floats(dp,{1,8,16});
     auto duration=impl->infer(0,{"text_ids","style_dp","text_mask"},{text.value,styleDp.value,textMask.value},"duration");
-    if(duration.values.size()!=1)throw std::runtime_error("Unexpected Supertonic duration shape");
+    if(duration.count!=1)throw std::runtime_error("Unexpected Supertonic duration shape");
     const auto outputPlan=plan(duration.values[0],speed);
     auto embedding=impl->infer(1,{"text_ids","style_ttl","text_mask"},{text.value,styleTtl.value,textMask.value},"text_emb");
-    auto embedded=impl->floats(embedding.values,embedding.shape);
     constexpr int rate=44100,dimension=24*6;
     int samples=outputPlan.samples;
     int64_t length=outputPlan.latentLength;
@@ -123,17 +128,17 @@ std::vector<float> Supertonic::synthesize(const std::vector<int64_t>& ids,std::v
     std::mt19937 random(std::random_device{}());std::normal_distribution<float> noise(0.f,1.f);
     for(auto& value:latent)value=noise(random);
     auto lm=impl->floats(latentMask,{1,1,length});auto ts=impl->floats(total,{1});auto cs=impl->floats(stepValue,{1});
-    for(int i=0;i<steps;++i) {
-        stepValue[0]=float(i);auto input=impl->floats(latent,latentShape);
-        auto next=impl->infer(2,{"noisy_latent","text_emb","style_ttl","text_mask","latent_mask","total_step","current_step"},
-            {input.value,embedded.value,styleTtl.value,textMask.value,lm.value,ts.value,cs.value},"denoised_latent");
-        if(next.shape!=latentShape)throw std::runtime_error("Unexpected Supertonic latent shape");
-        latent=std::move(next.values);
-    }
     auto input=impl->floats(latent,latentShape);
+    for(int i=0;i<steps;++i) {
+        stepValue[0]=float(i);
+        auto next=impl->infer(2,{"noisy_latent","text_emb","style_ttl","text_mask","latent_mask","total_step","current_step"},
+            {input.value,embedding.tensor.value,styleTtl.value,textMask.value,lm.value,ts.value,cs.value},"denoised_latent");
+        if(next.shape!=latentShape)throw std::runtime_error("Unexpected Supertonic latent shape");
+        // Keep the ORT output alive through the next step, then release the previous input.
+        std::swap(input.value,next.tensor.value);
+    }
     auto wav=impl->infer(3,{"latent"},{input.value},"wav_tts");
-    if(wav.values.size()<size_t(samples)||wav.values.size()>size_t(31*rate))throw std::runtime_error("Unexpected Supertonic waveform length");
-    wav.values.resize(samples);
-    return wav.values;
+    if(wav.count<size_t(samples)||wav.count>size_t(31*rate))throw std::runtime_error("Unexpected Supertonic waveform length");
+    return std::vector<float>(wav.values,wav.values+samples);
 }
 }

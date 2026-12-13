@@ -2,6 +2,7 @@
 #include "backend_abi.h"
 #include "../common/json_utils.h"
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -25,13 +26,16 @@ public:
     SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config);
     ~SpeechNativeSession();
     std::string push(const float* samples, size_t count, int64_t offset);
+    std::string pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset);
     std::string finish();
     void reset();
     std::string executionInfo() const;
     std::mutex mutex; // JNI calls hold both a lifetime lease and this operation lock.
 private:
     void check(int code);
-    std::string drain();
+    void validatePush(const void* samples, size_t count, int64_t offset) const;
+    std::string drain(bool omitEmpty = false);
+    std::vector<float> pcm_;
     const HearthSpeechBackend& api_;
     void* instance_ = nullptr;
     bool finished_ = false;

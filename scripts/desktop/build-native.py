@@ -212,6 +212,8 @@ def snapshot():
                  "common-jni/src/main/cpp/common/audio_utils.cpp", "common-jni/src/main/cpp/common/audio_utils.h",
                  "common-jni/src/main/cpp/common/error_codes.h", "common-jni/src/main/cpp/common/audio_gate.h",
                  "common-jni/src/main/cpp/common/buffer_view.h",
+                 "common-jni/src/main/cpp/common/pcm_validation.h",
+                 "common-jni/src/main/cpp/common/sha256.h",
                  "common-jni/src/main/cpp/common/lifecycle_gate.h", "common-jni/src/main/cpp/common/scoped_timer.h",
                  "common-jni/src/main/cpp/translation/ct2/ct2_jni.cpp",
                  "common-jni/src/main/cpp/translation/ct2/ct2_model.h",
@@ -268,7 +270,15 @@ def source_tree_sha_files(root):
 
 
 def prepare_translation_header(source):
-    """Bind desktop requests to one selected device without editing Android sources."""
+    """Bind one desktop device and select directly from full, unfiltered logits."""
+    sampler = """            std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(), llama_sampler_free);
+            if (!sampler) throw failure("Local translation sampler creation failed");"""
+    sample = "llama_sampler_sample(sampler.get(), context.get(), -1)"
+    if source.count(sampler) != 1 or source.count(sample) != 1 or "cp.samplers" in source:
+        raise RuntimeError("Translation sampling changed; review the desktop greedy decoder")
+    source = '#include "desktop_greedy.h"\n' + source.replace(sampler,
+        "            const auto vocabularySize = llama_vocab_n_tokens(vocab);").replace(sample,
+        "hearth::greedyToken(llama_get_logits_ith(context.get(), -1), vocabularySize)")
     old = "int gpuLayers = 0, int promptMode = 0) :"
     if source.count(old) != 1 or source.count("        mp.n_gpu_layers = gpuLayers;") != 1:
         raise RuntimeError("Translation model device preparation changed; review the pinned constructor")

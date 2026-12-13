@@ -1,4 +1,5 @@
 #include "speech_session.h"
+#include "../common/pcm_validation.h"
 #include "backend_versions.h"
 #include "expansion/versions.h"
 #include "modern_cpu/versions.h"
@@ -163,13 +164,30 @@ void SpeechNativeSession::check(int code) {
         throw std::runtime_error(failure_);
     }
 }
-std::string SpeechNativeSession::push(const float* samples, size_t count, int64_t offset) {
+void SpeechNativeSession::validatePush(const void* samples, size_t count, int64_t offset) const {
     if (!failure_.empty()) throw std::runtime_error(failure_);
     if (finished_) throw std::logic_error("Speech input is already finished");
     if (offset != accepted_) throw std::invalid_argument("Speech audio discontinuity: expected sample " + std::to_string(accepted_) + ", received " + std::to_string(offset));
     if (!samples || count == 0 || count > 16000) throw std::invalid_argument("Speech push requires 1..16000 mono samples");
     if (accepted_ > std::numeric_limits<int64_t>::max() - static_cast<int64_t>(count)) throw std::overflow_error("Speech sample counter overflow");
-    for (size_t i = 0; i < count; ++i) if (!std::isfinite(samples[i]) || std::abs(samples[i]) > 1) throw std::invalid_argument("Speech samples must be finite and normalized");
+}
+
+std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset) {
+    validatePush(bytes, count, offset);
+    if (pcm_.size() < count) pcm_.resize(count);
+    // Slices may be unaligned. Every PCM16 value maps exactly into [-1, 1).
+    for (size_t i = 0; i < count; ++i) {
+        const auto value = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
+        pcm_[i] = static_cast<float>((value ^ 0x8000) - 0x8000) / 32768.0f;
+    }
+    check(api_.push(instance_, pcm_.data(), count));
+    accepted_ += static_cast<int64_t>(count);
+    return drain(true);
+}
+
+std::string SpeechNativeSession::push(const float* samples, size_t count, int64_t offset) {
+    validatePush(samples, count, offset);
+    if (!pcm::normalized(samples, count)) throw std::invalid_argument("Speech samples must be finite and normalized");
     check(api_.push(instance_, samples, count));
     accepted_ += static_cast<int64_t>(count);
     return drain();
@@ -183,13 +201,14 @@ void SpeechNativeSession::reset() {
     // Reset is an explicit discontinuity and may recover a failed request.
     check(api_.reset(instance_)); accepted_ = 0; ++utterance_; revision_ = 0; finished_ = false; failure_.clear(); lastPartialText_.clear(); lastPartialLanguage_.clear();
 }
-std::string SpeechNativeSession::drain() {
+std::string SpeechNativeSession::drain(bool omitEmpty) {
     JsonValue::Array events;
     for (int i = 0; i <= 64; ++i) {
         HearthSpeechResult result{}; result.size = sizeof(result); int available = 0;
         check(api_.next(instance_, &result, &available));
+        if (!available && omitEmpty && events.empty()) return {};
         if (!available) return JsonUtils::stringify(JsonValue::object({{"events", JsonValue::array(std::move(events))}, {"acceptedSamples", accepted_}}));
-        if (i == 64 || result.size != sizeof(result) || !result.text || !result.language || result.audio_end_samples < 0 || result.audio_end_samples > accepted_ + 16000) {
+        if (i == 64 || result.size != sizeof(result) || !result.text || !result.language || result.audio_end_samples < 0 || result.audio_end_samples - accepted_ > 16000) {
             failure_ = "Invalid or unbounded result from speech backend"; throw std::runtime_error(failure_);
         }
         if (std::strlen(result.text) > 32768 || std::strlen(result.language) > 128) { failure_ = "Speech backend transcript exceeds limit"; throw std::runtime_error(failure_); }

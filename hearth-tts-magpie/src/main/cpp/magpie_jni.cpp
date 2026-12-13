@@ -78,6 +78,7 @@ struct ActiveSynthesis {
     ~ActiveSynthesis() { active_id = previous_id; active_voice = previous_voice; }
 };
 struct Callback {
+    std::vector<jshort> values;
     JavaVM* vm; jobject target; jmethodID method; Voice* voice; int rate; jlong id=0;
     std::mutex mutex; jthrowable exception = nullptr; std::string failure;
 };
@@ -100,7 +101,7 @@ bool pcm(const uint8_t* samples, size_t count, void* opaque) {
     bool keep = true;
     for (size_t offset = 0; offset < count && keep; ) {
         const size_t length = std::min<size_t>(callback.rate, (count - offset) / 2);
-        std::vector<jshort> values(length);
+        auto& values = callback.values;
         for (size_t i = 0; i < length; ++i) values[i] = static_cast<jshort>(uint16_t(samples[offset + i * 2]) | (uint16_t(samples[offset + i * 2 + 1]) << 8));
         jshortArray array = env->NewShortArray(length);
         if (array) env->SetShortArrayRegion(array, 0, length, values.data());
@@ -152,7 +153,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_sal7one_common_1jni_voice_MagpieNativ
         auto input = bytes(env, text, 16000), lang = bytes(env, language, 32), name = bytes(env, speaker, 128);
         if (!target) throw std::invalid_argument("Missing Magpie PCM callback");
         const int rate = api().sample_rate(voice->handle); if (rate < 8000 || rate > 96000) throw std::runtime_error("Invalid Magpie sample rate");
-        Callback callback{}; env->GetJavaVM(&callback.vm); callback.target = env->NewGlobalRef(target); callback.voice = voice.get(); callback.rate = rate; callback.id=id;
+        Callback callback{};
+        callback.values.resize(rate);
+        env->GetJavaVM(&callback.vm); callback.target = env->NewGlobalRef(target); callback.voice = voice.get(); callback.rate = rate; callback.id=id;
         auto cls = env->GetObjectClass(target); callback.method = env->GetMethodID(cls, "onPcm", "([SI)Z"); env->DeleteLocalRef(cls);
         if (!callback.target || !callback.method) { if (callback.target) env->DeleteGlobalRef(callback.target); return; }
         auto options = api().synthesis_options_default(); options.language_code = lang.c_str(); options.voice_name = name.c_str(); options.speaker = -1;

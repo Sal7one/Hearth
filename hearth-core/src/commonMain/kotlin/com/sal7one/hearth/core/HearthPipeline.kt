@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,11 +37,16 @@ class HearthPipeline(
             is PipelineInput.AudioFile -> require(input.path.isNotBlank() && config.speech != null) { "Choose a speech engine for audio input" }
             is PipelineInput.AudioStream -> require(config.speech != null) { "Choose a speech engine for audio input" }
         }
+        val available by lazy { capabilities() }
+        var localCaptions = false
         listOf(PipelineStage.STT to config.speech, PipelineStage.TRANSLATION to config.translation, PipelineStage.TTS to config.voice)
             .filter { it.second != null && (it.first != PipelineStage.STT || request.input !is PipelineInput.Text) }
             .forEach { (stage, route) ->
-                val engine = capabilities().singleOrNull { it.id == route!!.engineId && it.stage == stage }
+                val engine = available.singleOrNull { it.id == route!!.engineId && it.stage == stage }
                     ?: throw IllegalArgumentException("Unknown $stage engine: ${route!!.engineId}")
+                if (stage == PipelineStage.TRANSLATION && request.input !is PipelineInput.Text) {
+                    localCaptions = engine.kind == EngineKind.LOCAL
+                }
                 require(engine.available) { engine.unavailableReason ?: "${engine.name} is unavailable" }
             }
         while (true) {
@@ -52,7 +59,7 @@ class HearthPipeline(
             try {
                 work.withLock {
                     session.update { it.copy(status = PipelineStatus.RUNNING) }
-                    execute(request.input, config, session)
+                    execute(request.input, config, session, localCaptions)
                     session.update { it.copy(status = PipelineStatus.COMPLETED, stage = null) }
                 }
             } catch (cancelled: CancellationException) {
@@ -73,7 +80,13 @@ class HearthPipeline(
         return session
     }
 
-    private suspend fun execute(input: PipelineInput, config: PipelineConfig, session: OwnedSession) = coroutineScope {
+    private suspend fun execute(
+        input: PipelineInput, config: PipelineConfig, session: OwnedSession, localCaptions: Boolean,
+    ) = coroutineScope {
+        val recent = if (localCaptions) CaptionTranslations() else null
+        // Both writers update these inside session.update, which also serializes snapshot publication.
+        val positions = mutableMapOf<String, Int>()
+        var textLength = 0
         val finalized = mutableMapOf<String, String>()
         val captionsLock = Mutex()
         // Translation/voice cannot block capture: one active final plus eight queued finals.
@@ -84,14 +97,21 @@ class HearthPipeline(
             var spokenLanguage = segment.language ?: config.sourceLanguage
             config.translation?.let { route ->
                 session.update { it.copy(stage = PipelineStage.TRANSLATION) }
-                val translated = engines.translate(segment.text, route, segment.language ?: config.sourceLanguage, config.targetLanguage)
+                currentCoroutineContext().ensureActive()
+                val source = spokenLanguage
+                val cached = recent?.lookup(segment.text, source)
+                val translated = cached ?: engines.translate(segment.text, route, source, config.targetLanguage)
                 check(translated.isNotBlank()) { "Translation engine returned empty text" }
                 check(translated.length <= MAX_TEXT) { "Translation exceeds text limit" }
                 session.update { current ->
-                    val updated = current.segments.map { if (it.id == segment.id) it.copy(translation = translated) else it }
-                    check(updated.sumOf { it.original.length + (it.translation?.length ?: 0) } <= MAX_SESSION_TEXT) { "Session text limit reached" }
+                    val index = positions.getValue(segment.id)
+                    val updated = current.segments.toMutableList()
+                    check(textLength + translated.length <= MAX_SESSION_TEXT) { "Session text limit reached" }
+                    textLength += translated.length
+                    updated[index] = updated[index].copy(translation = translated)
                     current.copy(segments = updated)
                 }
+                if (cached == null) recent?.remember(segment.text, source, translated)
                 if (config.speakTranslatedText) { spokenText = translated; spokenLanguage = config.targetLanguage }
             }
             config.voice?.let { route ->
@@ -113,14 +133,18 @@ class HearthPipeline(
             }
             session.update { current ->
                 val captions = current.segments.toMutableList()
-                val index = captions.indexOfFirst { it.id == segment.id }
+                val index = positions[segment.id]
                 val caption = CaptionSegment(segment.id, segment.text, final = segment.final, startMs = segment.startMs, endMs = segment.endMs)
-                if (index >= 0) captions[index] = caption else {
+                val replacedLength = if (index == null) 0 else captions[index].original.length
+                val nextLength = textLength - replacedLength + segment.text.length
+                check(nextLength <= MAX_SESSION_TEXT) { "Session text limit reached" }
+                if (index != null) captions[index] = caption else {
                     check(captions.size < MAX_SEGMENTS) { "Caption limit reached. Start a new session." }
+                    positions[segment.id] = captions.size
                     captions.add(caption)
                 }
-                check(captions.sumOf { it.original.length + (it.translation?.length ?: 0) } <= MAX_SESSION_TEXT) { "Session text limit reached" }
-                current.copy(segments = captions.toList())
+                textLength = nextLength
+                current.copy(segments = captions)
             }
             if (segment.final) {
                 finalized[segment.id] = segment.text

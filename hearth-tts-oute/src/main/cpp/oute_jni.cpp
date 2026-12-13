@@ -1,3 +1,4 @@
+#include "pcm_validation.h"
 #include "vendor/hearth_oute.h"
 #include "lease_registry.h"
 #include <jni.h>
@@ -94,8 +95,7 @@ int pcm(void* opaque, const float* samples, int count, int rate) {
     bool keep = true; callback.frames += count;
     for (size_t offset = 0; offset < count && keep; ) {
         const size_t length = std::min<size_t>(callback.rate, size_t(count) - offset);
-        for (size_t i = 0; i < length; ++i) if (!std::isfinite(samples[offset+i])) { callback.failure = "OuteTTS returned non-finite PCM"; keep = false; break; }
-        if (!keep) break;
+        if (!stt::pcm::finite(samples + offset, length)) { callback.failure = "OuteTTS returned non-finite PCM"; keep = false; break; }
         jfloatArray array = env->NewFloatArray(length);
         if (array) env->SetFloatArrayRegion(array, 0, length, samples+offset);
         if (array && !env->ExceptionCheck()) { ActiveSynthesis active(callback.id,callback.voice); keep = env->CallBooleanMethod(callback.target, callback.method, array, callback.rate); }
