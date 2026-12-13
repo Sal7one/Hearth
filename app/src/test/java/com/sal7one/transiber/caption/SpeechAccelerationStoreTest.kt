@@ -25,4 +25,14 @@ class SpeechAccelerationStoreTest {
         assertEquals("cpu", SpeechAccelerationStore.current(context, CaptionEngineChoice.VOSK))
         SpeechAccelerationStore.save(context, CaptionEngineChoice.TRANSCRIBEPSY, "cpu")
     }
+
+    @Test fun cohereV2SharesTheExpansionRoutesAndCanActuallyBeSaved() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        // The runtime ships a Vulkan plugin for this backend, so a CPU-only choice
+        // list would make save() reject the route the UI offers.
+        assertEquals(listOf("cpu", "vulkan"), SpeechAccelerationStore.choices(CaptionEngineChoice.COHERE_V2))
+        SpeechAccelerationStore.save(context, CaptionEngineChoice.COHERE_V2, "vulkan")
+        assertEquals("vulkan", SpeechAccelerationStore.current(context, CaptionEngineChoice.COHERE_V2))
+        SpeechAccelerationStore.save(context, CaptionEngineChoice.COHERE_V2, "cpu")
+    }
 }

@@ -21,6 +21,7 @@ mkdir -p "$WORK/project" "$OUTPUT/lib"
 cp "$REPO/scripts/speech/transcribe-cpp.cmake" "$WORK/project/CMakeLists.txt"
 python3 "$REPO/scripts/speech/expansion-runtime-sources.py" > "$OUTPUT/build-sources.pending.json"
 FLAGS=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.10
+  -DCMAKE_PROJECT_hearth_transcribe_cpp_INCLUDE="$REPO/scripts/speech/expansion/adapter.cmake"
   -DTRANSCRIBE_SOURCE="$SOURCE" -DHEARTH_CPP="$REPO/common-jni/src/main/cpp" -DHEARTH_SPEECH_ACCELERATION="$COMPUTE")
 if [ "$PLATFORM" = android ]; then
   NDK="${ANDROID_NDK_HOME:-$HOME/Library/Android/sdk/ndk/27.0.12077973}"

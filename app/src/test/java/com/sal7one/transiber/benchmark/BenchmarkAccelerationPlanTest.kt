@@ -16,7 +16,8 @@ class BenchmarkAccelerationPlanTest {
     }
 
     @Test fun newNativeMultilingualEnginesUseOnlyTheirPackagedComputeRoutes() {
-        listOf(SpeechProfile.COHERE_ARABIC_07_2026, SpeechProfile.FUNASR_MLT_NANO_2512, SpeechProfile.VOXTRAL_MINI_REALTIME_2602).forEach { profile ->
+        listOf(SpeechProfile.COHERE_ARABIC_07_2026, SpeechProfile.COHERE_TRANSCRIBE_2_NANO,
+            SpeechProfile.FUNASR_MLT_NANO_2512, SpeechProfile.VOXTRAL_MINI_REALTIME_2602).forEach { profile ->
             val candidate = BenchmarkCandidate(profile.id, profile.id, "Speech / utterance", setOf("ar", "en"), profile = profile)
             assertEquals(listOf("cpu", "vulkan"), BenchmarkAccelerationPlan.expand(listOf(candidate), true).map { it.acceleration })
         }

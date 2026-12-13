@@ -18,6 +18,7 @@ internal val CaptionEngineChoice.speechBackend: SpeechBackend? get() = when (thi
     CaptionEngineChoice.NEMOTRON -> SpeechBackend.NEMOTRON_3_5
     CaptionEngineChoice.TRANSCRIBEPSY -> SpeechBackend.TRANSCRIBEPSY
     CaptionEngineChoice.COHERE -> SpeechBackend.COHERE
+    CaptionEngineChoice.COHERE_V2 -> SpeechBackend.COHERE_V2
     CaptionEngineChoice.FUNASR_MLT -> SpeechBackend.FUNASR_MLT
     CaptionEngineChoice.VOXTRAL -> SpeechBackend.VOXTRAL_REALTIME
     CaptionEngineChoice.AUDAR -> SpeechBackend.AUDAR
@@ -32,6 +33,7 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.NEMOTRON_3_5 -> CaptionEngineChoice.NEMOTRON
     SpeechBackend.TRANSCRIBEPSY -> CaptionEngineChoice.TRANSCRIBEPSY
     SpeechBackend.COHERE -> CaptionEngineChoice.COHERE
+    SpeechBackend.COHERE_V2 -> CaptionEngineChoice.COHERE_V2
     SpeechBackend.FUNASR_MLT -> CaptionEngineChoice.FUNASR_MLT
     SpeechBackend.VOXTRAL_REALTIME -> CaptionEngineChoice.VOXTRAL
     SpeechBackend.AUDAR -> CaptionEngineChoice.AUDAR
@@ -39,6 +41,9 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
 }
 internal val SpeechProfile.label: String get() = when (this) {
     SpeechProfile.COHERE_ARABIC_07_2026 -> "Cohere Transcribe Arabic · Q4_K_M"
+    SpeechProfile.COHERE_TRANSCRIBE_2 -> "Cohere Transcribe 2 · 2B · Q4_K_M"
+    SpeechProfile.COHERE_NEMOTRON_SPEAKERS -> "Cohere Nano + NVIDIA Nemotron 3 · 8 speakers"
+    SpeechProfile.COHERE_TRANSCRIBE_2_NANO -> "Cohere Transcribe 2 Nano · Q4_K_M"
     SpeechProfile.AUDAR_ASR_V1_FLASH -> "Audar-ASR V1 Flash"
     SpeechProfile.OWSM_V4_BASE_102M -> "OWSM v4 Base 102M"
     SpeechProfile.FUNASR_MLT_NANO_2512 -> "Fun-ASR MLT Nano · Q8_0"

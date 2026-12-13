@@ -36,6 +36,7 @@ class AbiRuntimeDeviceTest {
         val allAbiBackends = setOf(SpeechBackend.MOONSHINE, SpeechBackend.QWEN3_ASR,
             SpeechBackend.OMNILINGUAL_CTC, SpeechBackend.PHONON, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.NEMOTRON_3_5)
         val arm64Backends = mapOf(SpeechBackend.COHERE to "libhearth_transcribe_cpp.so",
+            SpeechBackend.COHERE_V2 to "libhearth_transcribe_cpp.so",
             SpeechBackend.FUNASR_MLT to "libhearth_transcribe_cpp.so", SpeechBackend.VOXTRAL_REALTIME to "libhearth_transcribe_cpp.so",
             SpeechBackend.AUDAR to "libhearth_audar.so", SpeechBackend.OWSM to "libhearth_owsm.so")
         assertEquals("Every speech backend needs an explicit APK architecture contract",

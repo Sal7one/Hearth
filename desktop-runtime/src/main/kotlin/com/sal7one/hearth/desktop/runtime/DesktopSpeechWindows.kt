@@ -81,7 +81,7 @@ internal class DesktopSpeechWindows(private val live: Boolean, windowMs: Int) {
 /** Matches the four-second Standard choice on desktop and Android; explicit tuning wins. */
 internal fun desktopSpeechWindowMs(selection: EngineSelection, live: Boolean): Int {
     val spokenWindow = selection.engineId in setOf(
-        QwenSpeechModel.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local",
+        QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local",
     )
     return (selection.options["windowMs"]?.toIntOrNull() ?: if (live) 4000 else if (spokenWindow) 15000 else 20000)
         .also { require(it in 1000..30000) { "Speech window must be 1000–30000 ms" } }

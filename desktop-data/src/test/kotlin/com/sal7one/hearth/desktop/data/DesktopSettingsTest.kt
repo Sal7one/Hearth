@@ -61,6 +61,7 @@ class DesktopSettingsTest {
             val ported = desktopPlatform() in setOf("macos-arm64", "windows-x64")
             val qwen = if (ported) 1 else 0
             val transcribepsy = if (ported) 1 else 0
+            val cohere = if (desktopPlatform() == "macos-arm64") 3 else 0
             val nemotron = if (ported) 1 else 0
             val moonshine = if (ported) 10 else 0
             val omnilingual = if (ported) 1 else 0
@@ -74,8 +75,8 @@ class DesktopSettingsTest {
             // Chatterbox stays macOS-only until its English generation is correct on Windows x64.
             val chatterbox = if (desktopPlatform() == "macos-arm64") 1 else 0
             val byStage = library.catalog.groupingBy { it.stage?.name ?: "OCR" }.eachCount()
-            assertEquals(mapOf("STT" to 27 + qwen + transcribepsy + nemotron + moonshine + omnilingual + phonon + vosk, "TRANSLATION" to 14 + ct2, "TTS" to 1 + moss + omnivoice + magpie + ming + chatterbox, "OCR" to 8), byStage)
-            assertEquals(if (qwen + transcribepsy + nemotron + moonshine + omnilingual + phonon + vosk > 0) 8 else 1, library.catalog.filter { it.stage == com.sal7one.hearth.core.PipelineStage.STT }.map { it.family }.distinct().size)
+            assertEquals(mapOf("STT" to 27 + cohere + qwen + transcribepsy + nemotron + moonshine + omnilingual + phonon + vosk, "TRANSLATION" to 14 + ct2, "TTS" to 1 + moss + omnivoice + magpie + ming + chatterbox, "OCR" to 8), byStage)
+            assertEquals(if (cohere > 0) 9 else if (ported) 8 else 1, library.catalog.filter { it.stage == com.sal7one.hearth.core.PipelineStage.STT }.map { it.family }.distinct().size)
             if (qwen == 1) {
                 val card = library.catalog.single { it.id == "qwen3-asr-0.6b" }
                 assertEquals("qwen3-asr-local", card.engineId)
@@ -85,6 +86,17 @@ class DesktopSettingsTest {
                 assertEquals(6, card.archive?.files?.size)
                 assertTrue(card.archive!!.files.all { it.sha256.length == 64 && it.bytes > 0 })
                 assertEquals("393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96", card.artifacts.single().sha256)
+            }
+            val cohereCards = library.catalog.filter { it.engineId == "cohere-v2-local" }
+            assertEquals(cohere, cohereCards.size)
+            if (cohere > 0) {
+                val nano = cohereCards.single { it.id == "cohere-transcribe-2.0-nano" }
+                val pair = cohereCards.single { it.id == "cohere-nano-nemotron-3-speakers" }
+                assertTrue(cohereCards.all { it.platforms == setOf("macos-arm64") && it.languages.size == 14 })
+                assertEquals(1_404_711_296L, cohereCards.single { it.id == "cohere-transcribe-2.0" }.bytes)
+                assertEquals(443_392_608L, pair.bytes)
+                assertEquals(nano.artifacts.single(), pair.artifacts.first())
+                assertEquals(2, pair.artifacts.size)
             }
             if (transcribepsy == 1) {
                 val card = library.catalog.single { it.id == "transcribepsy-250m-eu-sub-q8" }

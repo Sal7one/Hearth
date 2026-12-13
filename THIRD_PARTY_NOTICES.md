@@ -91,13 +91,18 @@ and packaged in `assets/licenses/ocr/NOTICE.txt`.
 
 ## Additional optional runtimes in 0.26.0
 
-- Cohere/Fun-ASR/Voxtral use the MIT-licensed
+- Cohere, Nemotron 3 Diarization, Fun-ASR and Voxtral use the MIT-licensed
   [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) port pinned at
-  `1dc22facfc931e2f8adb43924b0e38b9c46f83c7`, with GGML and dependency notices
+  `fcdf11ce393741db1bf7a84c9d3b6d74c6684866`, with GGML and dependency notices
   packaged in `assets/licenses/speech-expansion/`. CPU and Vulkan binaries have
   separate hashes and source snapshots. Model weights retain their publisher's
   terms, including the selected Fun-ASR conversion's distinct license evidence;
   see the sourced model cards rather than assuming the runtime license covers weights.
+- The Cohere Transcribe 2 integration adapts Apache-2.0 source from
+  [Ice0828/Hearth](https://github.com/Ice0828/Hearth/tree/personal). The
+  [implementation notes](docs/models/cohere-nemotron.md) describe the changes.
+  Cohere Transcribe 2 and Nano weights are Apache-2.0. NVIDIA Nemotron 3
+  Diarization weights use [OpenMDW 1.1](https://openmdw.ai/license/1-1/).
 - [CTranslate2](https://github.com/OpenNMT/CTranslate2) 4.8.3 and
   [SentencePiece](https://github.com/google/sentencepiece) use MIT and Apache-2.0
   respectively. Ruy, cpuinfo, cpu_features, spdlog and other retained dependency

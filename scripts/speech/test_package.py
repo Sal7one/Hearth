@@ -97,6 +97,22 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(result["roles"], {"model": "model.gguf"})
             with self.assertRaisesRegex(ValueError, "Required roles"):
                 packager.create_manifest(root, "transcribepsy-250m-eu-sub-q8", {"encoder": "model.gguf"})
+    def test_cohere_transcribe_2_and_speaker_roles(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "model.gguf").write_bytes(b"GGUF-cohere")
+            roles = {"model": "model.gguf"}
+            for profile in ("cohere-transcribe-2.0-nano", "cohere-transcribe-2.0"):
+                self.assertEqual(packager.create_manifest(root, profile, roles)["roles"], roles)
+            with self.assertRaisesRegex(ValueError, "Required roles"):
+                packager.create_manifest(root, packager.SPEAKERS, roles)
+            with self.assertRaisesRegex(ValueError, "separate GGUF"):
+                packager.create_manifest(root, packager.SPEAKERS, dict(roles, encoder="model.gguf"))
+            (root / "speaker.gguf").write_bytes(b"GGUF-diar")
+            result = packager.create_manifest(root, packager.SPEAKERS, dict(roles, encoder="speaker.gguf"))
+            self.assertEqual(len(result["files"]), 2)
+            self.assertEqual(result["roles"]["encoder"], "speaker.gguf")
+
     def test_unknown_model_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaisesRegex(ValueError, "Unsupported"):

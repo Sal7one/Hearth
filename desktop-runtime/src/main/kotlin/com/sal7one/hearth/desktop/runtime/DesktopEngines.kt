@@ -115,6 +115,7 @@ class DesktopEngines(
         fun local(id: String, name: String, stage: PipelineStage, library: String, languages: Set<String> = emptySet(), streaming: Boolean = false): EngineDescriptor {
             var error = DesktopNativeLibraries.readiness(library)
             val backendLibrary = when (id) {
+                DesktopCohere.ENGINE_ID -> DesktopCohere.LIBRARY
                 "transcribepsy-local" -> "hearth_transcribepsy"
                 "nemotron-asr-local" -> "hearth_nemotron"
                 "moonshine-local", "omnilingual-local", "phonon-local" -> "hearth_desktop_qwen3_asr"
@@ -144,7 +145,7 @@ class DesktopEngines(
                             check(Ct2Native.protocolVersion() == DesktopCt2TranslationEngine.PROTOCOL_VERSION) { "Desktop CTranslate2 protocol mismatch; rebuild the native bundle" }
                             false
                         }
-                        "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "omnilingual-local", "phonon-local", "vosk-local" -> {
+                        DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "omnilingual-local", "phonon-local", "vosk-local" -> {
                             check(DesktopBackendSpeechNative.protocolVersion() == DesktopBackendSpeechEngine.PROTOCOL_VERSION) { "Desktop speech backend protocol mismatch; rebuild the native bundle" }
                             // The CPU backend stays available whatever the GPU library says; CUDA is offered only where a device can run it.
                             cuda = id == "nemotron-asr-local" && nemotronCudaDevices.getOrNull()?.isNotEmpty() == true
@@ -162,6 +163,7 @@ class DesktopEngines(
         return listOf(
             local("whisper-local", "Whisper.cpp", PipelineStage.STT, "hearth_desktop_whisper", streaming = true),
             local(QwenSpeechModel.ENGINE_ID, "Qwen3-ASR 0.6B", PipelineStage.STT, QwenSpeechModel.LIBRARY, QwenSpeechModel.languages),
+            local(DesktopCohere.ENGINE_ID, "Cohere Transcribe 2", PipelineStage.STT, "hearth_desktop_backend_speech", DesktopCohere.languages),
             local("transcribepsy-local", "TranscribePsy 250M", PipelineStage.STT, "hearth_desktop_backend_speech", TRANSCRIBEPSY_LANGUAGES),
             local("nemotron-asr-local", "Nemotron 3.5 ASR", PipelineStage.STT, "hearth_desktop_backend_speech", NEMOTRON_LANGUAGES),
             local(MoonshineSpeechModel.ENGINE_ID, "Moonshine", PipelineStage.STT, "hearth_desktop_backend_speech", MoonshineSpeechModel.languages),
@@ -193,7 +195,7 @@ class DesktopEngines(
 
     override suspend fun recognize(input: PipelineInput, selection: EngineSelection, sourceLanguage: String, emit: suspend (SpeechSegment) -> Unit) {
         check(!closed.get()) { "Desktop engines are closed" }
-        require(selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local", "openai-stt")) { "Unknown speech engine: ${selection.engineId}" }
+        require(selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local", "openai-stt")) { "Unknown speech engine: ${selection.engineId}" }
         // Nemotron also has an NVIDIA CUDA backend on Windows; the other engines here run on the CPU only.
         val nemotronCuda = selection.engineId == "nemotron-asr-local" && desktopCompute(selection).backend == DesktopCompute.CUDA
         if (selection.engineId !in setOf("whisper-local", "openai-stt") && !nemotronCuda) requireCpuAcceleration(selection)
@@ -215,6 +217,10 @@ class DesktopEngines(
         var sequence = 0
         var recognized = false
         try {
+            if (selection.engineId == DesktopCohere.ENGINE_ID) {
+                DesktopCohere.recognize(selection, sourceLanguage, threads(selection), input is PipelineInput.AudioStream, frames, emit)
+                return
+            }
             if (selection.engineId == "whisper-local") {
                 val path = verifiedModel(selection)
                 check(DesktopWhisperNative.protocolVersion() == DesktopWhisperNative.PROTOCOL_VERSION) { "Desktop Whisper protocol mismatch" }

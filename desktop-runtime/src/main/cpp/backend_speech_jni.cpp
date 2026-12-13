@@ -128,30 +128,25 @@ struct Backend {
         if (library) closeLibrary(library);
     }
 
-    std::string transcribeLocked(const std::vector<float>& samples) {
-        if (!stt::pcm::normalized(samples.data(), samples.size())) {
+    // A stream may span many JNI calls. Windowed engines still reset on both
+    // sides of transcribeLocked. In either mode drain after every bounded push.
+    template<class Emit>
+    void feedLocked(const std::vector<float>& samples, bool finish, Emit emit) {
+        if (!samples.empty() && !stt::pcm::normalized(samples.data(), samples.size()))
             throw std::invalid_argument("Speech received an invalid PCM sample");
-        }
         auto checkCancelled = [&] {
             if (cancelled.load()) throw std::runtime_error("Speech recognition cancelled");
         };
-        checkCancelled();
-        if (api->reset(session) != 0) throw std::runtime_error(api->last_error());
-        std::string text;
-        std::string detected;
         auto drain = [&] {
             while (true) {
+                checkCancelled();
                 HearthSpeechResult result{};
                 result.size = sizeof(result);
                 int available = 0;
                 if (api->next(session, &result, &available) != 0) throw std::runtime_error(api->last_error());
                 if (!available) return;
-                const bool final = result.is_final != 0;
-                if (final && result.text && *result.text) {
-                    if (!text.empty()) text += ' ';
-                    text += result.text;
-                }
-                if (result.language && *result.language) detected = result.language;
+                if (result.is_final && result.text && *result.text) emit(result);
+                if (result.language && *result.language) lastLanguage = result.language;
             }
         };
         for (size_t offset = 0; offset < samples.size(); offset += kSliceSamples) {
@@ -160,12 +155,22 @@ struct Backend {
             if (api->push(session, samples.data() + offset, count) != 0) throw std::runtime_error(api->last_error());
             drain();
         }
-        checkCancelled();
-        if (api->finish(session) != 0) throw std::runtime_error(api->last_error());
-        drain();
-        if (!detected.empty()) lastLanguage = detected;
+        if (finish) {
+            checkCancelled();
+            if (api->finish(session) != 0) throw std::runtime_error(api->last_error());
+            drain();
+        }
+    }
+
+    std::string transcribeLocked(const std::vector<float>& samples) {
+        if (cancelled.load()) throw std::runtime_error("Speech recognition cancelled");
         if (api->reset(session) != 0) throw std::runtime_error(api->last_error());
-        cancelled.store(false);
+        std::string text;
+        feedLocked(samples, true, [&](const HearthSpeechResult& result) {
+            if (!text.empty()) text += ' ';
+            text += result.text;
+        });
+        if (api->reset(session) != 0) throw std::runtime_error(api->last_error());
         return text;
     }
 
@@ -257,6 +262,46 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_sal7one_common_1jni_desktop_Des
         return desktopBytes(env, model->transcribeLocked(samples));
     } catch (const std::exception& e) { desktopFail(env, e.what()); return nullptr; }
     catch (...) { desktopFail(env, "Unknown speech backend inference failure"); return nullptr; }
+}
+
+// Each byte array holds one decimal end sample, a newline, then arbitrary UTF-8 text.
+extern "C" JNIEXPORT jobjectArray JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_feed(
+    JNIEnv* env, jobject, jlong handle, jfloatArray pcm, jboolean finish) {
+    try {
+        auto model = backends.acquire(handle);
+        if (!model) throw std::invalid_argument("Speech backend is closed or invalid");
+        if (!pcm) throw std::invalid_argument("Speech requires a PCM buffer");
+        const auto count = env->GetArrayLength(pcm);
+        if ((!count && !finish) || static_cast<size_t>(count) > kSliceSamples)
+            throw std::invalid_argument("Speech streaming accepts up to one second per call");
+        std::vector<std::string> events;
+        {
+            std::lock_guard<std::mutex> lock(model->inference);
+            auto& samples = model->window;
+            samples.resize(static_cast<size_t>(count));
+            if (count) env->GetFloatArrayRegion(pcm, 0, count, samples.data());
+            if (env->ExceptionCheck()) return nullptr;
+            model->feedLocked(samples, finish, [&](const HearthSpeechResult& r) {
+                if (events.size() >= 64 || r.audio_end_samples < 0)
+                    throw std::runtime_error("Invalid speech stream output");
+                events.push_back(std::to_string(r.audio_end_samples) + "\n" + r.text);
+            });
+        }
+        jclass bytes = env->FindClass("[B");
+        if (!bytes) return nullptr;
+        auto out = env->NewObjectArray(static_cast<jsize>(events.size()), bytes, nullptr);
+        env->DeleteLocalRef(bytes);
+        if (!out) return nullptr;
+        for (size_t i = 0; i < events.size(); ++i) {
+            auto event = desktopBytes(env, events[i]);
+            if (!event) return nullptr;
+            env->SetObjectArrayElement(out, static_cast<jsize>(i), event);
+            env->DeleteLocalRef(event);
+            if (env->ExceptionCheck()) return nullptr;
+        }
+        return out;
+    } catch (const std::exception& e) { desktopFail(env, e.what()); return nullptr; }
+    catch (...) { desktopFail(env, "Unknown speech streaming failure"); return nullptr; }
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_cancel(

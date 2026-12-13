@@ -70,7 +70,7 @@ class DownloadQueueGroupsTest {
         assertEquals(spec.id,installed.installedRecord?.installedId)
     }
     @Test fun speechDecoderAndEncoderShareOneCardAndBothAreRequired() {
-        val source = com.sal7one.transiber.models.SpeechComponents.groups.single()
+        val source = com.sal7one.transiber.models.SpeechComponents.groups.single { it.id == "audar-asr-v1-flash-q4_k_m" }
         val rows = source.parts.mapIndexed { index, part -> FileDownload(-100L-index, part.fileName,
             DownloadManager.STATUS_SUCCESSFUL,0,part.bytes,part.bytes,"Complete",modelId=part.id) }
         val partial = downloadQueueGroups(rows.take(1)).single()

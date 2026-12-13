@@ -125,18 +125,20 @@ class HearthPipeline(
         val downstream = launch { for (segment in finals) processFinal(segment) }
         suspend fun accept(segment: SpeechSegment) = captionsLock.withLock {
             require(segment.id.isNotBlank() && segment.id.length <= 256) { "Invalid speech segment identity" }
-            require(segment.text.length <= MAX_TEXT) { "Speech segment exceeds text limit" }
+            require(segment.speaker == null || segment.speaker in 1..8) { "Invalid speaker number" }
+            val display = segment.speaker?.let { "[S$it] " + segment.text } ?: segment.text
+            require(display.length <= MAX_TEXT) { "Speech segment exceeds text limit" }
             val existing = finalized[segment.id]
             if (existing != null) {
-                require(!segment.final || existing == segment.text) { "Speech engine changed an already finalized segment" }
+                require(!segment.final || existing == display) { "Speech engine changed an already finalized segment" }
                 return@withLock
             }
             session.update { current ->
                 val captions = current.segments.toMutableList()
                 val index = positions[segment.id]
-                val caption = CaptionSegment(segment.id, segment.text, final = segment.final, startMs = segment.startMs, endMs = segment.endMs)
+                val caption = CaptionSegment(segment.id, display, final = segment.final, startMs = segment.startMs, endMs = segment.endMs)
                 val replacedLength = if (index == null) 0 else captions[index].original.length
-                val nextLength = textLength - replacedLength + segment.text.length
+                val nextLength = textLength - replacedLength + display.length
                 check(nextLength <= MAX_SESSION_TEXT) { "Session text limit reached" }
                 if (index != null) captions[index] = caption else {
                     check(captions.size < MAX_SEGMENTS) { "Caption limit reached. Start a new session." }
@@ -147,7 +149,7 @@ class HearthPipeline(
                 current.copy(segments = captions)
             }
             if (segment.final) {
-                finalized[segment.id] = segment.text
+                finalized[segment.id] = display
                 if (segment.text.isNotBlank() && (config.translation != null || config.voice != null)) {
                     if (input is PipelineInput.AudioStream) check(finals.trySend(segment).isSuccess) {
                         "Translation/voice queue is full. Use faster models or disable a downstream stage."

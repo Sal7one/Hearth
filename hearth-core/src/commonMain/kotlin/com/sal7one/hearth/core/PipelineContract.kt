@@ -61,6 +61,8 @@ data class SpeechSegment(
     val startMs: Long = 0,
     val endMs: Long = 0,
     val language: String? = null,
+    /** Anonymous, session-local speaker number. Never part of the words sent to MT or TTS. */
+    val speaker: Int? = null,
 )
 data class CaptionSegment(
     val id: String,

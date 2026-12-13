@@ -117,6 +117,7 @@ internal fun LocalSpeechSetup(
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.AUDAR) uiText(UiR.string.speech_audar_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.OWSM) uiText(UiR.string.speech_owsm_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.COHERE) uiText(UiR.string.speech_cohere_note)
+            else if (backend == com.sal7one.common_jni.speech.SpeechBackend.COHERE_V2) uiText(UiR.string.speech_cohere_v2_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.FUNASR_MLT) uiText(UiR.string.speech_funasr_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.VOXTRAL_REALTIME) uiText(UiR.string.speech_voxtral_note)
             else uiText(UiR.string.ui_publisher_coverage_28_languages_32_locales_usable_without_fine_tu_a58d7))

@@ -815,7 +815,7 @@ class CaptionEngineController(
                     delay(
                     when (config.effectiveEngine) {
                         CaptionEngineChoice.VOSK -> 500L
-                        CaptionEngineChoice.CLOUD, CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.OWSM -> 100L
+                        CaptionEngineChoice.CLOUD, CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.OWSM -> 100L
                         // Reads the native worker's published text; it does not run another decode.
                         CaptionEngineChoice.WHISPER -> 100L
                     },
@@ -825,7 +825,7 @@ class CaptionEngineController(
                 if (local != null) {
                     localRevision = local.revision
                     // Earlier completed utterances survive a later terminal engine failure.
-                    local.finals.forEach { promoteFinal(it.text, it.sourceLanguage) }
+                    local.finals.forEach { promoteFinal(it.text, it.sourceLanguage, it.speaker) }
                     val failure = local.state as? com.sal7one.common_jni.speech.SpeechProcessorState.Failed
                     if (failure != null) {
                         reportError(failure.error.message ?: failure.error.toString())
@@ -1058,9 +1058,10 @@ class CaptionEngineController(
         }
     }
 
-    private fun promoteFinal(finalText: String, sourceLanguage: String? = null) {
+    private fun promoteFinal(finalText: String, sourceLanguage: String? = null, speaker: Int? = null) {
         val text = finalText.trim()
         if (text.isEmpty()) return
+        val display = if (speaker == null) text else "[S$speaker] $text"
         Log.i(TAG, "Streaming caption committed (${text.length} chars)")
         lastActivityMs = System.currentTimeMillis()
         val config = currentConfig
@@ -1068,11 +1069,11 @@ class CaptionEngineController(
         val promotedAtMs = System.currentTimeMillis()
         _state.update { current ->
             current.copy(
-                history = (current.history + CaptionLine(original = text, id = lineId, primaryRole = primaryTextRole()))
+                history = (current.history + CaptionLine(original = display, id = lineId, primaryRole = primaryTextRole()))
                     .takeLast(MAX_HISTORY),
             )
         }
-        recordHistoryText(lineId, text, promotedAtMs, sourceLanguage)
+        recordHistoryText(lineId, display, promotedAtMs, sourceLanguage)
         enqueueLocalTranslation(lineId, text, sourceLanguage)
         val marianPending = needsSecondStage(config) || activeRoute == CaptionTranslationRoute.TEXT_TRANSLATOR
         if (!marianPending) speakLine(config, text, sourceLanguage)

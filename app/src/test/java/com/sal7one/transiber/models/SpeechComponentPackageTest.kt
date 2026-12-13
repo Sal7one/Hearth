@@ -19,7 +19,7 @@ class SpeechComponentPackageTest {
             bytes.size.toLong(), sha(bytes)) })
 
     @Test fun onlyRealComponentsAreTransportAssetsAndTotalIsTheSumOfBothPins() {
-        val source = SpeechComponents.groups.single()
+        val source = SpeechComponents.groups.single { it.id == "audar-asr-v1-flash-q4_k_m" }
         assertEquals(775275936L, source.bytes)
         assertNull(DownloadAssets.find(source.id))
         source.parts.forEach { part ->
@@ -30,6 +30,18 @@ class SpeechComponentPackageTest {
         }
         assertNotEquals(source.parts.first().sha256, source.componentSetSha256)
         assertEquals(source.componentSetSha256, source.copy(parts = source.parts.reversed()).componentSetSha256)
+    }
+
+    @Test fun speakerPackageRequiresBothVerifiedModels() = withWork { work ->
+        val profile = SpeechProfile.COHERE_NEMOTRON_SPEAKERS
+        val catalog = SpeechComponents.groups.single { it.profile == profile }
+        assertEquals(443392608L, catalog.bytes)
+        assertEquals(setOf("model", "encoder"), catalog.parts.map { it.role }.toSet())
+        catalog.parts.forEach { part -> assertEquals(part.sha256, DownloadAssets.find(part.id)?.sha256) }
+        val staged = SpeechComponentPackage.stage(group().copy(profile = profile), work, { payloads.getValue(it.role).inputStream() })
+        assertEquals(profile, SpeechModelPackage.verify(staged).profile)
+        File(staged, "encoder.gguf").delete()
+        assertTrue(runCatching { SpeechModelPackage.verify(staged) }.isFailure)
     }
 
     @Test fun completeSetCreatesAnOrdinaryStrictSpeechPackageAndMatchesBothRoles() = withWork { work ->

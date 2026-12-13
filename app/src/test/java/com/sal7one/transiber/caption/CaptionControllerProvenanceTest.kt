@@ -58,7 +58,7 @@ class CaptionControllerProvenanceTest {
             Triple(CaptionTranslationRoute.UNSUPPORTED, false, CaptionTextRole.SOURCE),
         )
         for ((route, engineTarget, role) in routes) withController(route, engineTarget) { controller ->
-            call(controller, "promoteFinal", "settled text", null)
+            call(controller, "promoteFinal", "settled text", null, null)
             controller.state.value.history.last().let {
                 assertEquals("settled text", it.original)
                 assertNull(it.translation)
@@ -94,12 +94,12 @@ class CaptionControllerProvenanceTest {
         for ((route, role) in listOf(CaptionTranslationRoute.ENGLISH_TASK to CaptionTextRole.TARGET,
             CaptionTranslationRoute.ENGLISH_PIVOT to CaptionTextRole.INTERMEDIATE)) {
             withController(route) { controller ->
-                call(controller, "promoteFinal", "English engine output", null)
+                call(controller, "promoteFinal", "English engine output", null, null)
                 val published = controller.state.value.history.single()
                 ReflectionHelpers.setField(controller, "activeRoute", CaptionTranslationRoute.ORIGINAL)
                 assertEquals(role, published.primaryRole)
                 assertEquals(role, controller.state.value.history.single().primaryRole)
-                call(controller, "promoteFinal", "new source text", null)
+                call(controller, "promoteFinal", "new source text", null, null)
                 assertEquals(CaptionTextRole.SOURCE, controller.state.value.history.last().primaryRole)
             }
         }
@@ -118,6 +118,15 @@ class CaptionControllerProvenanceTest {
             assertEquals("ترجمة", lines[1].translation)
             assertEquals(CaptionTextRole.SOURCE, lines[1].primaryRole)
             assertNotEquals(lines[0].id, lines[1].id)
+        }
+    }
+
+    @Test fun speakerCaptionPreservesItsSourceRole() {
+        withController(CaptionTranslationRoute.ORIGINAL) { controller ->
+            call(controller, "promoteFinal", " hello ", "en", 8)
+            val line = controller.state.value.history.single()
+            assertEquals("[S8] hello", line.original)
+            assertEquals(CaptionTextRole.SOURCE, line.primaryRole)
         }
     }
 

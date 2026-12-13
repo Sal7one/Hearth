@@ -21,7 +21,7 @@ tools = ndk / 'toolchains/llvm/prebuilt' / host / 'bin'
 pin = re.search(r'HEARTH_TRANSCRIBE_CPP_REVISION "([a-f0-9]{40})"', (repo / 'common-jni/src/main/cpp/speech/expansion/versions.h').read_text()).group(1)
 assert subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip() == pin
 assert not subprocess.check_output(['git', '-C', str(source), 'status', '--porcelain', '--untracked-files=no'], text=True).strip()
-expected_exports = {'hearth_cohere_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1'}
+expected_exports = {'hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1'}
 allowed = {'libc++_shared.so','libc.so','libm.so','libdl.so','liblog.so','libandroid.so'}
 artifacts, snapshots = [], []
 for compute in ('cpu', 'vulkan'):
@@ -34,6 +34,8 @@ for compute in ('cpu', 'vulkan'):
     binary = output / 'lib' / name
     data = binary.read_bytes()
     verify_elf('arm64-v8a', data)
+    if any(str(folder.resolve()).encode() in data for folder in (repo, source, work)):
+        raise ValueError(f"{name} contains an absolute build path")
     def read(*args): return subprocess.check_output([str(tools / 'llvm-readelf'), *args, str(binary)], text=True)
     dynamic = read('-d')
     dependencies = re.findall(r'\(NEEDED\).*?\[(.*?)\]', dynamic)
@@ -58,10 +60,14 @@ model_notice = repo / 'docs/handoff/notices/funasr-model-license-v1.1.txt'
 if model_notice.is_file(): shutil.copy2(model_notice,assets / 'FunASR-Model-License-v1.1.txt')
 cache = (work / 'android-vulkan/cmake/CMakeCache.txt').read_text().splitlines()
 glslc = Path(next(line.split('=',1)[1] for line in cache if line.startswith('Vulkan_GLSLC_EXECUTABLE:')))
+# Read the vendored GGML revision from the tree that was actually compiled rather than
+# restating it here; a hardcoded copy silently goes stale when the pin moves.
+ggml_upstream = (source / 'ggml/UPSTREAM').read_text()
+ggml_revision = re.search(r'^sha:\s+([0-9a-f]{40})\s*$', ggml_upstream, re.MULTILINE).group(1)
 metadata = {'abi':2,'architectures':['arm64-v8a'],'sourceRepo':'https://github.com/handy-computer/transcribe.cpp',
-    'sourceRevision':pin,'vendoredGgmlUpstreamRevision':'d7cb574130e6f01ad25b3289685489200febcd74',
+    'sourceRevision':pin,'vendoredGgmlUpstreamRevision':ggml_revision,
     'adapterSources':snapshots[0],'artifacts':artifacts,'publicExports':sorted(expected_exports),
-    'backends':['cohere_asr','funasr_mlt_nano','voxtral_realtime'],
+    'backends':['cohere_asr','cohere_v2','funasr_mlt_nano','voxtral_realtime'],
     'selection':'CPU default never loads GPU plugin; explicit Vulkan verifies primary backend, frontend remains CPU; Voxtral bounded windowed partials',
     'shaderCompiler':{'sha256':hashlib.sha256(glslc.read_bytes()).hexdigest(),'version':subprocess.check_output([str(glslc),'--version'],text=True).strip()},
     'dependencies':{'Vulkan-Headers':'19725e4d48082fe78e26622b15d3080ccd54112b','SPIRV-Headers':'01e0577914a75a2569c846778c2f93aa8e6feddd'},
@@ -72,7 +78,7 @@ for artifact in artifacts:
     shutil.copy2(work / ('android-' + artifact['acceleration']) / 'lib' / artifact['file'],libroot / artifact['abi'] / artifact['file'])
 (assets / 'runtime-build.json').write_text(json.dumps(metadata,indent=2)+'\n')
 (assets / 'README.txt').write_text('Hearth multilingual native speech. No model weights or network clients. ARM64 CPU and optional explicit Vulkan.\n'
-    'Cohere Arabic and Fun-ASR MLT Nano: bounded utterance finals. Voxtral: bounded windowed partials.\n'
+    'Cohere Arabic, Transcribe 2 (Nano or full), and Fun-ASR: bounded finals. Optional NVIDIA Nemotron 3 speaker labels with Nano. Voxtral: bounded windowed partials.\n'
     'Primary runtime backend is checked; this does not claim every graph operation executes on GPU. Frontends remain CPU.\n'
     'Not measured on the owner phone. Exact source, recipe, compiler, ABI and artifact hashes: runtime-build.json.\n')
 update_checksums(libroot)

@@ -4,26 +4,28 @@
     "arm64-v8a"
   ],
   "sourceRepo": "https://github.com/handy-computer/transcribe.cpp",
-  "sourceRevision": "1dc22facfc931e2f8adb43924b0e38b9c46f83c7",
-  "vendoredGgmlUpstreamRevision": "d7cb574130e6f01ad25b3289685489200febcd74",
+  "sourceRevision": "fcdf11ce393741db1bf7a84c9d3b6d74c6684866",
+  "vendoredGgmlUpstreamRevision": "2ca32666e16586ff4e8008b8c92f2e534b8e4f51",
   "adapterSources": {
     "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
     "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
     "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
-    "common-jni/src/main/cpp/speech/expansion/exports.map": "c57a90767bc50b9d4c5290d91372bc04fd9daba531126f0b7d3ddfd236f4f34e",
-    "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "5422632fa6b3bc04f4b338a8170e204e4e4ba64839eba302cc3ddeb1479a788f",
-    "common-jni/src/main/cpp/speech/expansion/versions.h": "fce30c8e9b3aa67c79804f0612a556e1360fb509bab4ff4f8578a606ec5111f3",
+    "common-jni/src/main/cpp/speech/expansion/exports.map": "850849574de21df725fa689350f9ac26e11577185fb1d98391d5cf20d15364ac",
+    "common-jni/src/main/cpp/speech/expansion/speaker_turns.h": "d687e90f0eec6ba64add6e5b5d8fc0090ef843cd20d3e0ac4ab351f24720b40c",
+    "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "32501dfccb6fc306a4f27e5b2d3731f5b8645729ed0e6d6e6286f8affcb58b97",
+    "common-jni/src/main/cpp/speech/expansion/versions.h": "5fec057047969cd2073583abb576510fc17119f0d4f657a0cb289a702933506a",
     "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
-    "scripts/speech/build-expansion-runtimes.sh": "beaa0a84a48f724aba9c27d81a95b196eb779e0af091ffe8e70a8c6d9a6e8f2b",
-    "scripts/speech/expansion-runtime-sources.py": "7e8ac7762c727ca857bb57ab272b8fc91dcf764e0d299f06eed9e3eca45bf6bc",
+    "scripts/speech/build-expansion-runtimes.sh": "c6c5c34242e52aa03123a2d1ae3a41e6bebb0064140c0a3a85bab364be5c65df",
+    "scripts/speech/expansion/adapter.cmake": "72fb164b4b9bcf877373df7616fb6626d81b31ed89f79c286f600c7711424f67",
+    "scripts/speech/expansion-runtime-sources.py": "86ea4b516fa3c911ec7c946eb0cd7636e68dda2ca3938a9e0b8f5d5a3066057b",
     "scripts/speech/transcribe-cpp.cmake": "1ecb085a2a8eb9b80a152935b56daa4d56f8afb7b03d60e2cb99816499b59547"
   },
   "artifacts": [
     {
       "abi": "arm64-v8a",
       "file": "libhearth_transcribe_cpp.so",
-      "bytes": 2826376,
-      "sha256": "2b3ed0e7ffdb08032b0fc81af83ae5fe6b64b7d5adcafd3d4e9350e6841bfea0",
+      "bytes": 3428312,
+      "sha256": "4adccd6c12963de754db2a2847a009cac3cf6eccd670f993f596284f4786c5f9",
       "acceleration": "cpu",
       "dependencies": [
         "liblog.so",
@@ -34,13 +36,13 @@
         "libc.so"
       ],
       "minPageAlignment": 16384,
-      "sourceSetSha256": "d97cfaa0b32948059634506e02f4727165419ce67f1cb712a859a2b4eddc5ad7"
+      "sourceSetSha256": "a0cd7727f95cdfbe3030ac05dac593ebff36d35e538d20d8c3639bf79841e100"
     },
     {
       "abi": "arm64-v8a",
       "file": "libhearth_transcribe_cpp_vulkan.so",
-      "bytes": 39459920,
-      "sha256": "e8d4632809e798630dd56161369ffdfa273937c6cba76e8b9ba3750502016904",
+      "bytes": 40994248,
+      "sha256": "6392e784be985a961182cbec1765cb4c8e1d257553788521efe8fb5eed8e6d09",
       "acceleration": "vulkan",
       "dependencies": [
         "liblog.so",
@@ -52,16 +54,18 @@
         "libc.so"
       ],
       "minPageAlignment": 16384,
-      "sourceSetSha256": "d97cfaa0b32948059634506e02f4727165419ce67f1cb712a859a2b4eddc5ad7"
+      "sourceSetSha256": "a0cd7727f95cdfbe3030ac05dac593ebff36d35e538d20d8c3639bf79841e100"
     }
   ],
   "publicExports": [
     "hearth_cohere_backend_v1",
+    "hearth_cohere_v2_backend_v1",
     "hearth_funasr_backend_v1",
     "hearth_voxtral_backend_v1"
   ],
   "backends": [
     "cohere_asr",
+    "cohere_v2",
     "funasr_mlt_nano",
     "voxtral_realtime"
   ],

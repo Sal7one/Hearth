@@ -98,9 +98,9 @@ speech_expansion = json.loads((root/'common-jni/src/main/assets/licenses/speech-
 assert speech_expansion['abi'] == 2
 assert speech_expansion['architectures'] == ['arm64-v8a']
 expansion_pin = re.search(r'HEARTH_TRANSCRIBE_CPP_REVISION "([a-f0-9]{40})"', (root/'common-jni/src/main/cpp/speech/expansion/versions.h').read_text()).group(1)
-assert speech_expansion['sourceRevision'] == expansion_pin == '1dc22facfc931e2f8adb43924b0e38b9c46f83c7'
-assert speech_expansion['backends'] == ['cohere_asr', 'funasr_mlt_nano', 'voxtral_realtime']
-assert speech_expansion['publicExports'] == ['hearth_cohere_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1']
+assert speech_expansion['sourceRevision'] == expansion_pin == 'fcdf11ce393741db1bf7a84c9d3b6d74c6684866'
+assert speech_expansion['backends'] == ['cohere_asr', 'cohere_v2', 'funasr_mlt_nano', 'voxtral_realtime']
+assert speech_expansion['publicExports'] == ['hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1']
 verify_optional_snapshot(speech_expansion, 'adapterSources', {'libhearth_transcribe_cpp.so': False, 'libhearth_transcribe_cpp_vulkan.so': True})
 
 # OWSM and Audar are isolated CPU-only speech plugins, each with its own build snapshot.

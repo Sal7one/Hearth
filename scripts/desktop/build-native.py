@@ -189,7 +189,10 @@ def snapshot():
     if cuda_stager.is_file(): paths.append(cuda_stager)
     for folder in ["scripts/desktop/native", "desktop-runtime/src/main/cpp", "common-jni/src/main/cpp/ocr"]:
         paths.extend(p for p in (ROOT / folder).rglob("*") if p.is_file())
-    for name in ["common-jni/src/main/cpp/translation/text_model.h", "common-jni/src/main/cpp/translation/translation_jni.cpp",
+    paths.extend(p for p in (ROOT / "common-jni/src/main/cpp/speech/expansion").rglob("*") if p.is_file())
+    for name in ["scripts/speech/build-expansion-runtimes.sh", "scripts/speech/transcribe-cpp.cmake",
+                 "scripts/speech/expansion/adapter.cmake",
+                 "common-jni/src/main/cpp/translation/text_model.h", "common-jni/src/main/cpp/translation/translation_jni.cpp",
                  "common-jni/src/main/cpp/common/lease_registry.h",
                  "common-jni/src/main/cpp/jni/jni_helper.h", "common-jni/src/main/cpp/jni/jni_attachment.h",
                  "common-jni/src/main/cpp/common/utf8_utils.h", "hearth-tts-supertonic/src/main/cpp/voice/voice_bounds.h",
@@ -459,6 +462,28 @@ def speech_backend_install(names, output, jobs):
     checkouts = {"transcribepsy": ("transcribepsy", TRANSCRIBEPSY_PIN), "nemotron": ("nemo", NEMO_PIN)}
     revisions = {}
     source_root = ROOT / "build/speech-runtimes/src"
+    if "transcribe_cpp" in names:
+        names = [name for name in names if name != "transcribe_cpp"]
+        work = ROOT / "build/speech-expansion"
+        environment["HEARTH_SPEECH_EXPANSION_BUILD_DIR"] = str(work)
+        environment["HEARTH_TRANSCRIBE_SOURCE"] = str(work / "src/transcribe.cpp")
+        subprocess.run(["bash", str(ROOT / "scripts/speech/build-expansion-runtimes.sh"), "host", "cpu"],
+                       check=True, env=environment)
+        dylib = work / "host-cpu/lib/libhearth_transcribe_cpp.dylib"
+        if str(ROOT).encode() in dylib.read_bytes():
+            raise RuntimeError(f"{dylib.name} contains an absolute build path")
+        require_exports(dylib, "_hearth_cohere_v2_backend_v1", 1)
+        require_exports(dylib, "_hearth_cohere_v2_file_backend_v1", 1)
+        revisions["transcribeCppRevision"] = subprocess.check_output(
+            ["git", "-C", str(work / "src/transcribe.cpp"), "rev-parse", "HEAD"], text=True).strip()
+        notices = ROOT / "common-jni/src/main/assets/licenses/speech-expansion/transcribe.cpp"
+        licenses = ["LICENSE", "ggml/LICENSE", "src/third_party/miniz/LICENSE"]
+        (output / "Transcribe-CPP-NOTICES.txt").write_text("\n".join(
+            f"===== transcribe.cpp {path} =====\n{(notices / path).read_text(encoding='utf-8')}"
+            for path in licenses), encoding="utf-8", newline="\n")
+        shutil.copyfile(dylib, output / dylib.name)
+        if not names:
+            return revisions
     for name in names:
         subprocess.run(["bash", str(ROOT / "scripts/speech/build-runtimes.sh"), name, "host"], check=True, env=environment)
         directory, pin = checkouts[name]
@@ -689,7 +714,7 @@ def magpie_install(output, nemo_root, build_dir, jobs, windows=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=["all", "whisper", "translation", "supertonic", "ocr", "onnx", "ct2", "moss", "omnivoice", "magpie", "chatterbox", "backend", "vosk", "ming"], default="all")
-    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: transcribepsy, nemotron and, on Windows x64, nemotron-cuda. "
+    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: transcribepsy, nemotron, transcribe_cpp (macOS arm64), nemotron-cuda (Windows x64). "
                         "Default: every backend this host can build; nemotron-cuda only when fetch-cuda-toolkit.py has fetched its build tools")
     parser.add_argument("--llama-root", type=Path, default=ROOT / "build/translation-runtime/llama.cpp")
     parser.add_argument("--sherpa-root", type=Path, default=ROOT / "build/desktop-dependencies/sherpa-onnx")
@@ -732,6 +757,8 @@ def main():
             parser.error(f"The {name} stage is built for macOS arm64{' and Windows x64' if name in WINDOWS_EXTENDED_STAGES + WINDOWS_ON_REQUEST_STAGES else ''} only; host is {target}")
     if args.speech_backends is None:
         speech_backends = ["transcribepsy", "nemotron"]
+        if target == "macos-arm64":
+            speech_backends.append("transcribe_cpp")
         if windows and "backend" in stages:
             # The GPU backend needs the pinned CUDA build tools; without them the CPU backends are the whole build.
             try:
@@ -741,7 +768,7 @@ def main():
                 print(f"Nemotron CUDA backend not built: {reason}. To build it: python scripts/desktop/fetch-cuda-toolkit.py --accept-nvidia-eula", file=sys.stderr)
     else:
         speech_backends = [value.strip() for value in args.speech_backends.split(",") if value.strip()]
-    allowed = ("transcribepsy", "nemotron", "nemotron-cuda") if windows else ("transcribepsy", "nemotron")
+    allowed = ("transcribepsy", "nemotron", "nemotron-cuda") if windows else ("transcribepsy", "nemotron", "transcribe_cpp")
     if any(value not in allowed for value in speech_backends):
         parser.error("--speech-backends accepts " + ", ".join(allowed) + " on this host")
     if args.nemotron_cuda_native:
@@ -926,13 +953,13 @@ def main():
             installed_backend = output / "hearth_desktop_backend_speech.dll"
             if not installed_backend.is_file():
                 raise RuntimeError("The desktop speech backend bridge was not staged")
-            windows_stages.require_exports(installed_backend, "Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 9)
+            windows_stages.require_exports(installed_backend, "Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 10)
             windows_stages.require_system_imports(installed_backend)
         elif stage == "backend":
             installed_backend = output / "libhearth_desktop_backend_speech.dylib"
             if not installed_backend.is_file():
                 raise RuntimeError("The desktop speech backend bridge was not staged")
-            require_exports(installed_backend, "_Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 9)
+            require_exports(installed_backend, "_Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 10)
         if stage == "vosk" and windows:
             installed_vosk = output / "hearth_vosk.dll"
             if not installed_vosk.is_file():

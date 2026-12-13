@@ -25,6 +25,7 @@ internal object DesktopBackendSpeechNative {
     /** The GPUs a backend library can run on, as the JSON array `decodeGpuDevices` reads. Loads no model. */
     external fun gpuDevices(library: ByteArray): ByteArray
     external fun transcribe(handle: Long, pcm: FloatArray): ByteArray
+    external fun feed(handle: Long, pcm: FloatArray, finish: Boolean): Array<ByteArray>
     external fun language(handle: Long): ByteArray
     external fun executionInfo(handle: Long): ByteArray
     external fun cancel(handle: Long)

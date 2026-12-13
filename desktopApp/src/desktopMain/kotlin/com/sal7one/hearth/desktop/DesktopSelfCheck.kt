@@ -59,6 +59,7 @@ internal object DesktopSelfCheck {
             // on an unsupported host is distinct from a broken library shipped in its JAR.
             val optionalPorts = mapOf(
                 "qwen3-asr-local" to listOf("hearth_desktop_qwen3_asr"),
+                "cohere-v2-local" to listOf("hearth_desktop_backend_speech", "hearth_transcribe_cpp"),
                 "transcribepsy-local" to listOf("hearth_desktop_backend_speech", "hearth_transcribepsy"),
                 "nemotron-asr-local" to listOf("hearth_desktop_backend_speech", "hearth_nemotron"),
                 "moonshine-local" to listOf("hearth_desktop_backend_speech", "hearth_desktop_qwen3_asr"),

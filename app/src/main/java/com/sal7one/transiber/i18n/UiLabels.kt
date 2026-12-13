@@ -116,6 +116,7 @@ internal fun UiText.label(value: com.sal7one.transiber.caption.CaptionEngineChoi
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_label
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_label
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_label
+    com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_label
     com.sal7one.transiber.caption.CaptionEngineChoice.FUNASR_MLT -> R.string.speech_funasr_label
     com.sal7one.transiber.caption.CaptionEngineChoice.VOXTRAL -> R.string.speech_voxtral_label
     com.sal7one.transiber.caption.CaptionEngineChoice.CLOUD -> R.string.label_captionenginechoice_cloud_label
@@ -133,6 +134,7 @@ internal fun UiText.explanation(value: com.sal7one.transiber.caption.CaptionEngi
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_note
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_note
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_note
+    com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_note
     com.sal7one.transiber.caption.CaptionEngineChoice.FUNASR_MLT -> R.string.speech_funasr_note
     com.sal7one.transiber.caption.CaptionEngineChoice.VOXTRAL -> R.string.speech_voxtral_note
     com.sal7one.transiber.caption.CaptionEngineChoice.CLOUD -> R.string.label_captionenginechoice_cloud_explanation

@@ -3,7 +3,7 @@ package com.sal7one.common_jni.speech
 /** Runtime identity is separate from model format: arbitrary ONNX/GGUF files are not ASR models. */
 enum class SpeechBackend(val id: String) {
     MOONSHINE("moonshine"), QWEN3_ASR("qwen3_asr"), OMNILINGUAL_CTC("omnilingual_ctc"), PHONON("phonon"), TRANSCRIBEPSY("transcribepsy"), NEMOTRON_3_5("nemotron_3_5"),
-    COHERE("cohere_asr"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm")
+    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm")
 }
 enum class SpeechStreamingKind { UTTERANCE_WINDOWED, CACHE_AWARE }
 enum class SpeechAcceleration(val id: String) { CPU("cpu"), VULKAN("vulkan"), OPENCL("opencl") }
@@ -26,6 +26,9 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     TRANSCRIBEPSY_250M_EU_SUB("transcribepsy-250m-eu-sub-q8", SpeechBackend.TRANSCRIBEPSY),
     NEMOTRON_3_5_ASR_0_6B("nemotron-3.5-asr-0.6b", SpeechBackend.NEMOTRON_3_5),
     COHERE_ARABIC_07_2026("cohere-transcribe-arabic-07-2026", SpeechBackend.COHERE),
+    COHERE_TRANSCRIBE_2_NANO("cohere-transcribe-2.0-nano", SpeechBackend.COHERE_V2),
+    COHERE_TRANSCRIBE_2("cohere-transcribe-2.0", SpeechBackend.COHERE_V2),
+    COHERE_NEMOTRON_SPEAKERS("cohere-nano-nemotron-3-speakers", SpeechBackend.COHERE_V2),
     FUNASR_MLT_NANO_2512("fun-asr-mlt-nano-2512", SpeechBackend.FUNASR_MLT),
     VOXTRAL_MINI_REALTIME_2602("voxtral-mini-4b-realtime-2602", SpeechBackend.VOXTRAL_REALTIME),
     AUDAR_ASR_V1_FLASH("audar-asr-v1-flash", SpeechBackend.AUDAR),
@@ -84,6 +87,9 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
         )
         SpeechBackend.COHERE -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
             setOf("ar", "en"), setOf("ar", "en"), true, automaticSourceLanguage = false)
+        // Transcribe 2 does not return a detected source code to the translation stage.
+        SpeechBackend.COHERE_V2 -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
+            COHERE_V2_LANGUAGES, COHERE_V2_LANGUAGES, true, automaticSourceLanguage = false)
         SpeechBackend.AUDAR, SpeechBackend.OWSM -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
             setOf("ar", "en"), setOf("ar", "en"), true)
         SpeechBackend.FUNASR_MLT -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
@@ -101,6 +107,7 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
         fun fromId(id: String): SpeechProfile = entries.firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("Unsupported speech model profile: $id")
         private val FUN_LANGUAGES = "ar en zh yue ja ko vi id th ms fil hi bg hr cs da nl et fi el hu ga lv lt mt pl pt ro sk sl sv".split(' ').toSet()
+        private val COHERE_V2_LANGUAGES = "en fr de it es pt el nl pl zh ja ko vi ar".split(' ').toSet()
         private val PHONON_25_LANGUAGES = "en es fr de it pt nl pl ru uk ro cs sk bg hr sv da fi et lv lt hu sl mt el".split(' ').toSet()
         private val QWEN_LANGUAGES = "zh en yue ar de fr es pt id it ko ru th vi ja tr hi ms nl sv da fi pl cs fil fa el hu mk ro".split(' ').toSet()
         // Excludes NVIDIA's adaptation-only languages, which need fine-tuning.
@@ -149,7 +156,7 @@ data class SpeechOptions(
         require(silenceMs in 200..2000 && silenceMs % 20 == 0) { "silenceMs must be 200..2000 in 20ms frames" }
         require(silenceThresholdDb.isFinite() && silenceThresholdDb in -100f..-10f) { "Invalid silenceThresholdDb" }
         require(acceleration == SpeechAcceleration.CPU || profile.backend == SpeechBackend.TRANSCRIBEPSY ||
-            (acceleration == SpeechAcceleration.VULKAN && profile.backend in setOf(SpeechBackend.COHERE, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME))) {
+            (acceleration == SpeechAcceleration.VULKAN && profile.backend in setOf(SpeechBackend.COHERE, SpeechBackend.COHERE_V2, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME))) {
             "Unsupported speech backend acceleration"
         }
         val source = SpeechLanguage.normalize(sourceLanguage)
@@ -187,5 +194,6 @@ data class SpeechTranscript(
     val isFinal: Boolean,
     /** Position in the captured audio. This is not a word-alignment timestamp. */
     val audioEndSamples: Long,
+    val speaker: Int? = null,
 )
 data class SpeechUpdate(val transcripts: List<SpeechTranscript>, val acceptedSamples: Long, val inferenceNanos: Long)

@@ -44,6 +44,22 @@ class HearthPipelineTest {
         assertEquals(listOf("translate:hello:en:ar", "speak:مرحبا:ar:female"), engines.calls)
         assertEquals(1, result.audio.size)
     }
+    @Test fun speakerNumbersStayInCaptionsAndOutOfTranslationAndSpeech() = runTest {
+        val engines = Engines().apply {
+            speech = { emit ->
+                emit(SpeechSegment("a", "hi", false))
+                repeat(2) { emit(SpeechSegment("a", "hello", true, language = "en", speaker = 8)) }
+            }
+        }
+        val pipeline = HearthPipeline(engines, this)
+        for (route in listOf(config, config.copy(translation = null))) {
+            val state = pipeline.start(PipelineRequest(PipelineInput.AudioFile("clip.wav"), route)).state.first { it.terminal }
+            assertEquals(PipelineStatus.COMPLETED, state.status)
+            assertEquals("[S8] hello", state.transcript)
+        }
+        assertEquals(listOf("translate:hello:en:ar", "speak:مرحبا:ar:female", "speak:hello:en:female"), engines.calls)
+    }
+
     @Test fun localRepeatsReuseOnlyTheTranslationAndStillSpeakEveryFinal() = runTest {
         val engines = Engines().apply {
             speech = { emit ->

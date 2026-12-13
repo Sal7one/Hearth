@@ -85,6 +85,10 @@ object CaptionLanguages {
         CaptionEngineChoice.COHERE -> CaptionLanguageChoices(setOf("ar", "en"),
             UiMessage(UiR.string.speech_cohere_note, "Cohere Arabic · Choose Arabic or English. Automatic language detection is unavailable."),
             SpeechProfile.COHERE_ARABIC_07_2026.capabilities.languages)
+        CaptionEngineChoice.COHERE_V2 -> CaptionLanguageChoices(
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO.capabilities.sourceLanguages,
+            UiMessage(UiR.string.speech_cohere_v2_note, "Choose one of 14 spoken languages. Nano uses less memory. The Nemotron 3 option adds up to eight numbered speakers."),
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO.capabilities.languages)
         CaptionEngineChoice.AUDAR -> hinted("Audar Flash", setOf("ar", "en"),
             UiMessage(UiR.string.speech_audar_note, "Audar Flash · Auto or explicit Arabic/English; final captions after bounded utterances. Requires decoder and BF16 audio encoder. Phone quality and speed are unverified."))
         CaptionEngineChoice.OWSM -> hinted("OWSM v4 Base", setOf("ar", "en"),

@@ -5,6 +5,7 @@
 #include <iostream>
 struct transcribe_model { std::string arch, variant; };
 struct transcribe_session { std::string text, language; int samples = 0, lastDecode = 0; bool truncated = false; };
+struct transcribe_diarize_session { int samples = 0; };
 namespace fixture {
 int models=0,sessions=0,calls=0,checks=0; bool failLoad=false,failSession=false,failRun=false,truncated=false,badGpu=false,badVariant=false;
 std::string nextArch="cohere_asr",nextVariant="cohere-transcribe-arabic-07-2026";
@@ -18,10 +19,48 @@ const char* transcribe_status_string(int s){return s==0?"OK":"fixture engine fai
 void transcribe_backend_init_params_init(transcribe_backend_init_params* p){*p={};p->struct_size=sizeof(*p);}
 transcribe_status transcribe_init_backends_ex(const transcribe_backend_init_params*){return TRANSCRIBE_OK;}
 void transcribe_model_load_params_init(transcribe_model_load_params* p){*p={};p->struct_size=sizeof(*p);}
-transcribe_status transcribe_model_load_file(const char*,const transcribe_model_load_params* p,transcribe_model** out){
+transcribe_status transcribe_model_load_file(const char* path,const transcribe_model_load_params* p,transcribe_model** out){
  fixture::requested=p->backend==TRANSCRIBE_BACKEND_CPU?"cpu":"vulkan";*out=nullptr;
  if(fixture::failLoad)return TRANSCRIBE_ERR_BACKEND;
+ if (std::string(path) == "diar.gguf") {
+    *out=new transcribe_model{"nemotron3_diar","Nemotron-3-Diarization"}; ++fixture::models;
+    return TRANSCRIBE_OK;
+ }
  *out=new transcribe_model{fixture::nextArch,fixture::badVariant?"wrong":fixture::nextVariant};++fixture::models;return TRANSCRIBE_OK;}
+void transcribe_diarize_info_init(transcribe_diarize_info* p){*p={};}
+transcribe_status transcribe_diarize_get_info(const transcribe_model*, transcribe_diarize_info* p) {
+    p->sample_rate=16000; p->max_speakers=8; p->supports_streaming=true; return TRANSCRIBE_OK;
+}
+void transcribe_diarize_session_params_init(transcribe_diarize_session_params* p){*p={};}
+transcribe_status transcribe_diarize_session_init(transcribe_model*, const transcribe_diarize_session_params* p,
+                                                  transcribe_diarize_session** out) {
+    fixture::check(p->n_threads==2); *out=new transcribe_diarize_session; ++fixture::sessions; return TRANSCRIBE_OK;
+}
+void transcribe_diarize_session_free(transcribe_diarize_session* p){if(p){delete p;--fixture::sessions;}}
+void transcribe_diarize_params_init(transcribe_diarize_params* p){*p={};}
+void transcribe_nemotron3_diar_diarize_ext_init(transcribe_nemotron3_diar_diarize_ext* p){*p={};}
+transcribe_status transcribe_diarize_stream_begin(transcribe_diarize_session*,const transcribe_diarize_params* p) {
+    fixture::check(p->family!=nullptr); return TRANSCRIBE_OK;
+}
+void transcribe_diarize_stream_reset(transcribe_diarize_session* p){p->samples=0;}
+transcribe_status transcribe_diarize_stream_feed(transcribe_diarize_session* p,const float*,int n) {
+    if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;
+    p->samples+=n; return TRANSCRIBE_OK;
+}
+transcribe_status transcribe_diarize_stream_flush(transcribe_diarize_session*){return TRANSCRIBE_OK;}
+void transcribe_diarize_result_init(transcribe_diarize_result* p){*p={};}
+transcribe_status transcribe_diarize_get_result(const transcribe_diarize_session* p,transcribe_diarize_result* out) {
+    out->processed_ms=p->samples/16; return TRANSCRIBE_OK;
+}
+void transcribe_speaker_segment_init(transcribe_speaker_segment* p){*p={};}
+int transcribe_diarize_n_segments(const transcribe_diarize_session* p){return p->samples>6400 ? 2 : 1;}
+transcribe_status transcribe_diarize_get_segment(const transcribe_diarize_session* p,int i,transcribe_speaker_segment* out) {
+    // Overlap for 100 ms. Only the first speaker should receive those samples.
+    out->speaker_id=i==0 ? 1 : 8;
+    out->t0_ms=i==0 ? 0 : 400;
+    out->t1_ms=std::min(i==0 ? 500 : 1000,p->samples/16);
+    return TRANSCRIBE_OK;
+}
 void transcribe_model_free(transcribe_model* p){if(p){--fixture::models;delete p;}}
 const char* transcribe_model_arch_string(const transcribe_model* p){return p->arch.c_str();}
 const char* transcribe_model_variant_string(const transcribe_model* p){return p->variant.c_str();}
@@ -65,6 +104,37 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  {SpeechNativeSession s(c,config());failRun=true;fails([&]{s.push(audio.data(),16000,0);},"fixture engine failure");failRun=false;fails([&]{s.finish();},"fixture engine failure");s.reset();check(s.push(audio.data(),16000,0).find("\"final\":true")!=std::string::npos);}
  {SpeechNativeSession s(c,config());truncated=true;fails([&]{s.push(audio.data(),16000,0);},"truncated");truncated=false;}
  if(std::string(HEARTH_TRANSCRIBE_ACCELERATION)=="vulkan"){badGpu=true;fails([&]{SpeechNativeSession s(c,config());},"resolved to cpu");badGpu=false;}
+ nextArch="cohere_v2";nextVariant="cohere-transcribe-2.0-nano";
+ const auto& v2=*hearth_cohere_v2_backend_v1();
+ {SpeechNativeSession s(v2,config("fr"));check(s.push(audio.data(),16000,0).find("\"language\":\"fr\"")!=std::string::npos);}
+ fails([&]{SpeechNativeSession s(v2,config("auto"));},"source declaration");
+ auto paired=config("en");paired.encoder="diar.gguf";
+ {SpeechNativeSession s(v2,paired);check(models==2&&sessions==2);
+  for (int pass=0;pass<2;pass++){
+   const int before=calls;
+   check(s.push(audio.data(),8000,0).find("\"events\":[]")!=std::string::npos);
+   auto first=s.push(audio.data(),8000,8000);
+   check(first.find("[S1] ")!=std::string::npos && first.find("\"audioEndSamples\":8000")!=std::string::npos);
+   auto second=s.finish();
+   check(second.find("[S8] ")!=std::string::npos && second.find("\"audioEndSamples\":16000")!=std::string::npos);
+   check(calls==before+2);
+   s.reset();
+  }
+  failRun=true;fails([&]{s.push(audio.data(),8000,0);},"fixture engine failure");failRun=false;
+ }
+ check(models==0&&sessions==0);
+ {SpeechNativeSession s(*hearth_cohere_v2_file_backend_v1(),paired);
+  check(s.push(audio.data(),16000,0).find("[S1] ")!=std::string::npos);
+  check(s.finish().find("[S8] ")!=std::string::npos);
+ }
+ nextVariant="cohere-transcribe-2.0";
+ {SpeechNativeSession s(v2,config("en"));check(s.push(audio.data(),16000,0).find("Hello.")!=std::string::npos);}
+ fails([&]{SpeechNativeSession s(v2,paired);},"architecture/variant mismatch");
+ nextVariant="cohere-transcribe-2.0-nano";
+ paired.encoder="wrong.gguf";
+ fails([&]{SpeechNativeSession s(v2,paired);},"Expected NVIDIA");
+ fails([&]{SpeechNativeSession s(v2,config("xx"));},"source declaration");
+ badVariant=true;fails([&]{SpeechNativeSession s(v2,config("fr"));},"architecture/variant mismatch");badVariant=false;check(models==0&&sessions==0);
  nextArch="funasr_nano";nextVariant="fun-asr-mlt-nano-2512";
  {SpeechNativeSession s(*hearth_funasr_backend_v1(),config("auto"));check(s.push(audio.data(),16000,0).find("\"language\":\"ar\"")!=std::string::npos);}
  nextArch="voxtral_realtime";nextVariant="voxtral-mini-4b-realtime-2602";

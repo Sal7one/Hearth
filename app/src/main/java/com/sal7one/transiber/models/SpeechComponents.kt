@@ -47,7 +47,20 @@ internal object SpeechComponents {
             396700512L, "8b0008ada2f47aaf7c82c10a115f6f964a70ebad71062d491db8c2f6ec8054ed"),
         SpeechComponent(audarId, "encoder", "mmproj-Audar-ASR-V1-Flash.gguf", base + "mmproj-Audar-ASR-V1-Flash.gguf",
             378575424L, "73f06fc82a009b4a9d6c825782a3676cb553402b3a5ecc27ae77a92caa6b7fa9"),
-    )))
+    )), speakerGroup())
+
+    private fun speakerGroup(): SpeechComponentGroup {
+        val profile = SpeechProfile.COHERE_NEMOTRON_SPEAKERS
+        val nano = SpeechDownloads.all.single { it.profile == SpeechProfile.COHERE_TRANSCRIBE_2_NANO }
+        val diarRevision = "dfb4385f5adcd8a108821404b787dbf3835b4590"
+        val file = "Nemotron-3-Diarization-Q8_0.gguf"
+        return SpeechComponentGroup(profile.id, profile, diarRevision, listOf(
+            SpeechComponent(profile.id, "model", nano.fileName, nano.url, nano.bytes, nano.sha256),
+            SpeechComponent(profile.id, "encoder", file,
+                "https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf/resolve/$diarRevision/$file",
+                108664384L, "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028"),
+        ))
+    }
     fun find(id: String) = groups.firstOrNull { it.id == id }
     fun part(id: String) = groups.asSequence().flatMap { it.parts.asSequence() }.firstOrNull { it.id == id }
     fun forPart(id: String) = groups.firstOrNull { group -> group.parts.any { it.id == id } }

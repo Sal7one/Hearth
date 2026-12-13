@@ -3019,6 +3019,126 @@
       }
     },
     {
+      "id": "cohere-transcribe-2.0-nano",
+      "name": "Cohere Transcribe 2 Nano",
+      "family": "Cohere Transcribe 2",
+      "stage": "STT",
+      "engineId": "cohere-v2-local",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es",
+        "pt",
+        "el",
+        "nl",
+        "pl",
+        "zh",
+        "ja",
+        "ko",
+        "vi",
+        "ar"
+      ],
+      "source": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf",
+      "license": "Apache-2.0",
+      "note": "Select the spoken language. Runs locally on Apple silicon.",
+      "options": {},
+      "platforms": [
+        "macos-arm64"
+      ],
+      "artifacts": [
+        {
+          "filename": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+          "bytes": 334728224,
+          "sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
+          "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q4_K_M.gguf"
+        }
+      ]
+    },
+    {
+      "id": "cohere-transcribe-2.0",
+      "name": "Cohere Transcribe 2",
+      "family": "Cohere Transcribe 2",
+      "stage": "STT",
+      "engineId": "cohere-v2-local",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es",
+        "pt",
+        "el",
+        "nl",
+        "pl",
+        "zh",
+        "ja",
+        "ko",
+        "vi",
+        "ar"
+      ],
+      "source": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf",
+      "license": "Apache-2.0",
+      "note": "Select the spoken language. Runs locally on Apple silicon.",
+      "options": {},
+      "platforms": [
+        "macos-arm64"
+      ],
+      "artifacts": [
+        {
+          "filename": "cohere-transcribe-2.0-Q4_K_M.gguf",
+          "bytes": 1404711296,
+          "sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+          "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q4_K_M.gguf"
+        }
+      ]
+    },
+    {
+      "id": "cohere-nano-nemotron-3-speakers",
+      "name": "Cohere Nano + Nemotron 3 Diarization",
+      "family": "Cohere Transcribe 2",
+      "stage": "STT",
+      "engineId": "cohere-v2-local",
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "it",
+        "es",
+        "pt",
+        "el",
+        "nl",
+        "pl",
+        "zh",
+        "ja",
+        "ko",
+        "vi",
+        "ar"
+      ],
+      "source": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf",
+      "license": "Apache-2.0 + OpenMDW-1.1",
+      "note": "Select the spoken language. Runs locally on Apple silicon. Labels up to eight speakers per session. Overlapping speech keeps one label.",
+      "options": {},
+      "platforms": [
+        "macos-arm64"
+      ],
+      "artifacts": [
+        {
+          "filename": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+          "bytes": 334728224,
+          "sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
+          "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q4_K_M.gguf"
+        },
+        {
+          "filename": "Nemotron-3-Diarization-Q8_0.gguf",
+          "bytes": 108664384,
+          "sha256": "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028",
+          "url": "https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf/resolve/dfb4385f5adcd8a108821404b787dbf3835b4590/Nemotron-3-Diarization-Q8_0.gguf"
+        }
+      ]
+    },
+    {
       "id": "transcribepsy-250m-eu-sub-q8",
       "name": "TranscribePsy 250M · EU (q8)",
       "family": "TranscribePsy",

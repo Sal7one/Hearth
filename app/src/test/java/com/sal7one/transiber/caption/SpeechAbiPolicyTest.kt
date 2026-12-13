@@ -5,7 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechAbiPolicyTest {
-    private val expansion = setOf(SpeechProfile.COHERE_ARABIC_07_2026, SpeechProfile.FUNASR_MLT_NANO_2512,
+    private val expansion = setOf(SpeechProfile.COHERE_ARABIC_07_2026, SpeechProfile.COHERE_TRANSCRIBE_2_NANO,
+        SpeechProfile.COHERE_TRANSCRIBE_2, SpeechProfile.COHERE_NEMOTRON_SPEAKERS, SpeechProfile.FUNASR_MLT_NANO_2512,
         SpeechProfile.VOXTRAL_MINI_REALTIME_2602, SpeechProfile.AUDAR_ASR_V1_FLASH, SpeechProfile.OWSM_V4_BASE_102M)
     @Test fun newPortsRequireBothArm64PrimaryAbiAnd64BitProcess() {
         expansion.forEach { profile ->

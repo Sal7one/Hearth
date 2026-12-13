@@ -1,5 +1,6 @@
 #include "../backends/backend_guard.h"
 #include "versions.h"
+#include "speaker_turns.h"
 #include "../utterance_segmenter.h"
 #include "transcribe.h"
 #include "transcribe/voxtral_realtime.h"
@@ -39,10 +40,11 @@ void initialize() {
         check(transcribe_init_backends_ex(&params));
     });
 }
-enum class Kind { Cohere, Fun, Voxtral };
+enum class Kind { Cohere, CohereV2, Fun, Voxtral };
 struct Spec { const char *id, *arch, *variant, *label; };
 Spec specification(Kind kind) {
     if (kind == Kind::Cohere) return {"cohere_asr", "cohere_asr", "cohere-transcribe-arabic-07-2026", "Cohere Arabic"};
+    if (kind == Kind::CohereV2) return {"cohere_v2", "cohere_v2", "cohere-transcribe-2.0-nano", "Cohere Transcribe 2 Nano"};
     if (kind == Kind::Fun) return {"funasr_mlt_nano", "funasr_nano", "fun-asr-mlt-nano-2512", "Fun-ASR MLT Nano"};
     return {"voxtral_realtime", "voxtral_realtime", "voxtral-mini-4b-realtime-2602", "Voxtral Realtime"};
 }
@@ -54,6 +56,7 @@ struct Recognizer {
     // Declaration order ensures session is freed before its borrowed model.
     std::unique_ptr<transcribe_model, ModelDeleter> model;
     std::unique_ptr<transcribe_session, SessionDeleter> session;
+    std::unique_ptr<SpeakerTurns> speakers;
     UtteranceSegmenter segmenter;
     std::string language, execution;
     struct Text { std::string text, language; bool final; int64_t end; };
@@ -72,7 +75,7 @@ struct Recognizer {
         AudioGateConfig c; c.rmsThresholdDb = db; c.minActiveSamples = c.minSilenceSamples = 320;
         c.smoothingAlpha = c.attackAlpha = 1; c.zeroCrossingMax = 1; return c;
     }
-    Recognizer(Kind selected, const HearthSpeechConfig& c) : kind(selected), spec(specification(selected)),
+    Recognizer(Kind selected, const HearthSpeechConfig& c, bool fileMode) : kind(selected), spec(specification(selected)),
         segmenter(c.max_utterance_ms, c.silence_ms, c.silence_threshold_db), language(c.language ? c.language : ""),
         gate(gateConfig(c.silence_threshold_db)), maximum(static_cast<size_t>(c.max_utterance_ms) * 16),
         silence(static_cast<size_t>(c.silence_ms) * 16) {
@@ -81,6 +84,11 @@ struct Recognizer {
             throw std::invalid_argument("transcribe.cpp model, language or acceleration mismatch");
         if (kind == Kind::Cohere && language != "ar" && language != "en")
             throw std::invalid_argument("Cohere Arabic requires ar or en; automatic language detection is unavailable");
+        if (kind == Kind::CohereV2) {
+            const std::string supported = " en fr de it es pt el nl pl zh ja ko vi ar ";
+            if (language.size() != 2 || supported.find(" " + language + " ") == std::string::npos)
+                throw std::invalid_argument("Unsupported Cohere Transcribe 2 source declaration. Select the spoken language.");
+        }
         if (kind == Kind::Voxtral) {
             const std::string supported = " auto ar en fr es de ru zh ja it pt nl hi ko ";
             if (supported.find(" " + language + " ") == std::string::npos) throw std::invalid_argument("Unsupported Voxtral source declaration");
@@ -94,6 +102,10 @@ struct Recognizer {
         model.reset(createdModel); check(loaded);
         if (!model) throw std::runtime_error("transcribe.cpp returned no model");
         const auto arch = transcribe_model_arch_string(model.get()), variant = transcribe_model_variant_string(model.get());
+        if (kind == Kind::CohereV2 && variant && std::string(variant) == "cohere-transcribe-2.0" && !(c.encoder && *c.encoder)) {
+            spec.variant = "cohere-transcribe-2.0";
+            spec.label = "Cohere Transcribe 2";
+        }
         if (!arch || spec.arch != std::string(arch) || !variant || spec.variant != std::string(variant))
             throw std::invalid_argument(std::string(spec.label) + " GGUF architecture/variant mismatch");
         transcribe_capabilities caps; transcribe_capabilities_init(&caps);
@@ -105,6 +117,9 @@ struct Recognizer {
         const auto opened = transcribe_session_init(model.get(), &params, &createdSession);
         session.reset(createdSession); check(opened);
         if (!session) throw std::runtime_error("transcribe.cpp returned no session");
+        if (kind == Kind::CohereV2 && c.encoder && *c.encoder) {
+            speakers = std::make_unique<SpeakerTurns>(c.encoder, load, c.num_threads, maximum, silence, c.acceleration, fileMode);
+        }
         verifyBackend();
     }
     void verifyBackend() {
@@ -114,7 +129,8 @@ struct Recognizer {
         if (resolved != HEARTH_TRANSCRIBE_ACCELERATION)
             throw std::runtime_error(std::string(spec.label) + " requested " + HEARTH_TRANSCRIBE_ACCELERATION +
                 " but resolved to " + resolved + ". Select CPU explicitly to retry.");
-        execution = std::string(spec.label) + " · frontend: CPU · primary compute: " + resolved +
+        if (!execution.empty()) return;
+        execution = std::string(spec.label) + (speakers ? " + Nemotron 3 Diarization" : "") + " · frontend: CPU · primary compute: " + resolved +
             (kind == Kind::Voxtral ? " · bounded windowed partials" : " · utterance finals");
     }
     transcribe_run_params runOptions() const {
@@ -127,7 +143,7 @@ struct Recognizer {
     void capture(bool final, int64_t end) {
         if (transcribe_was_truncated(session.get())) throw std::runtime_error("transcribe.cpp output truncated; transcript is incomplete");
         verifyBackend();
-        if (ready.size() >= 32) throw std::runtime_error("Speech result queue full; drain after every push");
+        if (ready.size() >= 64) throw std::runtime_error("Speech result queue full; drain after every push");
         const char* text = transcribe_full_text(session.get()), *source = transcribe_detected_language(session.get());
         ready.push_back({text ? text : "", source && *source ? source : language == "auto" ? "" : language, final, end});
     }
@@ -174,7 +190,16 @@ struct Recognizer {
             while (preroll.size() > 3200) preroll.pop_front();
         }
     }
+    auto speakerConsumer() {
+        return [this](const std::vector<float>& audio, int64_t end, int speaker) {
+            decode(audio, end);
+            auto& text = ready.back().text;
+            if (text.find_first_not_of(" \t\r\n") != std::string::npos)
+                text = "[S" + std::to_string(speaker) + "] " + text;
+        };
+    }
     void push(const float* audio, size_t count) {
+        if (speakers) { speakers->push(audio, count, speakerConsumer()); return; }
         if (kind != Kind::Voxtral) { segmenter.push(audio, count, consumer()); return; }
         while (count) {
             const size_t take = std::min(count, frame.size() - frameCount);
@@ -184,18 +209,20 @@ struct Recognizer {
         }
     }
     void finish() {
+        if (speakers) { speakers->finish(speakerConsumer()); return; }
         if (kind != Kind::Voxtral) { segmenter.finish(consumer()); return; }
         if (frameCount) { consumeFrame(frame.data(), frameCount); frameCount = 0; }
         endpoint(); preroll.clear();
     }
     void reset() {
+        if (speakers) speakers->reset();
         segmenter.reset(); transcribe_stream_reset(session.get()); gate.reset();
         frameCount = windowSamples = quiet = 0; position = 0; active = false; preroll.clear(); ready.clear(); current = {};
     }
 };
-template<Kind K> int create(const HearthSpeechConfig* c, void** out) { return guarded([&] {
+template<Kind K, bool FileMode = false> int create(const HearthSpeechConfig* c, void** out) { return guarded([&] {
     if (!out) throw std::invalid_argument("Missing output handle"); *out = nullptr;
-    requireConfig(c); engineError.clear(); *out = new Recognizer(K, *c);
+    requireConfig(c); engineError.clear(); *out = new Recognizer(K, *c, FileMode);
 }); }
 void destroy(void* p) { delete static_cast<Recognizer*>(p); }
 int push(void* p, const float* a, size_t n) { return guarded([&] { engineError.clear(); static_cast<Recognizer*>(p)->push(a, n); }); }
@@ -209,6 +236,13 @@ int reset(void* p) { return guarded([&] { engineError.clear(); static_cast<Recog
 const char* execution(void* p) { return static_cast<Recognizer*>(p)->execution.c_str(); }
 const HearthSpeechBackend cohere{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBackend), "cohere_asr", HEARTH_TRANSCRIBE_CPP_REVISION,
     create<Kind::Cohere>, destroy, push, next, finish, reset, lastError, execution};
+const HearthSpeechBackend cohereV2{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBackend), "cohere_v2", HEARTH_TRANSCRIBE_CPP_REVISION,
+    create<Kind::CohereV2>, destroy, push, next, finish, reset, lastError, execution};
+#ifndef __ANDROID__
+// The desktop file reader can safely pause while a large diarization batch drains.
+const HearthSpeechBackend cohereV2File{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBackend), "cohere_v2", HEARTH_TRANSCRIBE_CPP_REVISION,
+    create<Kind::CohereV2, true>, destroy, push, next, finish, reset, lastError, execution};
+#endif
 const HearthSpeechBackend funasr{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBackend), "funasr_mlt_nano", HEARTH_TRANSCRIBE_CPP_REVISION,
     create<Kind::Fun>, destroy, push, next, finish, reset, lastError, execution};
 const HearthSpeechBackend voxtral{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBackend), "voxtral_realtime", HEARTH_TRANSCRIBE_CPP_REVISION,
@@ -216,5 +250,9 @@ const HearthSpeechBackend voxtral{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeech
 }
 }
 extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_cohere_backend_v1() { return &stt::speech::expansion::cohere; }
+extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_cohere_v2_backend_v1() { return &stt::speech::expansion::cohereV2; }
 extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_funasr_backend_v1() { return &stt::speech::expansion::funasr; }
 extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_voxtral_backend_v1() { return &stt::speech::expansion::voxtral; }
+#ifndef __ANDROID__
+extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_cohere_v2_file_backend_v1() { return &stt::speech::expansion::cohereV2File; }
+#endif

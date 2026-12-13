@@ -14,6 +14,7 @@ internal fun engineRuntimeLabel(engine: EngineDescriptor): String {
         "whisper-local" -> "whisper.cpp"
         "qwen3-asr-local", "moonshine-local", "omnilingual-local", "phonon-local" -> "sherpa-onnx"
         "vosk-local" -> "Vosk / Kaldi"
+        "cohere-v2-local" -> "transcribe.cpp"
         "transcribepsy-local" -> "parakeet.cpp"
         "nemotron-asr-local", "magpie-tts-local" -> "NeMo-Speech.cpp"
         "llama-translation-local" -> "llama.cpp"

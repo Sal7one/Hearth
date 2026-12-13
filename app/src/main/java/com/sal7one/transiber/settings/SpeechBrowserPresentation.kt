@@ -24,6 +24,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
     "audar" -> "Audar-ASR Flash"
     "owsm" -> "OWSM v4"
     "cohere" -> "Cohere Transcribe Arabic"
+    "cohere-v2" -> "Cohere Transcribe 2"
     "funasr-mlt" -> "Fun-ASR MLT Nano"
     "voxtral-realtime" -> "Voxtral Realtime"
     "nemotron" -> "Nemotron"
@@ -40,6 +41,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
 /** A precision is an option of one checkpoint, not another model card. */
 internal fun speechCheckpointTitle(item: SpeechArtifact): String = when (item.family) {
     "cohere" -> "Cohere Transcribe Arabic 07-2026"
+    "cohere-v2" -> item.label.substringBefore(" · Q4_K_M")
     "funasr-mlt" -> "Fun-ASR MLT Nano 2512"
     "voxtral-realtime" -> "Voxtral Mini Realtime 2602"
     "whisper" -> "Whisper " + item.checkpoint.removeSuffix(".en").split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }

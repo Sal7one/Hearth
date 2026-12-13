@@ -34,7 +34,7 @@ SpeechConfig::SpeechConfig(const std::string& json) {
     if (acceleration != "cpu" && acceleration != "vulkan" && acceleration != "opencl")
         throw std::invalid_argument("Unsupported speech acceleration: " + acceleration);
     if (acceleration != "cpu" && backend != "transcribepsy" &&
-        !(acceleration == "vulkan" && (backend == "cohere_asr" || backend == "funasr_mlt_nano" || backend == "voxtral_realtime")))
+        !(acceleration == "vulkan" && (backend == "cohere_asr" || backend == "cohere_v2" || backend == "funasr_mlt_nano" || backend == "voxtral_realtime")))
         throw std::invalid_argument("Unsupported speech backend acceleration");
     const char* names[] = {"model", "frontend", "encoder", "decoder", "tokenizer", "language"};
     for (size_t i = 0; i < 6; ++i) paths[i] = stringField(j, names[i]);
@@ -71,10 +71,15 @@ SpeechConfig::SpeechConfig(const std::string& json) {
         if (paths[5] != "auto" && paths[5] != "en" && paths[5] != "nl" && paths[5] != "fr" &&
             paths[5] != "de" && paths[5] != "it" && paths[5] != "pl" && paths[5] != "pt" && paths[5] != "es")
             throw std::invalid_argument("Unsupported TranscribePsy source declaration: " + paths[5]);
-    } else if (backend == "cohere_asr" || backend == "funasr_mlt_nano" || backend == "voxtral_realtime") {
+    } else if (backend == "cohere_asr" || backend == "cohere_v2" || backend == "funasr_mlt_nano" || backend == "voxtral_realtime") {
         if (paths[0].empty()) throw std::invalid_argument("Native multilingual speech requires a GGUF model path");
         if (backend == "cohere_asr" && paths[5] != "ar" && paths[5] != "en")
             throw std::invalid_argument("Cohere Arabic requires ar or en; Auto is unavailable");
+        if (backend == "cohere_v2") {
+            const std::string supported = " en fr de it es pt el nl pl zh ja ko vi ar ";
+            if (paths[5].size() != 2 || supported.find(" " + paths[5] + " ") == std::string::npos)
+                throw std::invalid_argument("Unsupported Cohere Transcribe 2 source declaration. Select the spoken language.");
+        }
         if (backend == "voxtral_realtime") {
             const std::string supported = " auto ar en fr es de ru zh ja it pt nl hi ko ";
             if (supported.find(" " + paths[5] + " ") == std::string::npos) throw std::invalid_argument("Unsupported Voxtral source declaration");
@@ -99,12 +104,12 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
     if (acceleration != "cpu" && acceleration != "vulkan" && acceleration != "opencl")
         throw std::invalid_argument("Unsupported speech acceleration: " + acceleration);
     if (acceleration != "cpu" && id != "transcribepsy" &&
-        !(acceleration == "vulkan" && (id == "cohere_asr" || id == "funasr_mlt_nano" || id == "voxtral_realtime")))
+        !(acceleration == "vulkan" && (id == "cohere_asr" || id == "cohere_v2" || id == "funasr_mlt_nano" || id == "voxtral_realtime")))
         throw std::invalid_argument("Unsupported speech backend acceleration");
     std::string name, revision;
     if (id == "qwen3_asr" || id == "moonshine" || id == "omnilingual_ctc" || id == "phonon") { name = "libhearth_qwen"; revision = HEARTH_QWEN_REVISION; }
     else if (id == "transcribepsy") { name = "libhearth_transcribepsy"; revision = HEARTH_TRANSCRIBEPSY_REVISION; }
-    else if (id == "cohere_asr" || id == "funasr_mlt_nano" || id == "voxtral_realtime") { name = "libhearth_transcribe_cpp"; revision = HEARTH_TRANSCRIBE_CPP_REVISION; }
+    else if (id == "cohere_asr" || id == "cohere_v2" || id == "funasr_mlt_nano" || id == "voxtral_realtime") { name = "libhearth_transcribe_cpp"; revision = HEARTH_TRANSCRIBE_CPP_REVISION; }
     else if (id == "owsm") { name = "libhearth_owsm"; revision = HEARTH_OWSM_REVISION; }
     else if (id == "audar_mtmd") { name = "libhearth_audar"; revision = HEARTH_AUDAR_REVISION; }
     else if (id == "nemotron_3_5") { name = "libhearth_nemotron"; revision = HEARTH_NEMO_REVISION; }
@@ -128,6 +133,7 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
         id == "omnilingual_ctc" ? "hearth_omnilingual_backend_v1" :
         id == "phonon" ? "hearth_phonon_backend_v1" :
         id == "cohere_asr" ? "hearth_cohere_backend_v1" :
+        id == "cohere_v2" ? "hearth_cohere_v2_backend_v1" :
         id == "funasr_mlt_nano" ? "hearth_funasr_backend_v1" :
         id == "owsm" ? "hearth_owsm_backend_v1" :
         id == "audar_mtmd" ? "hearth_audar_backend_v1" :

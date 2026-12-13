@@ -165,8 +165,14 @@ class SpeechSession internal constructor(
         require(events.length() <= 64) { "Unbounded speech results" }
         val transcripts = (0 until events.length()).map { i ->
             val e = events.getJSONObject(i)
-            SpeechTranscript(e.getLong("utteranceId"), e.getLong("revision"), e.getString("text"),
-                e.getString("language").ifBlank { null }?.let(SpeechLanguage::normalize), e.getBoolean("final"), e.getLong("audioEndSamples"))
+            val rawText = e.getString("text")
+            val speaker = if (profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS && rawText.isNotBlank()) {
+                require(rawText.startsWith("[S") && rawText.length > 5 && rawText[2] in '1'..'8' &&
+                    rawText.startsWith("] ", 3)) { "Missing Nemotron speaker label" }
+                rawText[2].digitToInt()
+            } else null
+            SpeechTranscript(e.getLong("utteranceId"), e.getLong("revision"), if (speaker == null) rawText else rawText.drop(5),
+                e.getString("language").ifBlank { null }?.let(SpeechLanguage::normalize), e.getBoolean("final"), e.getLong("audioEndSamples"), speaker)
         }
         return SpeechUpdate(transcripts, j.getLong("acceptedSamples"), nanos)
     }

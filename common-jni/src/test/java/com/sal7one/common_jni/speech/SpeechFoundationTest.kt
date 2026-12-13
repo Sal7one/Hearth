@@ -168,7 +168,7 @@ class SpeechFoundationTest {
     @Test fun speechGpuSelectionIsExplicitAndPreservesResolvedExecutionInformation() = withPackage { root ->
         File(root, SpeechModelPackage.MANIFEST).writeText(manifest(root).put("profile", "transcribepsy-250m-eu-sub-q8").toString())
         assertEquals(SpeechAcceleration.CPU, SpeechOptions().acceleration)
-        SpeechProfile.entries.filter { it.backend !in setOf(SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME) }.forEach { profile ->
+        SpeechProfile.entries.filter { it.backend !in setOf(SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.COHERE_V2, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME) }.forEach { profile ->
             rejects("Unsupported speech backend acceleration") { SpeechOptions(acceleration = SpeechAcceleration.VULKAN).validate(profile) }
         }
         runBlocking {
@@ -363,6 +363,7 @@ class SpeechFoundationTest {
         var onPush: (() -> Unit)? = null
         var failPush: Throwable? = null
         var quiet = false
+        var sentence = "same sentence"
         var infoFailure: Throwable? = null
         var execution = "CPU · fixture"
         var offset = 0L
@@ -377,7 +378,7 @@ class SpeechFoundationTest {
             val copy = buffer.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
             for (i in byteOffset until byteOffset + byteCount step 2) audio.add(copy.getShort(i))
             offset += byteCount / 2
-            return if (quiet) null else update("same sentence")
+            return if (quiet) null else update(sentence)
         }
         fun update(text: String) = JSONObject().put("acceptedSamples", offset).put("events", JSONArray().put(JSONObject()
             .put("text", text).put("language", "ru-RU").put("utteranceId", ++id).put("revision", 1)
@@ -387,6 +388,31 @@ class SpeechFoundationTest {
         override fun destroy(handle: Long) { destroyed.incrementAndGet() }
         override fun executionInfo(handle: Long): String { infoFailure?.let { throw it }; return execution }
     }
+    @Test fun cohere2RequiresSpokenLanguageAndOnlyPairedSessionsExtractSpeakerLabels() = runBlocking {
+        for (profile in SpeechProfile.entries.filter { it.backend == SpeechBackend.COHERE_V2 }) {
+            assertFalse(profile.acceptsSource("auto"))
+            assertFalse(profile.acceptsSource("ru"))
+            assertTrue(profile.acceptsSource("ar"))
+            assertEquals(14, profile.capabilities.sourceLanguages.size)
+            SpeechOptions(sourceLanguage = "en", acceleration = SpeechAcceleration.VULKAN).validate(profile)
+            val driver = FakeDriver().apply { sentence = "[S8] hello" }
+            val session = SpeechSession(driver, 1, profile)
+            try {
+                val event = session.accept(shortArrayOf(1), 0).transcripts.single()
+                if (profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS) {
+                    assertEquals(8, event.speaker)
+                    assertEquals("hello", event.text)
+                    driver.sentence = "[S9] invalid"
+                    assertTrue(runCatching { session.accept(shortArrayOf(2), 1) }.exceptionOrNull()
+                        ?.message.orEmpty().contains("speaker label"))
+                } else {
+                    assertNull(event.speaker)
+                    assertEquals(driver.sentence, event.text)
+                }
+            } finally { session.close() }
+        }
+    }
+
     @Test fun missingRuntimePreservesLoaderReason() {
         val availability = SpeechRuntime { FakeDriver() }.availability(SpeechBackend.NEMOTRON_3_5)
         assertFalse(availability.available); assertEquals("dlopen 原因", availability.error)

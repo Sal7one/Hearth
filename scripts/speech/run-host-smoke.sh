@@ -11,6 +11,7 @@ mkdir -p "$WORK/host"
 PCM="$(mktemp)"
 trap 'rm -f "$PCM"' EXIT
 ffmpeg -v error -y -i "$2" -ac 1 -ar 16000 -f s16le "$PCM"
-DYLD_LIBRARY_PATH="$WORK/host/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" \
-LD_LIBRARY_PATH="$WORK/host/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+EXPANSION="${HEARTH_SPEECH_EXPANSION_BUILD_DIR:-$REPO/build/speech-expansion}/host-cpu/lib"
+DYLD_LIBRARY_PATH="$EXPANSION:$WORK/host/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" \
+LD_LIBRARY_PATH="$EXPANSION:$WORK/host/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
   "$WORK/host/speech_smoke" "$1" "$PCM" "${3:-auto}"

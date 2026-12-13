@@ -28,7 +28,7 @@ models with your own cloud or self-hosted connections; configure each stage inde
   models are blocked on TVs. FOSS stays offline there.
 - **Mac**: Apple silicon on macOS 13.3+. Ad hoc signed, not notarized.
 - **Windows**: Windows 10 and 11 on x64. Not code-signed, so Windows asks before running it.
-  Captions what the PC plays or a microphone, runs every local engine except Chatterbox, and
+  Captions what the PC plays or a microphone and
   runs Nemotron on an NVIDIA RTX 30-series or newer GPU with only the driver installed.
   [What was verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
 
@@ -80,6 +80,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 
 | Use Hearth for | Guide |
 | --- | --- |
+| Local transcription and up to eight numbered speakers | [Cohere Transcribe 2 and Nemotron 3](docs/models/cohere-nemotron.md) · source builds for Android ARM64 and Apple silicon |
 | Live captions, overlays and saved text | [Easy setup](docs/easy-setup.md) · [Quick access](docs/quick-settings.md) · [Caption history](docs/caption-history.md) |
 | Websites, apps, images and manga | [Screen translation](docs/screen-reading.md) · [Camera OCR](docs/camera-ocr.md) |
 | Local models and cloud / self-hosted services | [Models and sources](docs/model-sources.md) · [Translation choices](docs/translation-choices.md) · [Voices](docs/voices.md) |

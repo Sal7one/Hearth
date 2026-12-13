@@ -19,6 +19,12 @@ internal class DesktopBackendSpeechEngine private constructor(
         return DesktopBackendSpeechNative.transcribe(active, pcm).toString(Charsets.UTF_8).trim()
     }
 
+    fun feed(pcm: FloatArray, finish: Boolean): Array<ByteArray> {
+        val active = synchronized(this) { handle }
+        check(active != 0L) { "Speech backend session is closed" }
+        return DesktopBackendSpeechNative.feed(active, pcm, finish)
+    }
+
     fun language(): String {
         val active = synchronized(this) { handle }
         if (active == 0L) return ""
