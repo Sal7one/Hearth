@@ -11,9 +11,36 @@ applies to the main app and its setup screens, including the full TV interface.
 Open **Presets** from Home and choose captions or translation, then set the
 spoken or source language. Hearth shows the exact checkpoints for that choice.
 Captions include language-specific Moonshine, multilingual Phonon and streaming
-Nemotron where supported. Translation offers a direct Marian or QuickMT model
-for supported pairs and a broader route for more languages. Translation-only
-setup leaves speech alone. Local presets are unavailable on Android TV.
+Nemotron where supported. Translation-only setup leaves speech alone. Local
+presets are unavailable on Android TV.
+
+For spoken English ↔ Arabic on ARM64 Android or Apple silicon, start with
+**Balanced captions**. Cohere Transcribe 2 Nano recognizes speech, then QuickMT
+translates each finished caption. **Up to 8 speakers** adds NVIDIA Nemotron 3
+diarization on Android ARM64. It adds delay, so choose it when you need
+speaker numbers. Both use the same QuickMT model for a given direction.
+Android uses INT8 computation for those two directions with the existing
+verified files. Windows x64 uses Nemotron 3.5 streaming speech and QuickMT.
+Choosing a preset leaves the saved setup unchanged until you apply it.
+
+Japanese → English uses QuickMT v2. For other supported pairs without QuickMT,
+Android offers **Multilingual translation** with SMaLL-100 INT8. Speech support
+is checked separately. For example, Russian → Arabic uses Nemotron and SMaLL-100
+on both Android and desktop. Advanced mode still offers manual combinations.
+
+The [caption replay](benchmarks/2026-12-14-caption-translation.md) separates
+the delay after speech recognition from the time to recognize the audio.
+The Android overlay can start preparing the selected local CTranslate2 model
+while the local speech engine loads. For group conversations, import the
+[English → Arabic](examples/hearth-speakers-en-ar.json) or
+[Arabic → English](examples/hearth-speakers-ar-en.json) speaker setup.
+These add [Nemotron diarization](models/cohere-nemotron.md) to Nano and QuickMT.
+The two-file speech model takes more compute and adds context delay. Use
+Nano alone when speaker numbers are unnecessary.
+
+Desktop can prepare a local CTranslate2 translator while recognizing speech
+when the spoken language is explicit. Each final line still goes through
+the normal language and model checks.
 
 The preview resolves actual installed models and verifies their identity. It
 shows missing assets before downloading or applying anything. Play downloads

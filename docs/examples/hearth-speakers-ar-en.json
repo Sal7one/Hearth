@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "speech": {
+    "model": {
+      "catalogId": "cohere-nano-nemotron-3-speakers",
+      "family": "cohere-v2"
+    },
+    "sourceLanguage": "ar"
+  },
+  "name": "AR → EN · Up to 8 speakers",
+  "translation": {
+    "targetLanguage": "en",
+    "modelId": "ct2-quickmt-ar-en",
+    "sourceLanguage": "ar",
+    "enabled": true
+  }
+}

@@ -14,6 +14,23 @@ In the speech model browser choose Cohere Transcribe 2. On Android the two-file 
 
 The speaker model assigns temporary labels such as [S1] and [S8]. A new session starts a new mapping. Numbers do not identify people. During overlapping speech Hearth keeps the active speaker when possible and sends each audio span to the recognizer once. Simultaneous voices can be missed or misattributed. The caption shows the speaker number. Translation and speech synthesis receive just the words.
 
+On Android, open the overlay settings and choose **Appearance → Suggest speaker
+names from spoken introductions** while the eight-speaker model is running.
+It starts off. When enabled, a short, explicit introduction such as “My name is
+Alex.” or “اسمي أحمد” can produce a tentative label like [S2 · Alex?] on
+that and later lines. A conflicting introduction stops suggestions for that
+number. Clear, stop or turn off the option to discard the mapping. The
+preference persists across sessions. The inferred label stays out of saved
+history, copied text, translation and read-aloud. Any name actually spoken
+remains part of the transcript. Speaker numbers also appear in translated-only
+view. Check attribution when speakers overlap or someone quotes another person.
+
+On Android, the recorder delivers 50 ms of audio at a time. For the paired
+Nano and Nemotron model the worker groups these reads into 200 ms blocks
+before calling native code. It flushes the last short block on finish. The
+live capture queue can hold three seconds of audio. The limits below apply
+inside the native adapter.
+
 The speaker map stays loaded across the recording. Live input uses the [low-latency preset](https://github.com/handy-computer/transcribe.cpp/blob/fcdf11ce393741db1bf7a84c9d3b6d74c6684866/include/transcribe/nemotron3_diar.h) with about 1.04 seconds of model context. That is only part of the time to a final caption. Mac file input uses a separate 30.4-second preset to reduce repeated computation. The adapter limits pending audio to two seconds live or 32 seconds for files, plus the current utterance. A file can finish early and flush the tail. Final caption times are audio boundaries, without word alignment.
 
 ## Models and provenance

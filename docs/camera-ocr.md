@@ -7,7 +7,7 @@ below describe the existing general-purpose path; specialist models have differe
 input/output contracts and do not run in live camera mode yet.
 
 The **Camera** tab contains live camera and photo translation (introduced in 0.9.0). OCR runs on the phone
-using PaddleOCR v5 mobile ONNX exports. Text translation reuses the installed local
+using PP-OCRv5 mobile or PP-OCRv6 Tiny ONNX exports. Text translation reuses the installed local
 translator or an explicitly selected Google Cloud, Azure, DeepL or LibreTranslate
 connection. Images are never sent to those providers.
 
@@ -46,11 +46,18 @@ files again before native initialization. The detector is shared across groups.
 
 | Component | Source | Download size | Exposed text languages |
 | --- | --- | --- | --- |
+| Tiny detector | [PP-OCRv6 Tiny det](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx) | 1.7 MiB | Tiny and Arabic subtitles profiles |
+| Tiny reader | [PP-OCRv6 Tiny rec](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx) | 4.3 MiB | English, Chinese |
 | Detector | [PP-OCRv5 mobile det](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx) | 4.6 MiB | Shared text detection |
 | Latin reader | [Latin PP-OCRv5 mobile rec](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx) | 7.7 MiB | English, French, German, Spanish, Italian, Portuguese, Dutch, Swedish |
 | CJK reader | [PP-OCRv5 mobile rec](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) | 15.8 MiB | Chinese, English, Japanese |
 | Arabic reader | [Arabic PP-OCRv5 mobile rec](https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx) | 7.6 MiB | Arabic |
 | East Slavic reader | [Eslav PP-OCRv5 mobile rec](https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx) | 7.5 MiB | Russian, Ukrainian, Belarusian |
+
+The Arabic subtitles profile uses the Tiny detector with the Arabic v5 reader
+and its original dictionary. The [PaddleOCR 3.8.0 release](https://github.com/PaddlePaddle/PaddleOCR/releases/tag/v3.8.0)
+covers a broader toolkit, including document parsing. The Android live path runs
+a detector and a line recognizer using ONNX Runtime.
 
 Download **inference.onnx** from the revision recorded in the catalog. Imports
 identify the exact bytes, so duplicate/default file names are harmless. Both the

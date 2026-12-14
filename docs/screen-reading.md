@@ -57,6 +57,34 @@ and choose **Save current area**. Select a named area there to switch regions.
 Hearth reuses the last saved area you used when you start another live session
 with a matching capture shape. Draw a new region to use it for this session.
 
+For video, use **Live subtitles** instead of the page-change trigger. Start
+with a strip just large enough for two lines. Include the full text at both
+ends. Avoid the channel logo, clock and player controls. A region that includes
+the whole picture gives small letters fewer pixels in the detector input.
+Choose the matching Paddle reader and the actual subtitle language. For
+English ↔ Arabic choose **QuickMT** for the matching direction. Android
+uses INT8 computation for these two models. Check the selected model in Reading
+settings. The [local presets](setup-bundles-and-portable-workflows.md) also
+set the shared translator.
+
+In live mode a new image wakes the reader, normally at most once per 90 ms.
+The thermal policy can extend that interval. A small sample of the selected
+strip looks for new high-contrast strokes, including a second line below text
+that is still visible. If the letters stay in place, background motion alone
+usually waits for the 700 ms rescan. A changed box is checked against its
+original pixels before a translation can appear. The reader keeps one latest frame.
+For one or two clear bands of large subtitles, detection starts with a 640-pixel
+long side. Small or cluttered text uses 960. If the fast pass misses a band or a
+line scores below 0.85, the current frame gets a 960-pixel retry. Recognition
+always crops letters from the original pixels.
+
+For English or Chinese, try **PP-OCRv6 Tiny**. For Arabic, **Arabic subtitles**
+pairs the v6 Tiny detector with the v5 Arabic reader. The older readers remain
+available. On a likely missing trailing clock, the Arabic subtitle path checks a
+small digit crop again. This can recover a time like 9:30. Check the original
+when timing matters because the translator can still add a time of day.
+See the [subtitle replay](benchmarks/2026-12-14-caption-translation.md#live-screen-subtitles).
+
 ## Automatic reading
 
 Motion checks read only a 64×128 grid from the capture plane, without creating
