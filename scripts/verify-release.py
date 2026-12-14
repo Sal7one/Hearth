@@ -3,7 +3,7 @@
 from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, tempfile, zipfile
 from native_abis import ABIS, source_set_digest, verify_elf
-from apk_delivery import configured_identity, verify_delivery
+from apk_delivery import configured_identity, select_subset, stray_delivery_apks, verify_delivery
 from speech.i8mm.stage import verify_pins as verify_i8mm
 if not __debug__:
     raise SystemExit("Verification requires Python assertions enabled; remove -O or PYTHONOPTIMIZE")
@@ -13,12 +13,37 @@ parser.add_argument("--build-type", choices=["qa", "release"], default="qa")
 parser.add_argument("--arm64-only", action="store_true", help="Verify both ARM64 QA APKs")
 parser.add_argument("--allow-unsigned-for-signing", action="store_true",
                     help="Release-only internal pre-sign checks; unsigned APKs are NOT installable delivery artifacts")
+parser.add_argument("--abis", help="Comma-separated subset of the ABIs this delivery ships; default is every ABI the repo builds")
+parser.add_argument("--flavors", help="Comma-separated subset of product flavors; default is play,foss")
 args = parser.parse_args()
 build_type = args.build_type
 if args.arm64_only and build_type != "qa":
     parser.error("--arm64-only applies only to QA builds")
+if args.arm64_only and args.abis is not None:
+    parser.error("--abis cannot be combined with --arm64-only")
 if args.allow_unsigned_for_signing and build_type != "release":
     parser.error("--allow-unsigned-for-signing applies only to internal Release signing preparation")
+
+
+def selection(name, known):
+    try:
+        return select_subset(getattr(args, name), known, name)
+    except ValueError as error:
+        parser.error(str(error))
+
+
+abis = ("arm64-v8a",) if args.arm64_only else selection("abis", ABIS)
+flavors = selection("flavors", ("play", "foss"))
+
+
+def covers(available, what):
+    """A full run demands every ABI; a narrowed run only demands its subset."""
+    if abis == ABIS:
+        assert set(available) == set(ABIS), what
+    else:
+        assert set(abis) <= set(available), what
+
+
 root = Path(__file__).resolve().parents[1]
 expected_identity = configured_identity((root/'app/build.gradle.kts').read_text(), build_type)
 libroot = root / 'common-jni/src/main/jniLibs'
@@ -48,8 +73,10 @@ apksigner = aapt.with_name('apksigner.bat' if os.name == 'nt' else 'apksigner')
 assert apksigner.is_file(), f'Android build-tools apksigner missing: {apksigner}'
 record = json.loads((root/'common-jni/src/main/assets/licenses/translation/runtime-build.json').read_text())
 assert record['llama_revision'] == '64e9bceb2c3a856efed96feda784a50947049feb', 'Translation source pin changed'
-assert set(record['binaries']) == set(ABIS), 'Missing translation ABI'
+covers(record['binaries'], 'Missing translation ABI')
 for abi, binary in record['binaries'].items():
+    if abi not in abis:
+        continue
     assert binary['sourceSetSha256'] == source_set_digest(record['sources']), f'Translation {abi} source snapshot is stale'
     assert binary['bytes'] == (libroot/abi/binary['name']).stat().st_size, abi
     assert binary['sha256'] == hashlib.sha256((libroot/abi/binary['name']).read_bytes()).hexdigest(), abi
@@ -310,7 +337,12 @@ assert {item['engine']: item['sourceRevision'] for item in dotprod['artifacts']}
 i8mm_libs = verify_i8mm()
 for item in i8mm_libs.values():
     assert item['sourceRevision'] == dotprod_pins[item['engine']], item['file']
-assert {(r['abi'], r['file']) for r in speech['artifacts']} == {(a, f) for a in ABIS for f in ('libhearth_qwen.so', 'libhearth_nemotron.so', 'libhearth_transcribepsy.so')}, 'Missing speech ABI'
+speech_pairs = {(r['abi'], r['file']) for r in speech['artifacts']}
+required_speech = {(a, f) for a in abis for f in ('libhearth_qwen.so', 'libhearth_nemotron.so', 'libhearth_transcribepsy.so')}
+if abis == ABIS:
+    assert speech_pairs == required_speech, 'Missing speech ABI'
+else:
+    assert required_speech <= speech_pairs, 'Missing speech ABI'
 for artifact in speech['artifacts']:
     assert artifact['sourceSetSha256'] == source_set_digest(speech['adapterSources']), f"Speech {artifact['abi']} source snapshot is stale"
     name = artifact['file']
@@ -345,8 +377,13 @@ arm64_only_libs = {
 platform = {'liblog.so','libandroid.so','libjnigraphics.so','libm.so','libdl.so','libc.so','libz.so'}
 delivery_signers = None
 unsigned_inputs = 0
-delivery_abis = ('arm64-v8a',) if args.arm64_only else (*ABIS, 'universal')
-for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_abis]:
+architectures = (*abis, 'universal') if len(abis) > 1 else abis
+strays = stray_delivery_apks(root/'app/build/outputs/apk', build_type, flavors, abis)
+if strays:
+    raise SystemExit('APKs outside the selected --abis/--flavors delivery: '
+                     + ', '.join(str(path.relative_to(root)) for path in strays)
+                     + '; remove them or include them in the selection')
+for flavor, architecture in [(f, a) for f in flavors for a in architectures]:
     flavor_libs = expected_libs | ({"libtranslate_jni.so"} if flavor == "play" else set())
     apk = root/f'app/build/outputs/apk/{flavor}/{build_type}/app-{flavor}-{architecture}-{build_type}.apk'
     if build_type == 'release' and not apk.is_file():
@@ -371,7 +408,7 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
             for name in (*manifest['notices'], 'runtime-build.json'):
                 asset = f'assets/licenses/{backend}/{name}'
                 assert archive.read(asset) == (root / 'common-jni/src/main' / asset).read_bytes(), asset
-        packaged_abis = set(ABIS) if architecture == 'universal' else {architecture}
+        packaged_abis = set(abis) if architecture == 'universal' else {architecture}
         aria_abis = packaged_abis & {'arm64-v8a', 'x86_64'} if flavor == 'play' else set()
         aria_name = 'libhearth_aria2c.so'
         if flavor == 'play':

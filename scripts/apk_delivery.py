@@ -1,6 +1,7 @@
 """APK identity and signature checks shared by the delivery gate and its tests."""
 from dataclasses import dataclass
 from pathlib import Path
+import filecmp
 import re
 import subprocess
 
@@ -73,3 +74,69 @@ def verify_delivery(apk: Path, aapt: Path, apksigner: Path, expected: ApkIdentit
     signature = run([str(apksigner), "verify", "--verbose", "--print-certs", str(apk)], text=True, capture_output=True)
     return signature_verdict(signature.returncode, signature.stdout + "\n" + signature.stderr,
                              allow_unsigned_for_signing)
+
+
+def select_subset(value, known, option):
+    """Return a de-duplicated tuple from a comma-separated CLI subset.
+
+    ``None`` means no narrowing. Empty or unknown values are rejected so a typo
+    cannot silently verify a broader delivery than the caller asked for.
+    """
+    if value is None:
+        return tuple(known)
+    chosen = tuple(part.strip() for part in value.split(",") if part.strip())
+    if not chosen or any(part not in known for part in chosen):
+        raise ValueError(f'--{option} must list a subset of {",".join(known)}; got {value!r}')
+    return tuple(dict.fromkeys(chosen))
+
+
+def delivery_apk_names(flavors, abis, build_type):
+    """Split APK names a narrowed delivery may contain.
+
+    Gradle also writes a universal APK. With more than one selected ABI it is a
+    delivered artifact of its own; with exactly one it duplicates the filtered
+    APK, which ``stray_delivery_apks`` recognises instead of rejecting.
+    """
+    architectures = (*abis, "universal") if len(abis) > 1 else tuple(abis)
+    names = set()
+    for flavor in flavors:
+        for architecture in architectures:
+            names.add(f"app-{flavor}-{architecture}-{build_type}.apk")
+            if build_type == "release":
+                names.add(f"app-{flavor}-{architecture}-{build_type}-unsigned.apk")
+    return names
+
+
+def _single_abi_universal_duplicate(apk, flavor, build_type, abis, selected_flavors):
+    """True when Gradle's universal APK is just a copy of the one selected ABI."""
+    if flavor not in selected_flavors or len(abis) != 1:
+        return False
+    if apk.name not in (f"app-{flavor}-universal-{build_type}.apk",
+                        f"app-{flavor}-universal-{build_type}-unsigned.apk"):
+        return False
+    for name in (f"app-{flavor}-{abis[0]}-{build_type}.apk",
+                 f"app-{flavor}-{abis[0]}-{build_type}-unsigned.apk"):
+        candidate = apk.with_name(name)
+        if candidate.is_file() and filecmp.cmp(apk, candidate, shallow=False):
+            return True
+    return False
+
+
+def stray_delivery_apks(apk_root: Path, build_type: str, flavors, abis):
+    """APKs under build/outputs/apk that the selected delivery does not cover.
+
+    Every flavor directory is scanned, not just the selected ones: an APK built
+    for a flavor outside ``--flavors`` is outside the selection too.
+    """
+    expected = delivery_apk_names(flavors, abis, build_type)
+    selected_flavors = set(flavors)
+    strays = []
+    for directory in sorted(apk_root.glob(f"*/{build_type}")):
+        flavor = directory.parent.name
+        for apk in sorted(directory.glob("*.apk")):
+            if apk.name in expected:
+                continue
+            if _single_abi_universal_duplicate(apk, flavor, build_type, abis, selected_flavors):
+                continue
+            strays.append(apk)
+    return strays
