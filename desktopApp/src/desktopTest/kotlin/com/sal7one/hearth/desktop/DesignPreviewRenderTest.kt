@@ -398,7 +398,7 @@ class DesignPreviewRenderTest {
     )
 
     private val presetsFixture = presetsState(
-        definitions = BuiltInPresets.all,
+        definitions = BuiltInPresets.forCatalog(presetCatalog),
         catalog = presetCatalog,
         installations = previewInstallations,
         config = PipelineConfig(),
@@ -472,7 +472,7 @@ class DesignPreviewRenderTest {
     )
 
     private val missingPresets = presetsState(
-        definitions = BuiltInPresets.all,
+        definitions = BuiltInPresets.forCatalog(emptyList()),
         catalog = emptyList(),
         installations = emptyMap(),
         config = PipelineConfig(),

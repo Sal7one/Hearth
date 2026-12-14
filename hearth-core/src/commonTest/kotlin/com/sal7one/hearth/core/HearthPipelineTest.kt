@@ -13,6 +13,10 @@ import kotlin.test.assertTrue
 class HearthPipelineTest {
     private class Engines : PipelineEngines {
         val calls = mutableListOf<String>()
+        var prepare: suspend (EngineSelection, String, String) -> Unit = { _, _, _ -> }
+        override suspend fun prepareCaptionTranslation(selection: EngineSelection, sourceLanguage: String, targetLanguage: String) {
+            prepare(selection, sourceLanguage, targetLanguage)
+        }
         var speech: suspend (suspend (SpeechSegment) -> Unit) -> Unit = { emit ->
             emit(SpeechSegment("one", "hello", false))
             emit(SpeechSegment("one", "hello", true, language = "en"))
@@ -33,6 +37,38 @@ class HearthPipelineTest {
         }
     }
     private val config = PipelineConfig(EngineSelection("s"), EngineSelection("m"), EngineSelection("v"), targetLanguage = "ar", voiceId = "female")
+
+    @Test fun preparesOnceDuringRecognitionAndDrainsFinalsInOrder() = runTest {
+        val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val audio = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val engines = Engines().apply {
+            prepare = { selection, source, target ->
+                calls.add("prepare:" + selection.engineId + ":" + source + ":" + target)
+                ready.complete(Unit)
+                audio.await()
+            }
+            speech = { emit ->
+                ready.await()
+                emit(SpeechSegment("1", "first", true))
+                emit(SpeechSegment("2", "second", true))
+                audio.complete(Unit)
+            }
+        }
+        val route = config.copy(sourceLanguage = "en", voice = null)
+        val result = HearthPipeline(engines, this).start(PipelineRequest(PipelineInput.AudioFile("clip.wav"), route))
+            .state.first { it.terminal }
+        assertEquals(PipelineStatus.COMPLETED, result.status)
+        assertEquals(listOf("prepare:m:en:ar", "translate:first:en:ar", "translate:second:en:ar"), engines.calls)
+    }
+
+    @Test fun typedInputAndUnknownSpeechLanguageDoNotPrepareAnAssumedDirection() = runTest {
+        val engines = Engines().apply { prepare = { _, _, _ -> error("Unexpected model preparation") } }
+        for (input in listOf(PipelineInput.Text("hello"), PipelineInput.AudioFile("clip.wav"))) {
+            val route = if (input is PipelineInput.Text) config.copy(sourceLanguage = "en") else config
+            val state = HearthPipeline(engines, this).start(PipelineRequest(input, route)).state.first { it.terminal }
+            assertEquals(PipelineStatus.COMPLETED, state.status)
+        }
+    }
 
     @Test fun finalizedIdentityRunsTranslationAndVoiceExactlyOnce() = runTest {
         val engines = Engines()

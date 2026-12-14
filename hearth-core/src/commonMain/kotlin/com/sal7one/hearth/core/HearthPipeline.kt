@@ -122,7 +122,12 @@ class HearthPipeline(
             }
             if (input !is PipelineInput.Text) session.update { it.copy(stage = PipelineStage.STT) }
         }
-        val downstream = launch { for (segment in finals) processFinal(segment) }
+        val downstream = launch {
+            if (localCaptions && config.sourceLanguage != "auto" && config.sourceLanguage != config.targetLanguage) {
+                engines.prepareCaptionTranslation(checkNotNull(config.translation), config.sourceLanguage, config.targetLanguage)
+            }
+            for (segment in finals) processFinal(segment)
+        }
         suspend fun accept(segment: SpeechSegment) = captionsLock.withLock {
             require(segment.id.isNotBlank() && segment.id.length <= 256) { "Invalid speech segment identity" }
             require(segment.speaker == null || segment.speaker in 1..8) { "Invalid speaker number" }

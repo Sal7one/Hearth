@@ -105,6 +105,8 @@ interface PipelineService {
 interface PipelineEngines {
     fun capabilities(): List<EngineDescriptor>
     suspend fun recognize(input: PipelineInput, selection: EngineSelection, sourceLanguage: String, emit: suspend (SpeechSegment) -> Unit)
+    /** Prepare a local model while speech starts. This call never translates or emits a caption. */
+    suspend fun prepareCaptionTranslation(selection: EngineSelection, sourceLanguage: String, targetLanguage: String) = Unit
     suspend fun translate(text: String, selection: EngineSelection, sourceLanguage: String, targetLanguage: String): String
     suspend fun synthesize(text: String, selection: EngineSelection, language: String, voiceId: String): GeneratedAudio
 }

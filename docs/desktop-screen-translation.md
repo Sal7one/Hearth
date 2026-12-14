@@ -1,9 +1,28 @@
 # Desktop screen, image and website translation
 
-Open **Screen** in the sidebar or **Screen translation** on Home. The image and
-screen paths share the selected Japanese reader and Hearth's saved translator and
-destination. Reader/model changes stop a live watcher with a restart instruction;
-source-of-truth changes cannot silently resume an old reader.
+Open **Screen** in the sidebar or **Screen translation** on Home. Select the reader
+for the script you see, then set the translator and destination. Changing the
+reader or model stops the watcher so you can restart with the new settings.
+
+## Video and games
+
+Choose **Live subtitles** and select a narrow strip that includes both lines
+of the longest subtitles. For English → Arabic, choose the Latin Paddle reader
+with QuickMT. For Arabic → English, switch to the Arabic
+reader and the reverse translator. Use **OBS input** for a capture source.
+
+With enough room, Hearth shows the live translation just above or below the
+selection and places the controls outside both areas. This leaves the original
+text visible and avoids a compositor wait on every read. If the region fills the
+display, Hearth falls back to the original position. Keep the movable controls
+outside the capture area.
+
+Live mode samples at a nominal 120 ms interval. Each translated line can appear
+as soon as it passes the current-frame check. Changing backgrounds can keep the
+same captions, while disappearing letters invalidate the previous result. A new
+text pattern can start OCR between periodic checks. An exact repeated line with
+the same settings can reuse the saved translation for the session. These are
+scheduling intervals. Capture, OCR and translation add their own processing time.
 
 ## Screens and manga images
 
@@ -11,8 +30,8 @@ source-of-truth changes cannot silently resume an old reader.
 **Koharu + cleanup**, get or import that pinned bundle, and choose **Read page**.
 Text and geometry appear progressively. Only translated regions receive replacement
 pixels; original art and untranslated text stay visible. Original image and area
-selection remain available. Japanese source is explicit; the reader is not a
-general multilingual desktop OCR engine.
+selection remain available. These manga readers require Japanese. Use the
+matching Paddle reader for general text in other supported scripts.
 
 **Watch screen area** asks for a display, then lets you drag a region (Escape
 cancels). macOS requires Screen Recording permission for Hearth. Capture bounds
@@ -26,10 +45,9 @@ The replacement window passes clicks to the underlying app. A separate movable
 control window offers **Pause**, **Original**, **Show Hearth** and **Stop**.
 Show Hearth pauses screen reading. Stopping or cancelling selection restores the
 saved caption-overlay visibility; it does not rewrite that preference. Only
-Hearth's registered reading/control windows briefly hide during screenshot capture
-(~80 ms) to prevent self-OCR; this can flicker. This is changed-page translation,
-not video-frame processing. Fast is the sensible live default. Koharu's CPU quality
-pass and LaMa cleanup are still-image features with substantial memory/latency.
+Hearth's registered windows that overlap the selected region hide briefly
+during capture (about 80 ms). The page workflow preserves the original text
+positions. Koharu and LaMa cleanup are intended for still images.
 
 ## Websites with selectable text
 

@@ -1,7 +1,18 @@
 package com.sal7one.hearth.desktop.ui.screens.presets
 
+import com.sal7one.hearth.desktop.data.DesktopModelCard
+
 internal object BuiltInPresets {
-    val all: List<PresetDefinition> = listOf(
+    private const val NANO = "cohere-transcribe-2.0-nano"
+    private const val STREAMING = "nemotron-3.5-asr-0.6b"
+
+    private val nanoPresets = definitions(NANO)
+    private val streamingPresets = definitions(STREAMING)
+
+    fun forCatalog(catalog: List<DesktopModelCard>): List<PresetDefinition> =
+        if (catalog.any { it.id == NANO }) nanoPresets else streamingPresets
+
+    private fun definitions(speech: String) = listOf(
         PresetDefinition(
             id = "english-captions",
             title = "English captions",
@@ -17,6 +28,26 @@ internal object BuiltInPresets {
             speechId = "phonon-2.5",
             sourceLanguage = "auto",
             featured = true,
+        ),
+        translated(speech, "en", "ar", "English → Arabic"),
+        translated(speech, "ar", "en", "Arabic → English"),
+        PresetDefinition(
+            id = "japanese-to-english",
+            title = "Japanese → English",
+            description = "QuickMT translates each finished line directly into English.",
+            speechId = speech,
+            translationId = "ct2-quickmt-ja-en-v2",
+            sourceLanguage = "ja",
+            targetLanguage = "en",
+        ),
+        PresetDefinition(
+            id = "russian-to-arabic",
+            title = "Russian → Arabic",
+            description = "Nemotron recognizes Russian speech. SMaLL-100 translates directly into Arabic.",
+            speechId = STREAMING,
+            translationId = "ct2-small100-int8",
+            sourceLanguage = "ru",
+            targetLanguage = "ar",
         ),
         PresetDefinition(
             id = "english-to-arabic",
@@ -67,4 +98,17 @@ internal object BuiltInPresets {
             fallback = true,
         ),
     )
+
+    private fun translated(speech: String, source: String, target: String, pair: String): PresetDefinition {
+        val direction = "$source-$target"
+        return PresetDefinition(
+            id = "balanced-$direction",
+            title = "$pair · Balanced",
+            description = "QuickMT uses a dedicated model for this language pair.",
+            speechId = speech,
+            translationId = "ct2-quickmt-$direction",
+            sourceLanguage = source,
+            targetLanguage = target,
+        )
+    }
 }

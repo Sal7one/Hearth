@@ -7,6 +7,7 @@ import com.sal7one.hearth.core.PipelineConfig
 import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.desktop.data.DesktopModelArtifact
 import com.sal7one.hearth.desktop.data.DesktopModelCard
+import com.sal7one.hearth.desktop.data.DesktopModelLibrary
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.ui.screens.home.homeState
 import com.sal7one.hearth.desktop.ui.screens.models.ModelsFilter
@@ -14,6 +15,7 @@ import com.sal7one.hearth.desktop.ui.screens.models.modelsState
 import com.sal7one.hearth.desktop.ui.screens.presets.BuiltInPresets
 import com.sal7one.hearth.desktop.ui.screens.presets.applyDesktopPreset
 import com.sal7one.hearth.desktop.ui.screens.presets.presetsState
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,11 +32,64 @@ class DesktopPresetsTest {
     private val voice = card("supertonic-3", "supertonic-local", PipelineStage.TTS, setOf("en", "ar"), 401)
     private val whisper = card("whisper-base-q5_1", "whisper-local", PipelineStage.STT, setOf("multilingual"), 60)
 
+    @Test fun translatedCaptionsUseThePlatformSpeechModelAndOnlyOfferAvailableDirections() {
+        val nano = card("cohere-transcribe-2.0-nano", "cohere-v2-local", PipelineStage.STT, setOf("en", "ar"), 200)
+        val streaming = card("nemotron-3.5-asr-0.6b", "nemotron-asr-local", PipelineStage.STT, setOf("en", "ar"), 400)
+        val jisr = quickMt.copy(id = "ct2-jisr-50m-en-ar-int8", artifacts = listOf(DesktopModelArtifact("model.bin", "", 50, "")))
+        for (speech in listOf(nano, streaming)) {
+            val catalog = listOf(speech, streaming, quickMt, jisr).distinctBy { it.id }
+            val definitions = BuiltInPresets.forCatalog(catalog)
+            val state = presetsState(definitions, catalog, emptyMap(), PipelineConfig())
+            assertEquals(listOf("balanced-en-ar"), state.presets.map { it.id })
+            assertEquals(listOf(speech.id, quickMt.id), state.presets.first().downloadIds)
+            assertTrue(state.presets.none { jisr.id in it.downloadIds })
+            for (preset in state.presets) {
+                val result = applyDesktopPreset(PipelineConfig(), definitions.single { it.id == preset.id },
+                    catalog.map(::descriptor), catalog) { id ->
+                    val model = catalog.single { it.id == id }
+                    EngineSelection(model.engineId, id, "/models/$id", options = model.options)
+                }
+                assertEquals(speech.id, result.speech?.modelId)
+                assertEquals(preset.downloadIds.last(), result.translation?.modelId)
+                assertEquals("en", result.sourceLanguage)
+                assertEquals("ar", result.targetLanguage)
+                assertNull(result.voice)
+            }
+        }
+    }
+
+    @Test fun captionPairsMatchTheShippedModelCatalog() {
+        val work = Files.createTempDirectory("hearth-caption-presets")
+        try {
+            val library = DesktopModelLibrary(work)
+            if (library.catalog.none { it.id == "ct2-quickmt-en-ar" }) return
+            val definitions = BuiltInPresets.forCatalog(library.catalog)
+            assertEquals(definitions.size, definitions.distinctBy { it.id }.size)
+            val pairs = definitions.filter { it.translationId?.startsWith("ct2-") == true && it.voiceId == null }
+            assertEquals(setOf("en-ar", "ar-en", "ja-en", "ru-ar"),
+                pairs.map { it.sourceLanguage + "-" + it.targetLanguage }.toSet())
+            for (preset in pairs) {
+                val cards = preset.stages.values.map(library::find)
+                assertTrue(preset.sourceLanguage in library.find(preset.speechId).languages)
+                val translator = library.find(checkNotNull(preset.translationId))
+                assertTrue(preset.sourceLanguage in translator.options.getValue("sources").split(','))
+                assertTrue(checkNotNull(preset.targetLanguage) in translator.options.getValue("targets").split(','))
+                val result = applyDesktopPreset(PipelineConfig(), preset, cards.map(::descriptor), library.catalog) { id ->
+                    val card = library.find(id)
+                    EngineSelection(card.engineId, id, "/models/$id", options = card.options)
+                }
+                assertEquals(translator.options, result.translation?.options)
+            }
+        } finally {
+            work.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun starterOnlyDownloadsUnverifiedStagesAndNeverQueuesAnActiveCheck() {
         val catalog = listOf(moonshine, quickMt, voice)
         val installed = mapOf(moonshine.id to DesktopModelStatus(true, Path.of("/models/moonshine")))
         val modelCheck = ModelTransfer(quickMt.id, importing = true)
-        val state = presetsState(BuiltInPresets.all, catalog, installed, PipelineConfig(),
+        val state = presetsState(BuiltInPresets.forCatalog(catalog), catalog, installed, PipelineConfig(),
             transfers = mapOf(quickMt.id to modelCheck))
         assertEquals("english-captions", state.starter?.id)
         val voicePreset = state.presets.single { it.id == "arabic-readback" }
@@ -46,8 +101,8 @@ class DesktopPresetsTest {
     }
 
     @Test fun usesDirectionalLanguageAndVoiceAndKeepsTuningForTheSameCheckpoint() {
-        val definition = BuiltInPresets.all.single { it.id == "arabic-readback" }
         val catalog = listOf(moonshine, quickMt, voice)
+        val definition = BuiltInPresets.forCatalog(catalog).single { it.id == "arabic-readback" }
         val verified = catalog.associate { it.id to EngineSelection(it.engineId, it.id, "/models/${it.id}", options = it.options) }
         val current = PipelineConfig(
             speech = verified.getValue(moonshine.id).copy(options = mapOf("threads" to "3")),
@@ -76,7 +131,7 @@ class DesktopPresetsTest {
         val verified = listOf(speech, translation).associate { it.modelId to DesktopModelStatus(true, Path.of(it.modelPath)) }
         val saved = PipelineConfig(speech = speech, translation = translation, sourceLanguage = "en", targetLanguage = "ar")
         fun view(config: PipelineConfig) =
-            presetsState(BuiltInPresets.all, catalog, verified, config).presets.single { it.id == "english-to-arabic" }
+            presetsState(BuiltInPresets.forCatalog(catalog), catalog, verified, config).presets.single { it.id == "english-to-arabic" }
         assertTrue(view(saved).active)
         assertFalse(view(saved.copy(targetLanguage = "en")).active)
         assertFalse(view(saved.copy(translation = translation.copy(modelPath = "/missing/copy"))).active)
@@ -86,11 +141,11 @@ class DesktopPresetsTest {
         val catalog = listOf(moonshine, whisper)
         val engines = listOf(descriptor(moonshine).copy(available = false, unavailableReason = "Speech runtime missing"),
             descriptor(whisper))
-        val state = presetsState(BuiltInPresets.all, catalog, emptyMap(), PipelineConfig(), engines)
+        val state = presetsState(BuiltInPresets.forCatalog(catalog), catalog, emptyMap(), PipelineConfig(), engines)
         assertEquals("portable-captions", state.starter?.id)
         assertEquals("Speech runtime missing", state.presets.single { it.id == "english-captions" }.unavailableReason)
         assertEquals(listOf("portable-captions"),
-            presetsState(BuiltInPresets.all, listOf(whisper), emptyMap(), PipelineConfig()).presets.map { it.id })
+            presetsState(BuiltInPresets.forCatalog(listOf(whisper)), listOf(whisper), emptyMap(), PipelineConfig()).presets.map { it.id })
     }
 
     @Test fun measuredModelFilterMatchesOnlyExactCatalogIds() {

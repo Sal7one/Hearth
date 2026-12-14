@@ -31,6 +31,7 @@ internal class DesktopReadingController(
     private val pipeline: PipelineService,
     private val config: StateFlow<PipelineConfig>,
     parent: CoroutineScope,
+    private val prepareLiveTranslation: (suspend (EngineSelection, String, String) -> Unit)? = null,
     private val openReader: ((Path)->PageOcrReader)? = null,
 ) {
     private val owner=SupervisorJob(parent.coroutineContext[Job])
@@ -83,7 +84,13 @@ internal class DesktopReadingController(
                 mutable.value = DesktopReadingState(image = image, name = name, crop = crop, busy = true)
             }
             mutable.update {it.copy(busy=true,phase="Preparing OCR models…",regions=emptyList(),text=emptyList(),translations=emptyMap(),error=null,ocrElapsedMs=null)}
-            if(readerPath!=directory || readerProfile!=profileId || reader==null) {
+            val openingReader = readerPath != directory || readerProfile != profileId || reader == null
+            val route = settings.translation
+            if (openingReader && regionStillVisible != null && translate && route?.engineId == "marian-local" &&
+                sourceLanguage != settings.targetLanguage && prepareLiveTranslation != null) {
+                launch(Dispatchers.IO) { prepareLiveTranslation.invoke(route, sourceLanguage, settings.targetLanguage) }
+            }
+            if (openingReader) {
                 releaseReader()
                 withContext(Dispatchers.IO+NonCancellable) {
                     reader=openReader?.invoke(directory) ?: DesktopMangaOcr(directory,profileId)
@@ -195,7 +202,7 @@ internal class DesktopReadingController(
         mutable.update {it.copy(regions=emptyList(),text=emptyList(),translations=emptyMap(),error=null,ocrElapsedMs=null,phase="Ready · choose Read page to use the selected pipeline")}
     }
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun replace(block: suspend (Long)->Unit): Job? {
+    private fun replace(block: suspend CoroutineScope.(Long) -> Unit): Job? {
         if(!owner.isActive)return null
         val token=epoch.incrementAndGet()
         val previous=operation
@@ -208,7 +215,7 @@ internal class DesktopReadingController(
                 withContext(NonCancellable) {previous?.join()}
                 ensureActive()
                 DesktopReadingAdmission.mutex.withLock {
-                    try { block(token) }
+                    try { coroutineScope { block(token) } }
                     finally { if(!isActive) releaseReader() }
                 }
             }

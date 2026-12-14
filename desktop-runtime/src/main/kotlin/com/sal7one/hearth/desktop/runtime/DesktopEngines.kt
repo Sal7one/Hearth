@@ -455,7 +455,15 @@ class DesktopEngines(
         }
     }
 
-    private suspend fun translateCt2(text: String, selection: EngineSelection, sourceLanguage: String, targetLanguage: String): String = ct2Gate.withLock {
+    override suspend fun prepareCaptionTranslation(selection: EngineSelection, sourceLanguage: String, targetLanguage: String) {
+        if (selection.engineId != "marian-local") return
+        requireCpuAcceleration(selection)
+        ct2Gate.withLock { ensureCt2(selection, sourceLanguage, targetLanguage) }
+    }
+
+    /** Call under ct2Gate. Recheck the file identities on use even after early preparation. */
+    private suspend fun ensureCt2(selection: EngineSelection, sourceLanguage: String, targetLanguage: String): DesktopCt2TranslationEngine {
+        check(!closed.get()) { "Desktop engines are closed" }
         val root = Path.of(selection.modelPath).toRealPath()
         require(Files.isDirectory(root)) { "Select a complete CTranslate2 model directory" }
         val mode = selection.options["profile"]?.toIntOrNull() ?: error("CTranslate2 tokenizer mode is required")
@@ -478,13 +486,17 @@ class DesktopEngines(
             withContext(Dispatchers.IO) {
                 synchronized(lifecycle) {
                     check(!closed.get()) { "Desktop engines are closed" }
-                    ct2Engine?.close()
+                    clearCt2()
                     ct2Engine = DesktopCt2TranslationEngine.open(root, mode)
                     ct2Key = key
                 }
             }
         }
-        val engine = synchronized(lifecycle) { ct2Engine } ?: error("CTranslate2 engine is not open")
+        return synchronized(lifecycle) { ct2Engine } ?: error("CTranslate2 engine is not open")
+    }
+
+    private suspend fun translateCt2(text: String, selection: EngineSelection, sourceLanguage: String, targetLanguage: String): String = ct2Gate.withLock {
+        val engine = ensureCt2(selection, sourceLanguage, targetLanguage)
         try {
             val result = mutableListOf<String>()
             for (part in TextChunks.split(text, 500)) {

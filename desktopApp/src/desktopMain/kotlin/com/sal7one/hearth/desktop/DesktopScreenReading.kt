@@ -152,10 +152,11 @@ internal class DesktopScreenReadingController(
             val area = frameReadingArea(captured, crop)
             val signature = readingFrameSignature(captured, area)
             if (revision != refresh.get()) continue
-            val same = lastFrameSize == size && last?.let { !readingFrameChanged(it, signature) } == true
             val removed = regions.prune(captured)
             if (removed) showLive(regions.view(captured))
-            if (!same || removed || started - lastReadAt >= 2_000_000_000L) {
+            val previous = last?.takeIf { lastFrameSize == size }
+            if (removed || previous == null || shouldReadLiveFrame(previous, signature, !regions.isEmpty(),
+                    (started - lastReadAt) / 1_000_000)) {
                 mutable.update { it.copy(phase = "Reading live text…") }
                 var latestFrame: BufferedImage? = null
                 var sampledAt = 0L
@@ -181,13 +182,25 @@ internal class DesktopScreenReadingController(
                                 SubtitlePixels(bounds, captured::getRGB).matches(current::getRGB)))
                     }
                 } else null
+                var seen = reading.state.value
                 val read = checkNotNull(reading.readFrame(
                     captured, directory, translate, profileId, sourceLanguage, area, regionStillVisible = liveRegion,
                 )) {
                     "The screen reader is closed"
                 }
-                while (revision == refresh.get() && withTimeoutOrNull(LIVE_POLL_MS) { read.join(); true } == null) {
-                    val observed = reading.state.value.takeIf { it.image === captured }
+                while (revision == refresh.get() && !read.isCompleted) {
+                    // Publish finished lines immediately, even when another line is still
+                    // translating. The timeout only rechecks visibility against fresh pixels.
+                    val update = withTimeoutOrNull(LIVE_POLL_MS) {
+                        reading.state.first { next ->
+                            !next.busy || (next.image === captured && if (translate) {
+                                next.translations.isNotEmpty() && next.translations != seen.translations
+                            } else next.text.isNotEmpty() && next.text != seen.text)
+                        }
+                    }
+                    if (update?.busy == false || read.isCompleted || revision != refresh.get()) break
+                    seen = update ?: reading.state.value
+                    val observed = seen.takeIf { it.image === captured }
                     val partial = observed?.takeIf {
                         if (translate) it.translations.isNotEmpty() else it.text.isNotEmpty()
                     }
@@ -247,7 +260,7 @@ internal class DesktopScreenReadingController(
     }
     suspend fun close() {stop();owner.cancelAndJoin()}
 
-    private companion object { const val LIVE_POLL_MS = 250L }
+    private companion object { const val LIVE_POLL_MS = 120L }
 }
 
 internal fun frameReadingArea(image: BufferedImage, crop: RelativeReadingArea?): OcrRect {
@@ -255,6 +268,23 @@ internal fun frameReadingArea(image: BufferedImage, crop: RelativeReadingArea?):
     return requireNotNull(crop.pixels(image.width, image.height)) {
         "The saved area is too small for this OBS input. Preview it and draw a larger area."
     }
+}
+
+/** Probe for new strokes between full OCR reads while the existing subtitles still match. */
+internal fun shouldReadLiveFrame(before: IntArray, after: IntArray, visible: Boolean, elapsedMs: Long): Boolean {
+    if (!readingFrameChanged(before, after)) return elapsedMs >= 2_000
+    if (!visible || elapsedMs >= 500) return true
+    fun contrast(pixels: IntArray, index: Int): Int {
+        val a = pixels[index]
+        val b = pixels[index - 1]
+        fun luma(rgb: Int) = (rgb shr 16 and 255) * 3 + (rgb shr 8 and 255) * 6 + (rgb and 255)
+        return abs(luma(a) - luma(b))
+    }
+    var strokes = 0
+    for (i in 1 until after.size) {
+        if (i % 96 != 0 && contrast(after, i) >= 800 && contrast(before, i) < 800 && ++strokes >= 6) return true
+    }
+    return false
 }
 
 /** A 96×96 RGB thumbnail ignores tiny cursor/blink noise while detecting scrolling and new lettering. */

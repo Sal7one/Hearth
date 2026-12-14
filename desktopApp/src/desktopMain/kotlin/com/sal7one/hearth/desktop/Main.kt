@@ -146,7 +146,8 @@ private fun launchDesktop() = application {
                     readingService = readingService,
                     integrationOrigins = { setOfNotNull(store.ui.value["browser-extension-origin"]?.takeIf(String::isNotBlank)) })
                 modelController = DesktopModelController(models, scope, controller::showError, settings = store)
-                val reading = DesktopReadingController(pipeline, store.config, scope)
+                val reading = DesktopReadingController(pipeline, store.config, scope,
+                    prepareLiveTranslation = runtime::prepareCaptionTranslation)
                 DesktopServices(store, credentials, runtime, modelController, controller, reading, readingService)
                     .also { candidate = it }
             }

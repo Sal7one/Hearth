@@ -88,6 +88,12 @@ class DesktopCt2RealSmokeTest {
         try {
             DesktopEngines(CredentialResolver { error("Local CT2 smoke must never resolve cloud credentials") }, directory).use { engines ->
                 assertTrue(engines.capabilities().single { it.id == "marian-local" }.available)
+                engines.prepareCaptionTranslation(selection, "en", "ar")
+                val wrongPin = selection.copy(options = selection.options + ("sha256.config.json" to "0".repeat(64)))
+                val rejected = assertFailsWith<IllegalStateException> {
+                    engines.translate(sentence, wrongPin, "en", "ar")
+                }
+                assertContains(rejected.message.orEmpty(), "checksum mismatch")
                 val translated = engines.translate(sentence, selection, "en", "ar")
                 val elapsed = (System.nanoTime() - started) / 1_000_000
                 println("CT2_ENGINE_SMOKE ms=$elapsed text=$translated")

@@ -576,8 +576,9 @@ internal fun HearthDesktopRoot(
         },
     )
 
+    val definitions = BuiltInPresets.forCatalog(models.library.catalog)
     val presets = presetsState(
-        definitions = BuiltInPresets.all,
+        definitions = definitions,
         catalog = models.library.catalog,
         installations = installations,
         config = config,
@@ -589,7 +590,7 @@ internal fun HearthDesktopRoot(
 
     val presetsActions = PresetsActions(
         onApply = { id ->
-            val definition = BuiltInPresets.all.first { it.id == id }
+            val definition = definitions.first { it.id == id }
             controller.updateConfig { current ->
                 applyDesktopPreset(current, definition, controller.capabilities, models.library.catalog, models::verifiedSelection)
             }

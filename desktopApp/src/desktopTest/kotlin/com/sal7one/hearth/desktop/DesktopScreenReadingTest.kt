@@ -3,6 +3,8 @@ package com.sal7one.hearth.desktop
 import com.sal7one.hearth.core.*
 import com.sal7one.hearth.core.vision.*
 import com.sal7one.hearth.desktop.platform.downsampleScreenImage
+import com.sal7one.hearth.desktop.ui.screens.overlay.OverlayBounds
+import com.sal7one.hearth.desktop.ui.screens.reading.readingWindowPlacement
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.awt.image.BufferedImage
@@ -62,7 +64,9 @@ class DesktopScreenReadingTest {
         try {
             service.startSource("Capture", Path.of("models"), false, "paddle-latin", "en", {
                 frame(0).apply {
-                    val changed = calls.incrementAndGet() % 2 == 0
+                    // Partial and final publications may both sample the live source.
+                    // Keep the neighbour changed after the first OCR frame.
+                    val changed = calls.incrementAndGet() > 1
                     createGraphics().run {
                         color = if (changed) java.awt.Color(110, 110, 110) else java.awt.Color(55, 55, 55)
                         fillRect(0, 0, 50, 100)
@@ -375,6 +379,37 @@ class DesktopScreenReadingTest {
             assertTrue(closed);assertTrue(reading.state.value.text.isEmpty())
             assertFalse(service.state.value.overlayReady)
         } finally {release.countDown();service.close();reading.close()}
+    }
+
+    @Test fun liveCaptionsAndControlsStayOutsideTheCropWhenSpaceAllows() {
+        val display = OverlayBounds(-1440, 24, 1440, 876)
+        val bottom = OverlayBounds(-1320, 780, 1200, 100)
+        val top = bottom.copy(y = 32)
+        val above = readingWindowPlacement(bottom, display, live = true)
+        assertTrue(above.captions.y + above.captions.height < bottom.y)
+        assertTrue(above.controls.y + above.controls.height < above.captions.y)
+        assertEquals(bottom.x, above.captions.x)
+        val below = readingWindowPlacement(top, display, live = true)
+        assertTrue(below.captions.y > top.y + top.height)
+        assertTrue(below.controls.y > below.captions.y + below.captions.height)
+        assertEquals(bottom, readingWindowPlacement(bottom, display, live = false).captions)
+        assertEquals(display, readingWindowPlacement(display, display, live = true).captions)
+    }
+
+    @Test fun movingBackgroundDoesNotDemandFullOcrUntilNewLetteringOrThePeriodicRescan() {
+        val first = readingFrameSignature(frame(0x454545))
+        val second = frame(0x808080)
+        val motion = readingFrameSignature(second)
+        assertFalse(shouldReadLiveFrame(first, motion, visible = true, elapsedMs = 120))
+        assertTrue(shouldReadLiveFrame(first, motion, visible = false, elapsedMs = 120))
+        assertTrue(shouldReadLiveFrame(first, motion, visible = true, elapsedMs = 500))
+        assertFalse(shouldReadLiveFrame(first, first, visible = true, elapsedMs = 500))
+        second.createGraphics().run {
+            color = java.awt.Color.WHITE
+            for (x in 15..65 step 7) fillRect(x, 70, 3, 12)
+            dispose()
+        }
+        assertTrue(shouldReadLiveFrame(first, readingFrameSignature(second), visible = true, elapsedMs = 120))
     }
 
     @Test fun thumbnailComparisonIgnoresTinyCursorNoiseAndDetectsNewPageContent() {

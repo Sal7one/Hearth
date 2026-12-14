@@ -37,6 +37,37 @@ import com.sal7one.hearth.desktop.ui.theme.HearthTheme
 import com.sal7one.hearth.desktop.ui.theme.HearthType
 import java.awt.image.BufferedImage
 
+internal data class ReadingWindowPlacement(val captions: OverlayBounds, val controls: OverlayBounds)
+
+/** A live overlay inside the input crop has to disappear before every screen capture. */
+internal fun readingWindowPlacement(selection: OverlayBounds, display: OverlayBounds, live: Boolean): ReadingWindowPlacement {
+    val gap = 8
+    val above = selection.y - gap - selection.height
+    val below = selection.y + selection.height + gap
+    val bottom = display.y + display.height
+    val captions = when {
+        !live -> selection
+        above >= display.y -> selection.copy(y = above)
+        below + selection.height <= bottom -> selection.copy(y = below)
+        else -> selection
+    }
+    val height = if (display.width < 480) 148 else 108
+    val controls = OverlayBounds(selection.x, below, 480, height)
+    val top = minOf(selection.y, captions.y)
+    val end = maxOf(selection.y + selection.height, captions.y + captions.height)
+    val candidates = listOf(
+        controls.copy(y = end + gap),
+        controls.copy(y = top - gap - height),
+        controls.copy(x = selection.x + selection.width + gap, y = selection.y),
+        controls.copy(x = selection.x - gap - controls.width, y = selection.y),
+    ).map { clampOverlayBounds(it, display) }
+    fun OverlayBounds.overlaps(other: OverlayBounds) =
+        x < other.x + other.width && x + width > other.x && y < other.y + other.height && y + height > other.y
+    val initial = candidates.firstOrNull { !it.overlaps(selection) && !it.overlaps(captions) }
+        ?: candidates.firstOrNull { !it.overlaps(selection) } ?: candidates.first()
+    return ReadingWindowPlacement(captions, initial)
+}
+
 /** Only replacement pixels are drawn; the browser beneath remains interactive and visible. */
 @Composable
 internal fun ScreenReadingWindow(
@@ -46,13 +77,18 @@ internal fun ScreenReadingWindow(
     onNativeError: (String)->Unit,
 ) {
     val region=screen.region ?: return
+    val placement = remember(region, live) {
+        val selection = OverlayBounds(region.x, region.y, region.width, region.height)
+        readingWindowPlacement(selection, overlayDisplayFor(selection, overlayDisplays()).area, live)
+    }
+    val captions = placement.captions
     if(screen.overlayReady && !original) {
         Window(onCloseRequest=onStop,title="Hearth screen translations",icon=painterResource("hearth.png"),
             alwaysOnTop=true,undecorated=true,transparent=true,resizable=false,
-            state=rememberWindowState(position=WindowPosition.Absolute(region.x.dp,region.y.dp),width=region.width.dp,height=region.height.dp)) {
-            DisposableEffect(window) {
+            state=rememberWindowState(position=WindowPosition.Absolute(captions.x.dp,captions.y.dp),width=captions.width.dp,height=captions.height.dp)) {
+            DisposableEffect(window, captions) {
                 window.isAutoRequestFocus=false
-                window.setBounds(region.x,region.y,region.width,region.height)
+                window.setBounds(captions.x,captions.y,captions.width,captions.height)
                 DesktopScreenCapture.register(window)
                 onDispose {DesktopScreenCapture.unregister(window)}
             }
@@ -60,14 +96,7 @@ internal fun ScreenReadingWindow(
             ScreenReadingLayer(screen.presented ?: reading, live)
         }
     }
-    val initial = remember(region) {
-        val selection = OverlayBounds(region.x, region.y, region.width, region.height)
-        val display = overlayDisplayFor(selection, overlayDisplays()).area
-        val height = if (display.width < 480) 148 else 108
-        val below = region.y + region.height + 8
-        val top = if (below + height <= display.y + display.height) below else region.y - height - 8
-        clampOverlayBounds(OverlayBounds(region.x, top, 480, height), display)
-    }
+    val initial = placement.controls
     Window(
         onCloseRequest = onStop, title = if (live) "Hearth · Live subtitles" else "Hearth · Page translation",
         icon = painterResource("hearth.png"), alwaysOnTop = true, resizable = false,
