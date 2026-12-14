@@ -34,6 +34,12 @@ class OcrBrowserPresentationTest {
         assertNull(recommendedOcrReader("not-supported", "arabic"))
     }
 
+    @Test fun selectedLiveReadersStaySelectedForTheirSupportedLanguages() {
+        assertEquals("v6-tiny", recommendedOcrReader("en", "v6-tiny")?.id)
+        assertEquals("arabic-live", recommendedOcrReader("ar", "arabic-live")?.id)
+        assertEquals("arabic", recommendedOcrReader("ar", "v6-tiny")?.id)
+    }
+
     @Test fun recommendationsKeepExplicitJapaneseMangaChoicesAndNeverChangeModelCoverage() {
         for (id in listOf("manga", "manga-page", "manga-koharu-page", "manga-koharu-clean-page", "meiki")) {
             assertEquals(id, recommendedOcrReader("ja", id)?.id)
@@ -52,7 +58,7 @@ class OcrBrowserPresentationTest {
         val shown = OcrCatalog.profiles.filter { it.matchesBrowser(query, family) }
         assertTrue(shown.isNotEmpty())
         assertTrue(hiddenRelevantOcrReaders("en", "arabic", shown) > 0)
-        assertEquals(4, hiddenRelevantOcrReaders("en", "arabic", emptyList()))
+        assertEquals(5, hiddenRelevantOcrReaders("en", "arabic", emptyList()))
         assertEquals(0, hiddenRelevantOcrReaders("en", "arabic", OcrCatalog.profiles))
         assertEquals("Koharu", query); assertEquals("manga", family)
         assertFalse(shown.any { it.id == "latin" || it.id == "arabic" })

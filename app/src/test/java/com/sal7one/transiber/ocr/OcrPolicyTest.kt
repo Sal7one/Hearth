@@ -19,6 +19,21 @@ class OcrPolicyTest {
         assertTrue(page.assets.containsAll(manual.assets))
         assertEquals(11120765L,(page.assets.toSet()-manual.assets.toSet()).single().bytes)
     }
+    @Test fun tinyReadersPinTheirOwnDetectorAndReuseOnlyCompatibleRecognitionFiles() {
+        val tiny = OcrCatalog.profile("v6-tiny")
+        val live = OcrCatalog.profile("arabic-live")
+        val previous = OcrCatalog.profile("arabic")
+        assertEquals(setOf("en", "zh"), tiny.languages)
+        assertEquals(6243229L, tiny.assets.sumOf { it.bytes })
+        assertEquals(setOf("ar"), live.languages)
+        assertEquals(previous.dictionaryId, live.dictionaryId)
+        assertEquals(listOf(OcrCatalog.tinyDetector, previous.asset), live.assets)
+        assertEquals(setOf(OcrCatalog.tinyDetector), tiny.assets.intersect(live.assets.toSet()))
+        assertEquals(OcrCatalog.detector, previous.paddleDetector)
+        assertEquals("v6-tiny", OcrSelection().withProfile(tiny.id).profileId)
+        assertEquals("ar", OcrSelection().withProfile(live.id).source)
+    }
+
     @Test fun arabicRestoresLogicalOrderWithoutReversingNumbersOrLatinRuns() {
         assertEquals("مرحبا بكم",OcrText.logical("مكب ابحرم",true))
         assertEquals("مرحبا 123",OcrText.logical("123 ابحرم",true))

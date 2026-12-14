@@ -82,4 +82,10 @@
     <string name="setup_preset_cloud">云端或自托管语音识别</string>
     <string name="setup_runtime_loading">正在启动 Hearth…</string>
     <string name="setup_preset_manual">手动本地设置</string>
+    <string name="setup_preset_balanced">均衡字幕</string>
+    <string name="setup_preset_balanced_detail">Cohere Nano 将语音转为文字，QuickMT 使用该语言对的专用模型逐句翻译。</string>
+    <string name="setup_preset_speakers">最多 8 位说话者</string>
+    <string name="setup_preset_speakers_detail">Cohere Nano 转写语音，Nemotron 为说话者编号，QuickMT 翻译文字。区分说话者会增加延迟。</string>
+    <string name="setup_preset_multilingual">多语言翻译</string>
+    <string name="setup_preset_multilingual_detail">SMaLL-100 用单个模型直接翻译该语言对。请核对人名和数字。</string>
 </resources>

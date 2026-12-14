@@ -30,8 +30,15 @@ internal data class OcrAsset(val id: String, val repository: String, val revisio
         else -> modelCard
     }
 }
-internal data class OcrProfile(val id: String, val label: String, val languages: Set<String>, val asset: OcrAsset, val engine: String = "paddle", val extraAssets: List<OcrAsset> = emptyList(), val description: String = "Horizontal printed text · Apache-2.0") {
-    val assets get() = if(engine == "paddle") listOf(OcrCatalog.detector,asset) else listOf(asset)+extraAssets
+internal data class OcrProfile(
+    val id: String, val label: String, val languages: Set<String>, val asset: OcrAsset,
+    val engine: String = "paddle", val extraAssets: List<OcrAsset> = emptyList(),
+    val description: String = "Horizontal printed text · Apache-2.0",
+    val detector: OcrAsset? = null,
+    val dictionaryId: String = id,
+) {
+    val paddleDetector get() = detector ?: OcrCatalog.detector
+    val assets get() = if (engine == "paddle") listOf(paddleDetector, asset) else listOf(asset) + extraAssets
     val live get() = engine == "paddle"
     val pageReader get() = engine == "manga-page" || id == MangaArtifacts.lineProfileId
     val family get() = if (pageReader) "manga" else engine
@@ -39,6 +46,13 @@ internal data class OcrProfile(val id: String, val label: String, val languages:
 internal object OcrCatalog {
     private fun VisionArtifact.asset() = OcrAsset(id,repository,revision,bytes,sha256,owner,filename,installedFilename)
     val detector = PaddleArtifacts.detector.asset()
+    val tinyDetector = OcrAsset("ocr-v6-tiny-detector", "PP-OCRv6_tiny_det_onnx",
+        "2ba1506c0380b8f0b03dd142459aac66d4421f6c", 1780590,
+        "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8")
+    private val tinyRecognizer = OcrAsset("ocr-v6-tiny-recognizer", "PP-OCRv6_tiny_rec_onnx",
+        "2612ab37152ae0a677521bae4e1e3d4fb4cf7c30", 4462639,
+        "9ef676d6ed3c88256a2d92c640c44f25b0c40947e111b14b8be8f594091563e6")
+    private val arabic = PaddleArtifacts.profiles.single { it.id == "arabic" }
     val comicDetector = MangaArtifacts.detector.asset()
     val koharuDetector = MangaArtifacts.koharuDetector.asset()
     val mangaInpainter = MangaArtifacts.inpainter.asset()
@@ -54,6 +68,12 @@ internal object OcrCatalog {
     private val readerProfiles = PaddleArtifacts.profiles.map {
         OcrProfile(it.id, it.label, it.languages, it.recognizer.asset())
     } + listOf(
+        OcrProfile("v6-tiny", "PP-OCRv6 Tiny · English and Chinese", setOf("en", "zh"), tinyRecognizer,
+            description = "Small reader for live subtitles. Try the Latin or CJK reader for difficult print. · Apache-2.0",
+            detector = tinyDetector),
+        OcrProfile("arabic-live", "Arabic subtitles · PP-OCRv6 + v5", setOf("ar"), arabic.recognizer.asset(),
+            description = "The Tiny detector finds text. The Arabic v5 reader recognizes the words. · Apache-2.0",
+            detector = tinyDetector, dictionaryId = arabic.id),
         OcrProfile("manga","Japanese · Manga bubble",setOf("ja"),MangaArtifacts.encoder.asset(),"manga",
             listOf(MangaArtifacts.decoder.asset()),"Draw around one bubble. Vertical/horizontal Japanese and furigana · Experimental · Apache-2.0"),
         OcrProfile("meiki","Japanese · Meiki text lines",setOf("ja"),OcrAsset("ocr-meiki-detector","meiki.text.detect.v0","a9cffa4f60cbf72ddb87edf19c6f98a01cd042e6",14503825,"40b6a016667745cae7d3055929ae3b8b1e7716aac795f5904cd3c2c7c3b8404b","rtr46","meiki.text.detect.v0.1.960x544.onnx"),"meiki",listOf(OcrAsset("ocr-meiki-reader","meiki.txt.recognition.v0","a28cf5874dc2438ebb1c86336be26bcec51e3375",18593254,"3e96bc772fbee9717e536a6353032bb944c3382dd2f6960ef4890decda43b000","rtr46","meiki.text.rec.v0.960x32.onnx"),OcrAsset("ocr-meiki-vertical","meiki.txt.recognition.v0","a28cf5874dc2438ebb1c86336be26bcec51e3375",12872961,"2c2a83a23bc3b7e6c63962175f507ecc6c5e85cc174f17bdec37d9bbd0bf895a","rtr46","meiki.text.rec.v0.vertical.32x480.onnx")),"Japanese line detection and recognition. Vertical reader is beta · Experimental · LGPL-3.0 model weights"),
@@ -111,7 +131,7 @@ internal class OcrModels(private val root: File) {
             file(OcrCatalog.mangaLineDetector), file(OcrCatalog.mangaLineRecognizer), file(OcrCatalog.mangaLineVocabulary),
         )
         if(profile.engine == "meiki")return JapaneseOcr(2,file(profile.asset),file(profile.extraAssets[0]),file(profile.extraAssets[1]))
-        val vocabularyId=if(profile.engine=="manga-page") "manga" else profile.id
+        val vocabularyId = if (profile.engine == "manga-page") "manga" else profile.dictionaryId
         val array=JSONArray(context.assets.open("ocr/$vocabularyId.json").bufferedReader().use { it.readText() })
         if(profile.engine == "manga-page") {
             val reader=JapaneseOcr(1,file(profile.asset),file(profile.extraAssets[0]),vocabulary=(0 until array.length()).map(array::getString))
@@ -122,6 +142,6 @@ internal class OcrModels(private val root: File) {
                 catch(error: Throwable) { reader.close();throw error }
         }
         if(profile.engine == "manga")return JapaneseOcr(1,file(profile.asset),file(profile.extraAssets[0]),vocabulary=(0 until array.length()).map(array::getString))
-        return PaddleOcr(file(OcrCatalog.detector),file(profile.asset),(0 until array.length()).map(array::getString))
+        return PaddleOcr(file(profile.paddleDetector),file(profile.asset),(0 until array.length()).map(array::getString))
     }
 }

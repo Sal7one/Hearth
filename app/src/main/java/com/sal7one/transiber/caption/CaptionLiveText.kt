@@ -20,6 +20,10 @@ internal object CaptionLiveText {
     fun paragraphs(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): List<CaptionLiveParagraph> {
         val finals = CaptionPresentation.finals(content, config, reading = false)
         val partial = CaptionPresentation.partial(content, config)
+        return paragraphs(finals, partial, config)
+    }
+
+    fun paragraphs(finals: List<CaptionLine>, partial: CaptionVisiblePair, config: CaptionOverlayConfig): List<CaptionLiveParagraph> {
         val ordered = mutableListOf<CaptionLiveParagraph>()
         fun appendText(text: String, faded: Boolean, translated: Boolean) {
             val chunk = CaptionLiveChunk(text, faded)

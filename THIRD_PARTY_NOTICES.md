@@ -65,7 +65,7 @@ into these Android APKs; preserve their individual headers when redistributing.
 
 Camera translation uses AndroidX CameraX 1.4.0, including its image-processing JNI
 utility, under Apache-2.0. PaddleOCR/PaddleX recognition dictionaries are derived
-from pinned PaddlePaddle PP-OCRv5 ONNX export configurations (Apache-2.0), with
+from pinned PaddlePaddle PP-OCRv5 and PP-OCRv6 Tiny ONNX export configurations (Apache-2.0), with
 blank/space entries for CTC decoding. Exact origins, revisions and hashes are in
 `assets/ocr/provenance.json`. Recognition and detector weights are separate
 verified downloads, not APK assets. See [OCR sources](docs/camera-ocr.md).

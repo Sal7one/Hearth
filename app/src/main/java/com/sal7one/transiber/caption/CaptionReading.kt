@@ -12,8 +12,9 @@ internal object CaptionReading {
     const val DEFAULT_PREVIOUS_LINES = 4
     const val MAX_HISTORY = 120
 
-    fun snapshot(state: CaptionEngineController.State, showPartial: Boolean) = CaptionReadingSnapshot(
-        state.history.takeLast(MAX_HISTORY).toList(),
+    fun snapshot(state: CaptionEngineController.State, showPartial: Boolean,
+                 history: List<CaptionLine> = state.history.takeLast(MAX_HISTORY)) = CaptionReadingSnapshot(
+        history,
         if (showPartial) state.partial else "",
         if (showPartial) state.partialTranslation else null,
         if (showPartial) state.partialRole else CaptionTextRole.SOURCE,

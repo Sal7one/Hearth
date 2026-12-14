@@ -55,6 +55,21 @@ class ReadingLiveTextTest {
         assertNull(ReadingLiveText.signature(area) { _, _ -> 0xff000000.toInt() })
     }
 
+    @Test fun aSecondLineDuringVideoMotionDoesNotWaitForThePeriodicRescan() {
+        val live = ReadingLiveText()
+        val first = scene(0x565656)
+        val start: (Int, Int) -> Int = { x, y -> if (y >= area.top + lower.y) 0x565656 else first(x, y) }
+        live.accepted(requireNotNull(ReadingLiveText.signature(area, start)), 0)
+        live.publish(capture(start), listOf(TranslatedOcrBox(upper, "First")), start)
+        val second = scene(0x909090)
+        assertFalse(live.prune(second))
+        assertTrue(live.needsRead(requireNotNull(ReadingLiveText.signature(area, second)), 90, false))
+        val cursor: (Int, Int) -> Int = { x, y ->
+            if (x in 60..66 && y in 156..166) 0xffffff else start(x, y)
+        }
+        assertFalse(live.needsRead(requireNotNull(ReadingLiveText.signature(area, cursor)), 90, false))
+    }
+
     @Test fun captionPlacementStaysOutsideTheSourceInBothOrientations() {
         val landscape = PixelCrop(160, 760, 1440, 860)
         val top = requireNotNull(liveSubtitlePlacement(landscape, 1600, 900, 16, 90))

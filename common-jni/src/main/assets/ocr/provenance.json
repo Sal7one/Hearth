@@ -30,5 +30,13 @@
     "publisher_config_sha256": "025039bac23eb4a308efcefa4d58eab3af440767815c6ba6938468bf6353ee5a",
     "dictionary_sha256": "f215ba1dd8e0af5699746689d3a49d3786ce82c3170b8830006b7344add34620",
     "classes": 519
+  },
+  {
+    "id": "v6-tiny",
+    "source": "PaddlePaddle/PP-OCRv6_tiny_rec_onnx",
+    "revision": "2612ab37152ae0a677521bae4e1e3d4fb4cf7c30",
+    "publisher_config_sha256": "66170210bad538e83fff3c4a3867e547d6bf20b50d64b20347c4b913f3034ea1",
+    "dictionary_sha256": "33bb158d54d41942f51cf8222943e76c26064c207104388e3bc7e2a271e77064",
+    "classes": 6906
   }
 ]

@@ -82,4 +82,10 @@
     <string name="setup_preset_cloud">Cloud or self-hosted speech</string>
     <string name="setup_runtime_loading">Starting Hearth…</string>
     <string name="setup_preset_manual">Manual local setup</string>
+    <string name="setup_preset_balanced">Balanced captions</string>
+    <string name="setup_preset_balanced_detail">Cohere Nano transcribes the speech. QuickMT translates each finished line with a model for this language pair.</string>
+    <string name="setup_preset_speakers">Up to 8 speakers</string>
+    <string name="setup_preset_speakers_detail">Cohere Nano transcribes, Nemotron numbers speakers and QuickMT translates. Speaker tracking adds delay.</string>
+    <string name="setup_preset_multilingual">Multilingual translation</string>
+    <string name="setup_preset_multilingual_detail">SMaLL-100 translates this pair directly in a single model. Check names and numbers.</string>
 </resources>

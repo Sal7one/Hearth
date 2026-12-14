@@ -112,7 +112,11 @@ internal class LocalSpeechModels(private val root: File) {
     }
 
     /** ZIP contents must have hearth-speech.json at the root. No temporary extracted tree is selectable. */
-    fun importZip(input: InputStream, checkActive: () -> Unit = {}): LocalSpeechModel {
+    fun importZip(input: InputStream, checkActive: () -> Unit = {}): LocalSpeechModel =
+        importZip(input, null, checkActive)
+
+    fun importZip(input: InputStream, expected: com.sal7one.transiber.models.SpeechComponentGroup?,
+                  checkActive: () -> Unit = {}): LocalSpeechModel {
         val stagingRoot = File(root, ".staging").apply { mkdirs() }
         val workRoot = File(stagingRoot, UUID.randomUUID().toString()).apply { check(mkdir()) }
         try {
@@ -139,6 +143,12 @@ internal class LocalSpeechModels(private val root: File) {
             checkActive()
             val id = "speech-${UUID.randomUUID()}"
             val destination = File(root, id)
+            if (expected != null) {
+                val candidate = LocalSpeechModel(id, verified.profile, staged.file)
+                val catalog = com.sal7one.transiber.models.SpeechCatalogInstallations(root)
+                check(catalog.matchesComponents(candidate, expected)) { "Choose the ZIP with both speech models for this preset." }
+                checkActive()
+            }
             Files.move(staged.file.toPath(), destination.toPath())
             return LocalSpeechModel(id, verified.profile, destination)
         } finally { workRoot.deleteRecursively() }

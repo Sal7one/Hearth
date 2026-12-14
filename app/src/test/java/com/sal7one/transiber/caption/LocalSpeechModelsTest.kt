@@ -40,6 +40,13 @@ class LocalSpeechModelsTest {
         assertThrows(IllegalStateException::class.java) { store.select(CaptionEngineChoice.QWEN, first.id) }
         assertThrows(IllegalStateException::class.java) { store.select(CaptionEngineChoice.NEMOTRON, "../outside") }
     }
+    @Test fun unrelatedPackageCannotBePublishedAsTheTwoModelPreset() = inStore { store, _ ->
+        val group = checkNotNull(com.sal7one.transiber.models.SpeechComponents.find(
+            SpeechProfile.COHERE_NEMOTRON_SPEAKERS.id))
+        assertThrows(IllegalStateException::class.java) { store.importZip(validZip().inputStream(), group) }
+        assertTrue(store.list().isEmpty())
+    }
+
     @Test fun corruptWeightsNeverPublish() = inStore { store, _ ->
         val bad = zip(mapOf("model.gguf" to asset.copyOf().also { it[4] = 0 }, "hearth-speech.json" to manifest()))
         assertThrows(Exception::class.java) { store.importZip(bad.inputStream()) }

@@ -1,7 +1,12 @@
 package com.sal7one.transiber.caption
 
 import android.app.Application
+import com.sal7one.common_jni.speech.TranslationDirection
+import com.sal7one.common_jni.translation.CaptionTranslationBridge
+import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.transiber.byok.CloudCaptionUpdate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -125,8 +130,49 @@ class CaptionControllerProvenanceTest {
         withController(CaptionTranslationRoute.ORIGINAL) { controller ->
             call(controller, "promoteFinal", " hello ", "en", 8)
             val line = controller.state.value.history.single()
-            assertEquals("[S8] hello", line.original)
+            assertEquals("hello", line.original)
+            assertEquals(8, line.speaker)
+            assertNull(line.speakerName)
+            assertEquals("[S8] hello", CaptionPresentation.line(line, CaptionOverlayConfig(mode = CaptionMode.CAPTIONS)).text)
             assertEquals(CaptionTextRole.SOURCE, line.primaryRole)
+        }
+    }
+
+    @Test fun speakerLabelsAndInferredNamesNeverEnterTranslation() {
+        withController(CaptionTranslationRoute.TEXT_TRANSLATOR) { controller ->
+            val seen = CompletableDeferred<String>()
+            val translator = object : CancellableTextTranslator {
+                override val id = "test"
+                override val directions = setOf(TranslationDirection("en", "ar"))
+                override suspend fun translate(text: String, direction: TranslationDirection): String {
+                    seen.complete(text)
+                    return "جاهز"
+                }
+                override fun cancel() = Unit
+                override fun close() = Unit
+            }
+            controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = true))
+            call(controller, "promoteFinal", "My name is Alex.", "en", 8)
+            runBlocking {
+                val bridge = CaptionTranslationBridge(this, "ar", { translator }, { _, _, _ -> },
+                    { error -> if (error != null) seen.completeExceptionally(AssertionError(error)) })
+                ReflectionHelpers.setField(controller, "localTranslationBridge", bridge)
+                try {
+                    call(controller, "promoteFinal", " Ready ", "en", 8)
+                    assertEquals("Ready", withTimeout(5000) { seen.await() })
+                    val line = controller.state.value.history.last()
+                    assertEquals("Alex", line.speakerName)
+                    assertEquals("Ready", line.original)
+                    controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = false))
+                    assertTrue(controller.state.value.history.all { it.speakerName == null })
+                    controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = true))
+                    call(controller, "promoteFinal", "Again", "en", 8)
+                    assertNull(controller.state.value.history.last().speakerName)
+                } finally {
+                    bridge.close()
+                    bridge.awaitClosed()
+                }
+            }
         }
     }
 

@@ -33,6 +33,13 @@ class LiveSpeechProcessor(
     private val changes = MutableStateFlow(0L)
     private var queued = 0
     private var submitted = 0L
+    // Nemotron processes 720 ms advances plus lookahead. Batch its 50 ms recorder
+    // reads into 200 ms feeds to amortize native frontend work. All accepted
+    // samples count against the same cap, including a partly filled block.
+    private val speakerBlockSize = if (session.profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS &&
+        maxQueuedSamples >= 3200) 3200 else 0
+    private var speakerBlock: ShortArray? = null
+    private var buffered = 0
     private var finishing = false
     private var generation = 0L
     private var resetting = false
@@ -72,20 +79,42 @@ class LiveSpeechProcessor(
         finally { session.close(); queue.cancel(); synchronized(lock) { queued = 0 }; scope.cancel() }
     }
 
-    fun tryAccept(samples: ShortArray): Boolean = synchronized(lock) {
+    fun tryAccept(samples: ShortArray): Boolean = tryAccept(samples, samples.size)
+
+    fun tryAccept(samples: ShortArray, sampleCount: Int): Boolean = synchronized(lock) {
         if (mutableState.value != SpeechProcessorState.Running || finishing || resetting) return false
-        if (samples.isEmpty() || samples.size > 16000) {
+        if (sampleCount !in 1..16000 || sampleCount > samples.size) {
             fail(IllegalArgumentException("Speech capture frame must contain 1..16000 samples")); return false
         }
-        if (samples.size > maxQueuedSamples - queued) {
+        if (sampleCount > maxQueuedSamples - queued) {
             fail(IllegalStateException("Speech inference cannot keep up: $queued samples pending; queue limit $maxQueuedSamples"))
             return false
         }
-        val copy = samples.copyOf()
-        queued += copy.size
-        val offset = submitted; submitted += copy.size
-        check(queue.trySend(Frame(copy, offset, generation)).isSuccess)
+        queued += sampleCount
+        if (speakerBlockSize == 0) {
+            check(queue.trySend(Frame(samples.copyOf(sampleCount), submitted, generation)).isSuccess)
+            submitted += sampleCount
+        } else {
+            var start = 0
+            while (start < sampleCount) {
+                val block = speakerBlock ?: ShortArray(speakerBlockSize).also { speakerBlock = it }
+                val count = minOf(sampleCount - start, speakerBlockSize - buffered)
+                samples.copyInto(block, buffered, start, start + count)
+                buffered += count
+                submitted += count
+                start += count
+                if (buffered == speakerBlockSize) submitSpeakerBlock()
+            }
+        }
         true
+    }
+
+    private fun submitSpeakerBlock() {
+        val block = speakerBlock ?: return
+        val audio = if (buffered == block.size) block else block.copyOf(buffered)
+        check(queue.trySend(Frame(audio, submitted - buffered, generation)).isSuccess)
+        speakerBlock = null
+        buffered = 0
     }
 
     /** Discard the old timeline without unloading weights; reset is ordered after in-flight inference. */
@@ -96,6 +125,8 @@ class LiveSpeechProcessor(
             resetting = true
             ++generation
             while (queue.tryReceive().isSuccess) { }
+            speakerBlock = null
+            buffered = 0
             queued = 0; submitted = 0; processedSamples = 0; inferenceNanos = 0
             partial = null; finals.clear()
             signal()
@@ -109,7 +140,11 @@ class LiveSpeechProcessor(
 
     /** Finish queued audio and flush the tail. Does not accept more input. */
     fun finish() = synchronized(lock) {
-        if (mutableState.value == SpeechProcessorState.Running && !finishing) { finishing = true; queue.close() }
+        if (mutableState.value == SpeechProcessorState.Running && !finishing) {
+            submitSpeakerBlock()
+            finishing = true
+            queue.close()
+        }
     }
 
     /** Removes only delivered finals. Current partial is a replaceable snapshot. */

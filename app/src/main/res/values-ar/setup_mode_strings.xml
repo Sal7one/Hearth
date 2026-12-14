@@ -82,4 +82,10 @@
     <string name="setup_preset_cloud">التعرّف على الكلام عبر السحابة أو خادمك</string>
     <string name="setup_runtime_loading">جارٍ تشغيل Hearth…</string>
     <string name="setup_preset_manual">إعداد محلي يدوي</string>
+    <string name="setup_preset_balanced">ترجمة متوازنة</string>
+    <string name="setup_preset_balanced_detail">يحوّل Cohere Nano الكلام إلى نص، ثم يترجم QuickMT كل سطر مكتمل بنموذج مخصص لهاتين اللغتين.</string>
+    <string name="setup_preset_speakers">حتى 8 متحدثين</string>
+    <string name="setup_preset_speakers_detail">ينسخ Cohere Nano الكلام ويرقّم Nemotron المتحدثين ويترجم QuickMT النص. يزيد تمييز المتحدثين زمن الانتظار.</string>
+    <string name="setup_preset_multilingual">ترجمة متعددة اللغات</string>
+    <string name="setup_preset_multilingual_detail">يترجم SMaLL-100 مباشرة بين هاتين اللغتين بنموذج واحد. راجع الأسماء والأرقام.</string>
 </resources>

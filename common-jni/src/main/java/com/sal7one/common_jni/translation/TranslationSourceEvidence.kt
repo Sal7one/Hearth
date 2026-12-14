@@ -19,6 +19,30 @@ internal object TranslationSourceEvidence {
         return candidates.singleOrNull()
     }
 
+    // Jisr can decode to the token limit on a line entirely in a third script.
+    // Leave short names, numbers and mixed-language captions alone. Never reroute a provider.
+    fun outsideJisrScripts(text: String): Boolean {
+        var letters = 0
+        var script: Character.UnicodeScript? = null
+        var offset = 0
+        while (offset < text.length) {
+            val code = text.codePointAt(offset)
+            offset += Character.charCount(code)
+            if (!Character.isLetter(code)) continue
+            val current = Character.UnicodeScript.of(code)
+            when (current) {
+                Character.UnicodeScript.ARABIC, Character.UnicodeScript.LATIN -> return false
+                Character.UnicodeScript.COMMON, Character.UnicodeScript.INHERITED, Character.UnicodeScript.UNKNOWN -> continue
+                else -> {
+                    if (script != null && current != script) return false
+                    script = current
+                    letters++
+                }
+            }
+        }
+        return letters >= 6
+    }
+
     private fun matches(language: String, script: Character.UnicodeScript): Boolean =
         IndexTranslationLanguages.matchesScript(language, script)
 }

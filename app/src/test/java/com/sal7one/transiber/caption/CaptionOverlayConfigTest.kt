@@ -8,6 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CaptionOverlayConfigTest {
+    @Test fun suggestingSpeakerNamesRequiresAnExplicitChoice() {
+        val prefs = mutablePreferencesOf()
+        assertFalse(CaptionConfigStore.readFrom(prefs).inferSpeakerNames)
+        for (enabled in listOf(true, false)) {
+            CaptionConfigStore.writeInto(prefs, CaptionOverlayConfig(inferSpeakerNames = enabled))
+            assertEquals(enabled, CaptionConfigStore.readFrom(prefs).inferSpeakerNames)
+        }
+    }
+
     @Test fun pendingOriginalCaptionsAreOptInIncludingSavedUpgrades() {
         assertFalse(CaptionOverlayConfig().showOriginalWhileTranslating)
         val saved = mutablePreferencesOf()

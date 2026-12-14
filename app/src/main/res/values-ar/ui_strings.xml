@@ -974,4 +974,5 @@
     <string name="ui_speaker_live_settings_note">يُطبَّق الصوت ومستوى القراءة على الأسطر الجديدة. قد تخفض تطبيقات الوسائط المتوافقة صوتها أثناء القراءة.</string>
     <string name="service_silence_voice_7c1e9">إسكات الصوت</string>
     <string name="service_controls_f3d21">التحكم</string>
+    <string name="caption_infer_speaker_names">اقتراح أسماء المتحدثين عند التعريف بأنفسهم بالعربية أو الإنجليزية</string>
 </resources>

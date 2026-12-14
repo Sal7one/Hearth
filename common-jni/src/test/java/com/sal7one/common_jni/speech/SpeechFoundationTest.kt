@@ -364,6 +364,7 @@ class SpeechFoundationTest {
         var failPush: Throwable? = null
         var quiet = false
         var sentence = "same sentence"
+        var tail = "tail"
         var infoFailure: Throwable? = null
         var execution = "CPU · fixture"
         var offset = 0L
@@ -383,7 +384,7 @@ class SpeechFoundationTest {
         fun update(text: String) = JSONObject().put("acceptedSamples", offset).put("events", JSONArray().put(JSONObject()
             .put("text", text).put("language", "ru-RU").put("utteranceId", ++id).put("revision", 1)
             .put("final", true).put("audioEndSamples", offset))).toString()
-        override fun finish(handle: Long) = update("tail")
+        override fun finish(handle: Long) = update(tail)
         override fun reset(handle: Long) { offset = 0 }
         override fun destroy(handle: Long) { destroyed.incrementAndGet() }
         override fun executionInfo(handle: Long): String { infoFailure?.let { throw it }; return execution }
@@ -548,14 +549,42 @@ class SpeechFoundationTest {
             assertEquals(1, d.destroyed.get())
         } finally { p.close() }
     }
+    @Test fun speakerFeedsCoalesceShortReadsPreserveOffsetsAndFlushTheShortTail() = runBlocking {
+        val driver = FakeDriver().apply { sentence = "[S8] words"; tail = "[S1] end" }
+        val worker = LiveSpeechProcessor(SpeechSession(driver, 1, SpeechProfile.COHERE_NEMOTRON_SPEAKERS))
+        try {
+            assertTrue(worker.tryAccept(ShortArray(790) { 42 }))
+            assertEquals(790, worker.snapshot().pendingSamples)
+            worker.reset()
+            val expected = ShortArray(6501) { it.toShort() }
+            val source = expected.copyOf()
+            assertTrue(worker.tryAccept(source, 800))
+            source.fill(-1)
+            assertTrue(worker.tryAccept(expected.copyOfRange(800, expected.size)))
+            worker.finish()
+            withTimeout(5000) { while (worker.state.value == SpeechProcessorState.Running) delay(10) }
+            val snapshot = worker.snapshot()
+            assertEquals(SpeechProcessorState.Finished, snapshot.state)
+            assertEquals(0, snapshot.pendingSamples)
+            assertEquals(6501L, snapshot.processedSamples)
+            assertEquals(expected.toList(), driver.audio)
+            assertEquals(listOf(3200L, 6400L, 6501L, 6501L), snapshot.finals.map { it.audioEndSamples })
+            assertEquals(listOf(8, 8, 8, 1), snapshot.finals.map { it.speaker })
+        } finally { worker.close() }
+    }
+
     @Test fun workerDrainsFinalsExactlyOnceAndFlushesTail() = runBlocking {
         val d = FakeDriver(); val p = LiveSpeechProcessor(SpeechSession(d, 1, SpeechProfile.NEMOTRON_3_5_ASR_0_6B))
         try {
-            assertTrue(p.tryAccept(shortArrayOf(1, 2))); assertTrue(p.tryAccept(shortArrayOf(0, 0)))
+            assertTrue(p.tryAccept(shortArrayOf(1, 2, 99, 99), 2))
+            assertTrue(p.tryAccept(shortArrayOf(0, 0)))
+
             p.finish(); assertFalse(p.tryAccept(shortArrayOf(1)))
             withTimeout(5000) { while (p.state.value == SpeechProcessorState.Running) delay(10) }
             assertEquals(SpeechProcessorState.Finished, p.state.value)
-            assertEquals(listOf("same sentence", "same sentence", "tail"), p.snapshot().finals.map { it.text })
+            val snapshot = p.snapshot()
+            assertEquals(4L, snapshot.submittedSamples)
+            assertEquals(listOf("same sentence", "same sentence", "tail"), snapshot.finals.map { it.text })
             assertTrue(p.snapshot().finals.isEmpty())
             assertNotNull(p.snapshot().realTimeFactor)
         } finally { p.close() }

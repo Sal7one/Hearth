@@ -1,4 +1,4 @@
-PaddleOCR v5 mobile recognition dictionaries
+PaddleOCR v5 mobile and v6 Tiny recognition dictionaries
 Copyright PaddlePaddle Authors. Licensed under Apache License 2.0.
 Sources: https://github.com/PaddlePaddle/PaddleOCR and https://huggingface.co/PaddlePaddle
 Exact export revisions and dictionary hashes: assets/ocr/provenance.json

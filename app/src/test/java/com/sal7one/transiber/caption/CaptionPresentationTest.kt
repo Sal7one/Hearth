@@ -4,6 +4,54 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptionPresentationTest {
+    @Test fun nameSuggestionsOnlyUseClearSelfIntroductionsAndExpireWithTheSession() {
+        val names = CaptionSpeakerNames()
+        assertFalse(CaptionOverlayConfig().inferSpeakerNames)
+        assertNull(names.observe(1, "I’m hungry."))
+        assertNull(names.observe(2, "This is Sam."))
+        assertNull(names.observe(2, "She said my name is Dana."))
+        assertNull(names.observe(1, "My name is a secret."))
+        assertEquals("Alex", names.observe(1, "Hi, my name is Alex."))
+        assertEquals("أحمد", names.observe(8, "اسمي أحمد"))
+        assertEquals("Alex", names.observe(1, "Where are we?"))
+        assertNull(names.observe(9, "My name is Jane."))
+        assertNull(names.observe(1, "My name is Sam."))
+        assertNull(names.observe(1, "My name is Alex."))
+        assertEquals("أحمد", names.observe(8, "نعم"))
+        names.clear()
+        assertNull(names.observe(8, "نعم"))
+        assertEquals("Alex", names.observe(1, "My name is Alex."))
+    }
+
+    @Test fun namesStayInPresentationAndTranslatedOnlyKeepsItsSpeaker() {
+        val line = CaptionLine("Ready", "جاهز", speaker = 8, speakerName = "Alex")
+        val content = empty.copy(history = listOf(line))
+        val enabled = config.copy(inferSpeakerNames = true)
+        assertEquals("[S8] جاهز", CaptionPresentation.line(line, config).text)
+        assertEquals("[S8 · Alex?] جاهز", CaptionLiveText.paragraphs(content, enabled).single().text)
+        assertEquals("[S8 · Alex?] جاهز", tvCaptionText(content, enabled))
+        assertEquals("[S8 · Alex?] Ready\nجاهز", CaptionPresentation.line(line, enabled.copy(display = CaptionDisplay.BOTH)).text)
+        assertTrue(CaptionPresentation.line(line.copy(translation = null), enabled).empty)
+        assertEquals("[S8] جاهز", CaptionPresentation.copyText(content, enabled))
+        assertEquals("Ready", line.original)
+        assertEquals("جاهز", line.translation)
+    }
+
+    @Test fun liveWindowCountsOnlyVisibleLinesAndStopsAtTheLimit() {
+        var reads = 0
+        val history = object : AbstractList<CaptionLine>() {
+            override val size = 120
+            override fun get(index: Int): CaptionLine {
+                reads++
+                return CaptionLine("source", if (index % 2 == 0) "target" else null, id = index.toLong())
+            }
+        }
+        val content = empty.copy(history = history)
+        assertEquals(listOf(116L, 118L), CaptionPresentation.finals(content, config.copy(historyLines = 1), false).map { it.id })
+        assertEquals(4, reads)
+        assertEquals(60, CaptionPresentation.finals(content, config, true).size)
+    }
+
     private val config = CaptionOverlayConfig(mode = CaptionMode.TRANSLATE, display = CaptionDisplay.TRANSLATED, historyLines = 0)
     private val empty = CaptionReadingSnapshot(emptyList(), "", null)
 

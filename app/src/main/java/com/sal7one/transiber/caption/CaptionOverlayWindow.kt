@@ -180,8 +180,12 @@ fun CaptionOverlayWindow(
     val state by engineState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val television = remember(context) { TvControls.isTvDevice(context) }
+    val liveHistory = remember(state.history) { state.history.takeLast(CaptionReading.MAX_HISTORY) }
+    val live = remember(liveHistory, state.partial, state.partialTranslation, state.partialRole, cfg.showPartial) {
+        CaptionReading.snapshot(state, cfg.showPartial, liveHistory)
+    }
     if (television) {
-        val content = CaptionReading.snapshot(state, cfg.showPartial)
+        val content = live
         // Keep real errors visible, without rendering the phone's status/control chrome.
         val message = state.error ?: state.historyError?.let { uiText(UiR.string.caption_history_error, it) }
             ?: state.translationNotice ?: tvCaptionText(content, cfg)
@@ -198,7 +202,7 @@ fun CaptionOverlayWindow(
     var settingsPage by remember { mutableStateOf(CaptionSettingsPage.APPEARANCE) }
     var held by remember { mutableStateOf<CaptionReadingSnapshot?>(null) }
     val clipboard = LocalClipboardManager.current
-    val content = held ?: CaptionReading.snapshot(state, cfg.showPartial)
+    val content = held ?: live
     val bodyScroll = if (held == null) scrollState else rememberScrollState(initial = Int.MAX_VALUE)
     val controlsVisible = !cfg.tapThrough && (!cfg.minimalHeader || cfg.minimalHeaderExpanded || cfg.showSettings)
     val minimalReading = cfg.minimalHeader && !controlsVisible
@@ -275,6 +279,7 @@ fun CaptionOverlayWindow(
                 }
             } else if (cfg.showSettings) {
                 SettingsPanel(
+                    supportsSpeakerLabels = state.supportsSpeakerLabels,
                     cfg = cfg, palette = palette, currentHeightDp = height,
                     page = settingsPage,
                     onPageChange = { page -> onConfigChange { it }; settingsPage = page },
@@ -291,7 +296,7 @@ fun CaptionOverlayWindow(
                 Column {
                     if (controlsVisible) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
-                            held = if (held == null) CaptionReading.snapshot(state, cfg.showPartial) else null
+                            held = if (held == null) live else null
                         }) {
                             Text(if (held == null) uiText(UiR.string.ui_read_history_2f89b) else uiText(UiR.string.ui_back_to_live_e83c9), color = palette.accent)
                         }
@@ -471,8 +476,11 @@ private fun CaptionBody(
 
     // A final remains the current caption even when previous-history is disabled.
     // One bounded scrolling viewport; no content-height feedback or whole-card drag.
-    val lines = CaptionPresentation.finals(content, cfg, reading)
-    val partial = CaptionPresentation.partial(content, cfg)
+    val lines = remember(content.history, cfg, reading) { CaptionPresentation.finals(content, cfg, reading) }
+    val partial = remember(content, cfg) { CaptionPresentation.partial(content, cfg) }
+    val paragraphs = remember(lines, partial, cfg, reading) {
+        if (reading) emptyList() else CaptionLiveText.paragraphs(lines, partial, cfg)
+    }
     val hasVisibleCaptions = lines.isNotEmpty() || !partial.empty
     LaunchedEffect(content, reading, scrollState.maxValue) {
         if (!reading && !scrollState.isScrollInProgress) scrollState.scrollTo(scrollState.maxValue)
@@ -515,7 +523,7 @@ private fun CaptionBody(
             }
             if (!partial.empty) LinePair(partial, cfg, palette, false)
         } else {
-            CaptionLiveText.paragraphs(content, cfg).forEach { paragraph ->
+            paragraphs.forEach { paragraph ->
                 val text = buildAnnotatedString {
                     paragraph.chunks.forEachIndexed { index, chunk ->
                         if (index != 0) append(" ")
@@ -593,6 +601,7 @@ private fun LinePair(
 
 @Composable
 private fun SettingsPanel(
+    supportsSpeakerLabels: Boolean,
     cfg: CaptionOverlayConfig,
     palette: OverlayPalette,
     currentHeightDp: Float,
@@ -727,6 +736,11 @@ private fun SettingsPanel(
             checked = cfg.showPartial,
             palette = palette,
         ) { checked -> onConfigChange { it.copy(showPartial = checked) } }
+        if (supportsSpeakerLabels) ToggleRow(
+            label = uiText(UiR.string.caption_infer_speaker_names),
+            checked = cfg.inferSpeakerNames,
+            palette = palette,
+        ) { checked -> onConfigChange { it.copy(inferSpeakerNames = checked) } }
 
         ToggleRow(
             label = uiText(UiR.string.ui_tap_through_keep_unlock_handle_a2050),

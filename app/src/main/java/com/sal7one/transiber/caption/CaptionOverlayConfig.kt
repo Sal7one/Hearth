@@ -184,6 +184,7 @@ data class CaptionOverlayConfig(
     // Text
     val fontScale: CaptionFontScale = CaptionFontScale.NORMAL,
     val historyLines: Int = CaptionReading.DEFAULT_PREVIOUS_LINES, // previous finals: 0..8
+    val inferSpeakerNames: Boolean = false,
     val showPartial: Boolean = true,     // live (unconfirmed) text
     // Style
     /**
@@ -367,6 +368,7 @@ object CaptionConfigStore {
             fontScale = prefs[FontScale]?.let { enumOrDefault(it, CaptionFontScale.NORMAL) }
                 ?: CaptionFontScale.NORMAL,
             historyLines = prefs[HistoryLines] ?: CaptionReading.DEFAULT_PREVIOUS_LINES,
+            inferSpeakerNames = prefs[InferSpeakerNames] ?: false,
             showPartial = prefs[ShowPartial] ?: true,
             theme = prefs[Theme]?.let { enumOrDefault(it, CaptionTheme.DARK) } ?: CaptionTheme.DARK,
             backgroundOpacity = prefs[BackgroundOpacity] ?: 70,
@@ -416,6 +418,7 @@ object CaptionConfigStore {
         prefs[if (portrait) YOffsetPortrait else YOffsetLandscape] = config.yOffsetPx
         prefs[FontScale] = config.fontScale.name
         prefs[HistoryLines] = config.historyLines
+        prefs[InferSpeakerNames] = config.inferSpeakerNames
         prefs[ShowPartial] = config.showPartial
         prefs[Theme] = config.theme.name
         prefs[BackgroundOpacity] = config.backgroundOpacity
@@ -475,6 +478,7 @@ object CaptionConfigStore {
     private val YOffset = intPreferencesKey("y_offset_px")
     private val FontScale = stringPreferencesKey("font_scale_v4")
     private val HistoryLines = intPreferencesKey("history_lines_v2")
+    private val InferSpeakerNames = booleanPreferencesKey("infer_speaker_names")
     private val ShowPartial = booleanPreferencesKey("show_partial")
     private val Theme = stringPreferencesKey("theme")
     private val BackgroundOpacity = intPreferencesKey("background_opacity")

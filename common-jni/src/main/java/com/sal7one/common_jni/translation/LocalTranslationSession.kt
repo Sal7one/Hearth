@@ -79,6 +79,9 @@ private object OpenClTranslationRuntime : TranslationRuntime {
     override fun destroy(handle: Long) = LocalTranslationOpenClNative.destroy(handle)
 }
 interface CancellableTextTranslator : SpeechTextTranslator, AutoCloseable {
+    /** A caption session has one target. Multilingual models can avoid constructing every language pair. */
+    fun captionDirections(target: String): Set<TranslationDirection> =
+        directions.filterTo(mutableSetOf()) { it.target == target }
     fun cancel()
     val executionInfo: String? get() = null
 }
@@ -92,6 +95,9 @@ class LocalTranslationSession private constructor(
     private val handle = AtomicLong(handle)
     override val id get() = spec.id
     override val directions get() = spec.directions
+    override fun captionDirections(target: String) = spec.sourceLanguages.asSequence()
+        .filter { spec.supports(it, target) }
+        .map { TranslationDirection(it, target) }.toSet()
     override suspend fun translate(text: String, direction: TranslationDirection): String = withContext(Dispatchers.IO) {
         val current = handle.get(); check(current != 0L) { "Local translation session is closed" }
         val prompt = spec.prompt(text, direction.source, direction.target)

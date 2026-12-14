@@ -113,13 +113,17 @@ internal class CameraOcrController(
                     val direction = TranslationDirection(source, target)
                     val interruptObsolete = liveSubtitles || (positioned && snapshot.cloud != null)
                     var loadError = prewarm?.await()
+                    var validated: CancellableTextTranslator? = null
                     suspend fun readyTranslator(): CancellableTextTranslator {
                         loadError?.let { error -> loadError = null; throw error }
                         if(translator == null) withContext(NonCancellable) { translator = openTranslator(snapshot) }
                         currentCoroutineContext().ensureActive()
-                        return checkNotNull(translator).also {
-                            check(direction in it.directions) { "${snapshot.label} does not support $source → $target" }
+                        val active = checkNotNull(translator)
+                        if (validated !== active) {
+                            check(direction in active.captionDirections(target)) { "${snapshot.label} does not support $source → $target" }
+                            validated = active
                         }
+                        return active
                     }
                     suspend fun translate(text: String): String = cache[text] ?: withContext(io) {
                         readyTranslator().translate(text, direction).also { check(it.isNotBlank()) { "Translation returned empty text" } }
@@ -226,9 +230,26 @@ internal class CameraOcrController(
                         }
                         val lines=OcrFrameWork.run(frame.epoch,frameEpoch::get) {
                             withContext(recognition) {
-                                engine.recognizePage(frame.pixels(),frame.width,frame.height,if(frame.captured)960 else 640,progress)
-                                    .filter(::included).map { it.copy(text=OcrText.logical(it.text,profile.id == "arabic")) }
-                                    .let { if (liveSubtitles) it.take(8) else it }
+                                val pixels = frame.pixels()
+                                val livePaddle = liveSubtitles && frame.captured && profile.engine == "paddle" &&
+                                    !progressive && (profile.dictionaryId == "latin" || profile.dictionaryId == "arabic" ||
+                                    (profile.id == "v6-tiny" && source == "en"))
+                                val detected = if (livePaddle) {
+                                    LiveSubtitleOcr.read(pixels, frame.width, frame.height, progress::isCurrent) { side ->
+                                        engine.recognize(pixels, frame.width, frame.height, side)
+                                    }
+                                } else engine.recognizePage(pixels, frame.width, frame.height, if (frame.captured) 960 else 640, progress)
+                                val visible = detected.filter(::included)
+                                val rows = if (livePaddle) LiveSubtitleOcr.rows(visible) else visible
+                                val arabic = profile.dictionaryId == "arabic"
+                                (if (liveSubtitles) rows.take(8) else rows).map { line ->
+                                    val read = if (livePaddle && arabic && source == "ar") {
+                                        ArabicSubtitleTime.recover(line, pixels, frame.width, progress::isCurrent) { crop, w, h ->
+                                            engine.recognize(crop, w, h, 960)
+                                        }
+                                    } else line
+                                    read.copy(text = OcrText.logical(read.text, arabic))
+                                }
                             }
                         } ?: continue // The old native call can finish or fail after the page has moved.
                         val readingLines=if(positioned && !engine.preservesRegions && !liveSubtitles) OcrReadingGroups.group(lines) else lines

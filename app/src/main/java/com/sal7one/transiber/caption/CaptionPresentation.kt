@@ -33,19 +33,36 @@ internal object CaptionPresentation {
         )
     }
 
-    fun line(line: CaptionLine, config: CaptionOverlayConfig): CaptionVisiblePair =
-        pair(line.original, line.translation, line.primaryRole, display(config), config.showOriginalWhileTranslating)
+    fun line(line: CaptionLine, config: CaptionOverlayConfig, includeName: Boolean = config.inferSpeakerNames): CaptionVisiblePair {
+        val visible = pair(line.original, line.translation, line.primaryRole, display(config), config.showOriginalWhileTranslating)
+        val speaker = line.speaker ?: return visible
+        if (visible.empty) return visible
+        val name = line.speakerName?.takeIf { includeName }
+        val label = if (name == null) "[S$speaker]" else "[S$speaker · $name?]"
+        return if (visible.original != null) visible.copy(original = "$label " + visible.original)
+        else visible.copy(translation = "$label " + visible.translation)
+    }
 
     fun partial(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): CaptionVisiblePair =
         pair(content.partial, content.partialTranslation, content.partialRole, display(config), config.showOriginalWhileTranslating)
 
-    fun finals(content: CaptionReadingSnapshot, config: CaptionOverlayConfig, reading: Boolean): List<CaptionLine> =
-        CaptionReading.visibleFinals(content.copy(history = content.history.filter { !line(it, config).empty }),
-            config.historyLines, reading)
+    fun finals(content: CaptionReadingSnapshot, config: CaptionOverlayConfig, reading: Boolean): List<CaptionLine> {
+        val limit = if (reading) content.history.size else config.historyLines.coerceIn(0, 8) + 1
+        val selected = ArrayList<CaptionLine>(limit)
+        val display = display(config)
+        for (index in content.history.indices.reversed()) {
+            val item = content.history[index]
+            if (pair(item.original, item.translation, item.primaryRole, display, config.showOriginalWhileTranslating).empty) continue
+            selected.add(item)
+            if (selected.size == limit) break
+        }
+        selected.reverse()
+        return selected
+    }
 
     /** Copies the held snapshot's selected text, without status/error messages or hidden source captions. */
     fun copyText(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): String =
-        (content.history.map { line(it, config).text } + partial(content, config).text)
+        (content.history.map { line(it, config, includeName = false).text } + partial(content, config).text)
             .filter(String::isNotBlank).joinToString("\n")
 
     fun emptyText(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): CaptionEmptyText {

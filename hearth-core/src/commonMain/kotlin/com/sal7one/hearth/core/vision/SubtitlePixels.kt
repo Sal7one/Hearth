@@ -15,8 +15,10 @@ class SubtitlePixels(private val bounds: OcrRect, read: (Int, Int) -> Int) {
         var changed = 0
         var bright = 0
         var dark = 0
-        var brightChanges = 0
-        var darkChanges = 0
+        var missingBright = 0
+        var missingDark = 0
+        var newBright = 0
+        var newDark = 0
         for (index in reference.indices) {
             val before = reference[index]
             val after = readPixel(read, index)
@@ -27,14 +29,23 @@ class SubtitlePixels(private val bounds: OcrRect, read: (Int, Int) -> Int) {
             val wasDark = isDark(before)
             if (wasBright) bright++
             if (wasDark) dark++
-            if (wasBright != isBright(after)) brightChanges++
-            if (wasDark != isDark(after)) darkChanges++
+            if (wasBright != isBright(after)) {
+                if (wasBright) missingBright++ else newBright++
+            }
+            if (wasDark != isDark(after)) {
+                if (wasDark) missingDark++ else newDark++
+            }
         }
-        if (changed < maxOf(1, reference.size / 8)) return true
-        // Keep steady black or white letters over a moving midtone background.
-        fun matchesInk(count: Int, differences: Int) = count in maxOf(12, reference.size / 12)..reference.size / 2 &&
-            differences <= maxOf(1, count / 40)
-        return matchesInk(bright, brightChanges) || matchesInk(dark, darkChanges)
+        // Thin lettering can disappear without changing an eighth of the entire box.
+        if (changed < maxOf(1, reference.size / 8)) {
+            fun vanished(count: Int, missing: Int) = count >= 12 && missing * 2 > count && changed >= missing / 2
+            return !vanished(bright, missingBright) && !vanished(dark, missingDark)
+        }
+        // Require the original strokes to survive. Allow a few new highlights or shadows
+        // in the moving background without cancelling an otherwise valid translation.
+        fun matchesInk(count: Int, missing: Int, added: Int) = count in maxOf(12, reference.size / 12)..reference.size / 2 &&
+            missing <= maxOf(1, count / 40) && added <= count / 5
+        return matchesInk(bright, missingBright, newBright) || matchesInk(dark, missingDark, newDark)
     }
 
     private fun isBright(rgb: Int) = (rgb shr 16 and 255) >= 232 && (rgb shr 8 and 255) >= 232 && (rgb and 255) >= 232

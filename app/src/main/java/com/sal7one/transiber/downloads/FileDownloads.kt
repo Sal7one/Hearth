@@ -467,7 +467,7 @@ class FileDownloads(private val context: Context) {
   }
   OcrCatalog.find(modelId)?.let { asset ->
    require(item.installed) { "OCR model is not installed" }
-   if(asset.id == OcrCatalog.detector.id)return
+   if (asset == OcrCatalog.detector || asset == OcrCatalog.tinyDetector) return
    val settings=com.sal7one.transiber.ocr.OcrPreferences(context)
    val selected=settings.read().profileId
    val candidates=OcrCatalog.profiles.filter { profile -> profile.assets.any { it.id == asset.id } }

@@ -42,6 +42,11 @@ class CameraOcrControllerTest {
     private class Translator(direction: TranslationDirection = TranslationDirection("en", "ar")) : CancellableTextTranslator {
         override val id = "test"
         override val directions = setOf(direction)
+        var checks = 0
+        override fun captionDirections(target: String): Set<TranslationDirection> {
+            checks++
+            return directions.filterTo(mutableSetOf()) { it.target == target }
+        }
         val calls = mutableListOf<String>()
         val pending = mutableListOf<CompletableDeferred<String>>()
         var closed = 0
@@ -104,6 +109,7 @@ class CameraOcrControllerTest {
             runCurrent()
             assertEquals("النص التالي", controller.state.value.boxTranslations.single().translation)
             assertEquals(1, opens)
+            assertEquals(1, translator.checks)
             assertEquals(0, translator.cancelled) // Dropping a call must not poison a native session.
         } finally { controller.close(); runCurrent() }
         assertEquals(1, translator.closed)

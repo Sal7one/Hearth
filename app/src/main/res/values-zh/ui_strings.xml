@@ -974,4 +974,5 @@
     <string name="ui_speaker_live_settings_note">声音与朗读音量用于新的朗读行。兼容的媒体应用可能会在朗读期间降低音量。</string>
     <string name="service_silence_voice_7c1e9">静音语音</string>
     <string name="service_controls_f3d21">控制</string>
+    <string name="caption_infer_speaker_names">根据英语或阿拉伯语的自我介绍推测说话者姓名</string>
 </resources>

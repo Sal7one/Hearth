@@ -27,7 +27,7 @@ internal class ReadingLiveText {
     private data class Line(val box: TranslatedOcrBox, val evidence: SubtitlePixels)
     private var displayed = emptyList<Line>()
     private var lastReadAt: Long? = null
-    private var lastInput: Int? = null
+    private var lastInput: Signature? = null
     val hasText get() = displayed.isNotEmpty()
     val original get() = displayed.joinToString("\n") { it.box.line.text }
     val text get() = displayed.joinToString("\n") { it.box.translation }
@@ -38,14 +38,28 @@ internal class ReadingLiveText {
         lastInput = null
     }
 
-    fun needsRead(signature: Int, now: Long, lostText: Boolean): Boolean {
-        if (signature == lastInput && !lostText) return lastReadAt?.let { now - it >= 2_500 } == true
-        // A moving background is a weak reason to reread when the current letters
-        // still match, but look for additional lines periodically.
-        return lostText || !hasText || lastReadAt?.let { now - it >= 700 } != false
+    // One row mask per scan line. Contrast transitions survive a change of background
+    // brightness and can reveal a second subtitle while the first is still visible.
+    class Signature(val hash: Int, private val edges: LongArray) {
+        fun newStrokesSince(previous: Signature): Boolean {
+            var rows = 0
+            for (row in edges.indices) {
+                val added = (edges[row] and previous.edges[row].inv()).countOneBits()
+                if (added >= 6 || (added >= 3 && ++rows >= 2)) return true
+            }
+            return false
+        }
     }
 
-    fun accepted(signature: Int, now: Long) { lastInput = signature; lastReadAt = now }
+    fun needsRead(signature: Signature, now: Long, lostText: Boolean): Boolean {
+        val last = lastInput ?: return true
+        val elapsed = now - (lastReadAt ?: return true)
+        if (lostText) return true
+        if (signature.hash == last.hash) return elapsed >= 2_500
+        return !hasText || elapsed >= 700 || signature.newStrokesSince(last)
+    }
+
+    fun accepted(signature: Signature, now: Long) { lastInput = signature; lastReadAt = now }
 
     fun prune(read: (Int, Int) -> Int): Boolean {
         val current = displayed.filter { it.evidence.matches(read) }
@@ -68,21 +82,27 @@ internal class ReadingLiveText {
     }
 
     companion object {
-        fun signature(area: PixelCrop, read: (Int, Int) -> Int): Int? {
+        fun signature(area: PixelCrop, read: (Int, Int) -> Int): Signature? {
             var high = 0
             var hash = 1
-            repeat(16) { row ->
-                val y = area.top + (row * 2 + 1) * area.height / 32
-                repeat(48) { column ->
-                    val x = area.left + (column * 2 + 1) * area.width / 96
+            val edges = LongArray(24)
+            for (row in edges.indices) {
+                val y = area.top + (row * 2 + 1) * area.height / (2 * edges.size)
+                var previous = 0
+                repeat(64) { column ->
+                    val x = area.left + (column * 2 + 1) * area.width / 128
                     val pixel = read(x, y)
                     val brightness = ((pixel shr 16 and 255) * 3 + (pixel shr 8 and 255) * 6 + (pixel and 255)) / 10
+                    if (column > 0 && kotlin.math.abs(brightness - previous) >= 80) {
+                        edges[row] = edges[row] or (1L shl column)
+                    }
+                    previous = brightness
                     high = maxOf(high, brightness)
                     hash = 31 * hash + brightness / 8
                 }
             }
             // A protected black projection never goes to the reader as a successful frame.
-            return hash.takeIf { high > 8 }
+            return if (high > 8) Signature(hash, edges) else null
         }
     }
 }

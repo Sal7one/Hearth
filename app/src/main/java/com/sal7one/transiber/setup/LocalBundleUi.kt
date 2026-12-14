@@ -73,9 +73,7 @@ internal fun LocalBundleUi(
     var preferredCaptions by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
     var preferredTranslation by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
     val choices = remember(translates, source, target, translationOnly, supportsCt2) {
-        LocalBundleKind.entries.filter { it.translates == translates }.mapNotNull {
-            LocalBundlePresets.create(it, source, target, translationOnly, supportsCt2)
-        }
+        LocalBundlePresets.choices(translates, source, target, translationOnly, supportsCt2)
     }
     val preferred = if (translates) preferredTranslation else preferredCaptions
     val bundle = choices.firstOrNull { it.kind == preferred } ?: choices.firstOrNull()
@@ -91,7 +89,7 @@ internal fun LocalBundleUi(
     val resumed = rememberCaptionSetupResumeRevision()
     val relatedIds = remember(bundle) {
         buildSet {
-            bundle?.speech?.id?.let(::add)
+            bundle?.speechDownloadIds?.let { addAll(it) }
             bundle?.translatorId?.let { id ->
                 add(id)
                 MarianPackage.find(id)?.parts?.forEach { add(it.id) }
@@ -147,15 +145,17 @@ internal fun LocalBundleUi(
                         context.contentResolver.openInputStream(uri)?.buffered()?.use { input ->
                             if (speech != null) {
                                 val store = LocalSpeechModels(File(context.filesDir, "speech-models"))
-                                val publisher = checkNotNull(speech.publisher)
                                 input.mark(4)
                                 val magic = ByteArray(4)
                                 input.read(magic)
                                 input.reset()
                                 val model = if (magic[0] == 'P'.code.toByte() && magic[1] == 'K'.code.toByte())
-                                    store.importZip(input) { job.ensureActive() }
-                                else store.installPublisher(input, publisher, -System.nanoTime()) { job.ensureActive() }
-                                check(model.profile == publisher.profile) { "Choose the speech model shown in this bundle" }
+                                    store.importZip(input, speech.components) { job.ensureActive() }
+                                else {
+                                    val publisher = checkNotNull(speech.publisher) { "Choose a speech ZIP containing both models." }
+                                    store.installPublisher(input, publisher, -System.nanoTime()) { job.ensureActive() }
+                                }
+                                check(model.profile == speech.profile) { "Choose the speech model shown in this bundle" }
                                 ModelSourceBindings.recordImported(context, model.id, uri, listOf(model.root))
                             } else {
                                 val id = checkNotNull(translation)
@@ -177,7 +177,10 @@ internal fun LocalBundleUi(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> import(uri, false) } }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let { uri -> import(uri, true) } }
     val sourceOptions = remember(translationOnly) {
-        val codes = if (translationOnly) TranslationCatalog.find(LocalBundlePresets.BROAD_TRANSLATOR).sourceLanguages else LanguageCatalog.whisperCodes
+        val codes = if (translationOnly) {
+            TranslationCatalog.find(LocalBundlePresets.BROAD_TRANSLATOR).sourceLanguages +
+                Ct2Catalog.models.flatMap { it.sources } + MarianPackage.pairs.map { it.source }
+        } else LanguageCatalog.whisperCodes
         codes.map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
     }
     val targetOptions = remember {
@@ -291,7 +294,8 @@ internal fun LocalBundleUi(
                 modifier = Modifier.fillMaxWidth()) { Text(text(R.string.setup_bundle_import)) }
             if (importing) {
                 bundle.speech?.let {
-                    Text(it.fileName, style = MaterialTheme.typography.bodySmall)
+                    val files = it.components?.parts?.joinToString("\n") { part -> part.fileName }
+                    Text(if (files == null) it.fileName else "ZIP\n$files", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { importSpeech = true; filePicker.launch(arrayOf("*/*")) }, enabled = !busy) {
                         Text(text(R.string.setup_bundle_import_speech))
                     }
@@ -334,6 +338,9 @@ private val LocalBundleKind.title get() = when (this) {
     LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_phonon
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact
+    LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced
+    LocalBundleKind.SPEAKER_TRANSLATION -> R.string.setup_preset_speakers
+    LocalBundleKind.MULTILINGUAL_TRANSLATION -> R.string.setup_preset_multilingual
     LocalBundleKind.FAST_TRANSLATION -> R.string.setup_bundle_fast
     LocalBundleKind.QUICKMT_TRANSLATION -> R.string.setup_preset_quickmt
     LocalBundleKind.BROAD_TRANSLATION -> R.string.setup_bundle_broad
@@ -343,6 +350,9 @@ private fun LocalBundleKind.detail(translationOnly: Boolean) = when (this) {
     LocalBundleKind.SHORT_CAPTIONS, LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_short_detail
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming_detail
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact_detail
+    LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced_detail
+    LocalBundleKind.SPEAKER_TRANSLATION -> R.string.setup_preset_speakers_detail
+    LocalBundleKind.MULTILINGUAL_TRANSLATION -> R.string.setup_preset_multilingual_detail
     LocalBundleKind.FAST_TRANSLATION -> R.string.setup_preset_marian_detail
     LocalBundleKind.QUICKMT_TRANSLATION -> R.string.setup_preset_quickmt_detail
     LocalBundleKind.BROAD_TRANSLATION ->

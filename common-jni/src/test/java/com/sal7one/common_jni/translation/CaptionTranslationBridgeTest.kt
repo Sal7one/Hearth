@@ -9,6 +9,34 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
 class CaptionTranslationBridgeTest {
+    @Test fun jisrSkipsAnEntirelyForeignScriptAndContinuesWithTheNextFinal() = runBlocking {
+        val source = TranslationDirection("en", "ar")
+        val seen = CopyOnWriteArrayList<String>()
+        val notices = CopyOnWriteArrayList<String>()
+        val finished = CompletableDeferred<Long>()
+        val translator = object : CancellableTextTranslator {
+            override val id = "ct2-jisr-50m-en-ar-int8"
+            override val directions = setOf(source)
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                seen += text
+                return "translated"
+            }
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val bridge = CaptionTranslationBridge(this, "ar", { translator },
+            { id, _, _ -> finished.complete(id) }, { if (it != null) notices += it })
+        try {
+            assertTrue(bridge.offer(1, "안녕하세요 세계.", "en"))
+            assertTrue(bridge.offer(2, "They said 안녕하세요 세계.", "en"))
+            assertEquals(2L, withTimeout(3000) { finished.await() })
+            assertEquals(listOf("They said 안녕하세요 세계."), seen)
+            assertTrue(notices.single().contains("another script"))
+            for (text in listOf("Hello", "مرحبا بالعالم", "9:30", "東京", "Москва 서울", "한글 test"))
+                assertFalse(TranslationSourceEvidence.outsideJisrScripts(text))
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     private class Fake : CancellableTextTranslator {
         override val id = "test"
         override val directions = setOf(TranslationDirection("ru", "ar"), TranslationDirection("fil", "ar"))
@@ -22,6 +50,33 @@ class CaptionTranslationBridgeTest {
         override fun cancel() { cancelled = true }
         override fun close() { closed = true }
     }
+    @Test fun bridgePreparesOnlyTheSelectedTargetOnceBeforeAnyFinal() = runBlocking {
+        val prepared = CompletableDeferred<String>()
+        var requests = 0
+        val translator = object : CancellableTextTranslator {
+            override val id = "single-target"
+            override val directions: Set<TranslationDirection> get() = error("Requested every pair")
+            override fun captionDirections(target: String): Set<TranslationDirection> {
+                requests++
+                prepared.complete(target)
+                return setOf(TranslationDirection("en", target))
+            }
+            override suspend fun translate(text: String, direction: TranslationDirection) = "ok"
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val emitted = Channel<Long>(2)
+        val bridge = CaptionTranslationBridge(this, "ar", { translator }, { id, _, _ -> emitted.trySend(id) }, {})
+        try {
+            assertEquals("ar", withTimeout(3000) { prepared.await() })
+            repeat(2) {
+                assertTrue(bridge.offer(it.toLong(), "test", "en"))
+                assertEquals(it.toLong(), withTimeout(3000) { emitted.receive() })
+            }
+            assertEquals(1, requests)
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     @Test fun repeatsKeepIdsAndResetForgetsThePreviousTimeline() = runBlocking {
         for (reuse in listOf(true, false)) {
             val fake = Fake().apply { release.complete(Unit) }
@@ -263,8 +318,7 @@ class CaptionTranslationBridgeTest {
         val fake = Fake()
         val bridge = CaptionTranslationBridge(this, "ar", {
             releaseLoad.await(); fake
-        }, { _, _, _ -> }, {}, clock = now::get, progress = progress::add,
-            timing = { _, stages -> result.complete(stages) })
+        }, { _, _, stages -> result.complete(stages) }, {}, clock = now::get, progress = progress::add)
         try {
             bridge.offer(5, "hello", "ru")
             now.set(50); releaseLoad.complete(Unit)

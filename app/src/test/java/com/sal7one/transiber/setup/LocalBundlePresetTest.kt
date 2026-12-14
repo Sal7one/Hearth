@@ -77,9 +77,53 @@ class LocalBundlePresetTest {
         assertNull(LocalBundlePresets.create(LocalBundleKind.QUICKMT_TRANSLATION, "en", "ja", supportsCt2 = true))
     }
 
+    @Test fun translatedCaptionsUseQuickMtWithOptionalDiarization() {
+        for ((source, target) in listOf("en" to "ar", "ar" to "en")) {
+            val options = LocalBundlePresets.choices(true, source, target, false, true)
+            val balanced = options.first()
+            val speakers = options.single { it.kind == LocalBundleKind.SPEAKER_TRANSLATION }
+            assertEquals(LocalBundleKind.BALANCED_TRANSLATION, balanced.kind)
+            assertEquals("ct2-quickmt-$source-$target", balanced.translatorId)
+            assertEquals(balanced.translatorId, speakers.translatorId)
+            assertEquals(SpeechProfile.COHERE_NEMOTRON_SPEAKERS, speakers.speech?.profile)
+            val group = checkNotNull(speakers.speech?.components)
+            assertEquals(2, speakers.speechDownloadIds.size)
+            assertEquals(group.parts.map { it.id }, speakers.speechDownloadIds)
+            assertEquals(listOf(balanced.speech?.id), balanced.speechDownloadIds)
+            assertEquals(SpeechProfile.COHERE_TRANSCRIBE_2_NANO, balanced.speech?.profile)
+            assertTrue(options.none { it.translatorId?.contains("jisr") == true })
+            for (bundle in listOf(speakers, balanced)) {
+                val speech = checkNotNull(bundle.speech)
+                val model = checkNotNull(Ct2Catalog.find(checkNotNull(bundle.translatorId)))
+                assertEquals(speech.bytes + (model.archive?.bytes ?: model.bytes), bundle.downloadBytes)
+                assertTrue(model.supports(source, target))
+                PortableSetupCatalog.validateSpeech(checkNotNull(bundle.setup.speech))
+            }
+            val typed = LocalBundlePresets.choices(true, source, target, true, true)
+            assertTrue(typed.all { it.speech == null && it.setup.voice == null })
+            assertEquals(typed.size, typed.distinctBy { it.translatorId }.size)
+            assertEquals(balanced.translatorId, typed.first().translatorId)
+            assertTrue(LocalBundlePresets.choices(true, source, target, false, false).none {
+                it.translatorId?.startsWith("ct2-") == true
+            })
+        }
+    }
+
+    @Test fun multilingualPresetsCheckSpeechCoverageIndependently() {
+        val ru = LocalBundlePresets.choices(true, "ru", "ar", false, true).first()
+        assertEquals("ct2-small100-int8", ru.translatorId)
+        assertEquals(SpeechProfile.NEMOTRON_3_5_ASR_0_6B, ru.speech?.profile)
+        val fr = LocalBundlePresets.choices(true, "fr", "ar", false, true).first()
+        assertEquals(SpeechProfile.COHERE_TRANSCRIBE_2_NANO, fr.speech?.profile)
+        assertTrue(LocalBundlePresets.choices(true, "en", "en", false, true).isEmpty())
+        assertTrue(LocalBundlePresets.choices(true, "en", "zz", false, true).isEmpty())
+        assertTrue(LocalBundlePresets.choices(true, "ja", "en", false, true).none { it.kind == LocalBundleKind.SPEAKER_TRANSLATION })
+    }
+
     @Test fun everyRecipeRetainsAnImmutableCatalogReferenceAcrossJsonExport() {
         for (kind in LocalBundleKind.entries) {
-            val bundle = checkNotNull(LocalBundlePresets.create(kind, "en", "ar", supportsCt2 = true))
+            val source = if (kind == LocalBundleKind.MULTILINGUAL_TRANSLATION) "ru" else "en"
+            val bundle = checkNotNull(LocalBundlePresets.create(kind, source, "ar", supportsCt2 = true))
             val speech = checkNotNull(bundle.setup.speech)
             val artifact = checkNotNull(SpeechArtifactCatalog.find(checkNotNull(speech.model.catalogId)))
             assertEquals(artifact.family, speech.model.family)

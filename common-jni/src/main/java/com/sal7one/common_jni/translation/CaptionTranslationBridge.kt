@@ -16,13 +16,12 @@ class CaptionTranslationBridge(
     scope: CoroutineScope,
     private val target: String,
     private val open: suspend () -> CancellableTextTranslator,
-    private val result: (Long, String, Long) -> Unit,
+    private val result: (Long, String, TranslationTiming) -> Unit,
     private val notice: (String?) -> Unit,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     capacity: Int = 3,
     private val maxAgeMs: Long = 20_000,
     private val progress: (String) -> Unit = {},
-    private val timing: (Long, TranslationTiming) -> Unit = { _, _ -> },
     reuseLocalTranslations: Boolean = false,
 ) : AutoCloseable {
     private val recent = if (reuseLocalTranslations) CaptionTranslations() else null
@@ -40,9 +39,14 @@ class CaptionTranslationBridge(
             // Prepare once, before the first final, instead of repeatedly hashing/loading
             // large weights on the critical path of each failed caption.
             progress("Preparing translator · CC continues")
+            val to = TranslationLanguages.normalize(target)
+            val active: CancellableTextTranslator
+            val directions: Set<TranslationDirection>
             try {
-                translator = withContext(NonCancellable) { open() }
+                active = withContext(NonCancellable) { open() }
+                translator = active
                 if (closed.get() || !isActive) return@launch
+                directions = active.captionDirections(to)
                 progress("Translator ready · waiting for a completed caption")
             } catch (e: CancellationException) { throw e }
             catch (e: LinkageError) { if (!closed.get()) notice(e.toString()); return@launch }
@@ -54,23 +58,26 @@ class CaptionTranslationBridge(
                 var completed = false
                 try {
                     check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation queue is behind; this line stays CC only" }
-                    val active = checkNotNull(translator)
-                    val to = TranslationLanguages.normalize(target)
-                    val source = TranslationSourceEvidence.resolve(request.source, request.text, to, active.directions)
+                    val source = TranslationSourceEvidence.resolve(request.source, request.text, to, directions)
                     check(source != null) {
                         "Source language is unknown or mixed. Choose the spoken language to enable local translation; CC continues"
                     }
                     if (source == to) { publish(request) { notice(null) }; continue }
                     if (closed.get() || !isActive) break
                     val direction = TranslationDirection(source, to)
-                    check(direction in active.directions) { "${active.id} does not support $source → $to; CC continues" }
+                    check(direction in directions) { "${active.id} does not support $source → $to; CC continues" }
                     if (!isCurrent(request)) continue
+                    if (active.id.startsWith("ct2-jisr-")) {
+                        check(!TranslationSourceEvidence.outsideJisrScripts(request.text)) {
+                            "Jisr supports English and Arabic. This line uses another script. See original captions."
+                        }
+                    }
                     val startedAt = clock()
-                    publish(request) { progress("Translating ${source} → $to · CC continues") }
                     val cached = synchronized(lock) {
                         if (closed.get() || request.generation != generation) null else recent?.lookup(request.text, source)
                     }
                     if (!isCurrent(request)) continue
+                    if (cached == null) publish(request) { progress("Translating ${source} → $to · CC continues") }
                     val text = cached ?: active.translate(request.text, direction)
                     check(text.isNotBlank()) { "${active.id} returned empty translation" }
                     check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation arrived too late; this line stays CC only" }
@@ -81,8 +88,7 @@ class CaptionTranslationBridge(
                             inferenceMs = (clock() - startedAt).coerceAtLeast(0),
                         )
                         if (cached == null) recent?.remember(request.text, source, text)
-                        result(request.id, text, stages.totalMs)
-                        timing(request.id, stages)
+                        result(request.id, text, stages)
                         notice(null)
                         completed = true
                     }

@@ -974,4 +974,5 @@
     <string name="ui_speaker_live_settings_note">Voice and TTS loudness apply to new spoken lines. Compatible media apps may lower their audio while TTS speaks.</string>
     <string name="service_silence_voice_7c1e9">Silence voice</string>
     <string name="service_controls_f3d21">Controls</string>
+    <string name="caption_infer_speaker_names">Suggest speaker names from spoken introductions (English or Arabic)</string>
 </resources>
