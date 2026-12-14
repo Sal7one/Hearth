@@ -17,7 +17,11 @@ interface NetworkCaptionTranslator : CancellableTextTranslator
 private const val NETWORK_CAPTION_BUDGET_MS = 4_000L
 private const val DRAFT_ID = Long.MIN_VALUE
 
-/** Bounded second stage. Final captions take precedence over opportunistic local drafts. */
+/**
+ * Bounded second stage. Final captions take precedence over opportunistic local drafts.
+ * It never blocks ASR, guesses a missing language, or publishes stale work; an auto-source
+ * provider may detect the missing language itself while local routes still require an explicit source.
+ */
 class CaptionTranslationBridge(
     scope: CoroutineScope,
     private val target: String,
@@ -113,7 +117,7 @@ class CaptionTranslationBridge(
                         continue
                     }
                     val source = TranslationSourceEvidence.resolve(request.source, request.text, to, directions)
-                    check(source != null) {
+                    check(source != null || active.supportsAutoSource) {
                         "Source language is unknown or mixed. Choose the spoken language to enable local translation; CC continues"
                     }
                     if (source == to) {
@@ -130,8 +134,11 @@ class CaptionTranslationBridge(
                         continue
                     }
                     if (closed.get() || !isActive) break
-                    val direction = TranslationDirection(source, to)
-                    check(direction in directions) { "${active.id} does not support $source → $to; CC continues" }
+                    val direction = source?.let {
+                        TranslationDirection(it, to).also { direction ->
+                            check(direction in directions) { "${active.id} does not support $it → $to; CC continues" }
+                        }
+                    }
                     if (!isCurrent(request)) continue
                     if (active.id.startsWith("ct2-jisr-")) {
                         check(!TranslationSourceEvidence.outsideJisrScripts(request.text)) {
@@ -139,14 +146,16 @@ class CaptionTranslationBridge(
                         }
                     }
                     val startedAt = clock()
+                    // An auto-source provider has no source code to key a cache on; only local routes use it.
                     val cached = synchronized(lock) {
-                        if (isCurrent(request)) recent?.lookup(request.text, source) else null
+                        if (isCurrent(request) && source != null) recent?.lookup(request.text, source) else null
                     }
                     if (!isCurrent(request)) continue
-                    if (cached == null) publishStatus(request) { progress("Translating ${source} → $to · CC continues") }
+                    if (cached == null) publishStatus(request) { progress("Translating ${source ?: "auto"} → $to · CC continues") }
                     val text = cached ?: if (network) {
                         translateNetwork(active, request, direction, budgetMs - (clock() - since))
-                    } else active.translate(request.text, direction)
+                    } else if (direction == null) active.translateAuto(request.text, to)
+                        else active.translate(request.text, direction)
                     check(text.isNotBlank()) { "${active.id} returned empty translation" }
                     check(clock() - since < budgetMs) { "Translation arrived too late. This line stays CC only." }
                     if (isActive) publish(request) {
@@ -157,7 +166,7 @@ class CaptionTranslationBridge(
                         )
                         // A confirmed line may exactly match the draft already on screen.
                         // This bounded cache belongs to one local model, target and timeline.
-                        if (!network && cached == null) recent?.remember(request.text, source, text)
+                        if (!network && cached == null && source != null) recent?.remember(request.text, source, text)
                         pending.remove(request.id)
                         running = null
                         request.deliver(request.id, text, stages)
@@ -204,7 +213,7 @@ class CaptionTranslationBridge(
         }
     }
     private suspend fun translateNetwork(
-        active: CancellableTextTranslator, request: Request, direction: TranslationDirection, remainingMs: Long,
+        active: CancellableTextTranslator, request: Request, direction: TranslationDirection?, remainingMs: Long,
     ): String = withTimeoutOrNull(remainingMs) {
         // The timeout owns a child job. Register it before starting HTTP so reset cannot miss it.
         synchronized(lock) {
@@ -213,7 +222,7 @@ class CaptionTranslationBridge(
         }
         try {
             ensureActive()
-            active.translate(request.text, direction)
+            if (direction == null) active.translateAuto(request.text, target) else active.translate(request.text, direction)
         } finally {
             synchronized(lock) { networkRequest = null }
         }

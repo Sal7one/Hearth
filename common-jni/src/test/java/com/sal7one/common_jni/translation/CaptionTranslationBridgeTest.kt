@@ -396,6 +396,31 @@ class CaptionTranslationBridgeTest {
         withTimeout(3000) { ready.await() }; bridge.close(); bridge.awaitClosed()
         assertEquals(0, fake.calls); assertTrue(errors.any { "unknown or mixed" in it }); assertTrue(errors.any { "ja → ar" in it })
     }
+    @Test fun autoCapableTranslatorReceivesUnknownSourceWithoutGuessing() = runBlocking {
+        val autoCall = CompletableDeferred<Pair<String, String>>()
+        val output = CompletableDeferred<String>()
+        val translator = object : CancellableTextTranslator {
+            override val id = "provider-auto"
+            override val directions = emptySet<TranslationDirection>()
+            override val supportsAutoSource = true
+            override suspend fun translate(text: String, direction: TranslationDirection): String =
+                throw AssertionError("Explicit translation was not expected")
+            override suspend fun translateAuto(text: String, target: String): String {
+                autoCall.complete(text to target)
+                return "translated:$text"
+            }
+            override fun cancel() {}
+            override fun close() {}
+        }
+        val bridge = CaptionTranslationBridge(this, "ar", { translator },
+            { _, text, _ -> output.complete(text) }, { error -> if (error != null) fail(error) })
+        try {
+            assertTrue(bridge.offer(23, "Bonjour", null))
+            assertEquals("Bonjour" to "ar", withTimeout(3000) { autoCall.await() })
+            assertEquals("translated:Bonjour", withTimeout(3000) { output.await() })
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     @Test fun missingNemotronLanguageCanStillTranslateCyrillicThroughTheSelectedRoute() = runBlocking {
         val fake = Fake().apply { release.complete(Unit) }
         val translated = CompletableDeferred<Long>()

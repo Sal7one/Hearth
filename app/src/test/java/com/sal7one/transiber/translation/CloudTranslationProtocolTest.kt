@@ -229,6 +229,36 @@ class CloudTranslationProtocolTest {
         assertFalse(connection(TextTranslationProvider.GOOGLE).toString().contains("test-secret"))
     }
 
+    @Test fun autoSourceRequestUsesEachProvidersDetectionFormat() {
+        val caps = CloudTranslationLanguages(mapOf("fr" to "fr", "en" to "en"), mapOf("en" to "en", "ar" to "ar"))
+        // Every built-in cloud provider detects the source itself; local routes cannot.
+        assertTrue(TextTranslationProvider.entries.all { it.autoSource })
+
+        val googleAuto = CloudTranslationProtocol.translateAutoRequest(connection(TextTranslationProvider.GOOGLE), "Bonjour", "en", caps)
+        assertFalse(JSONObject(body(googleAuto)).has("source"))
+        assertEquals("en", JSONObject(body(googleAuto)).getString("target"))
+        assertEquals("fr", JSONObject(body(CloudTranslationProtocol.translateRequest(
+            connection(TextTranslationProvider.GOOGLE), "Bonjour", "fr", "en", caps))).getString("source"))
+
+        val azureAuto = CloudTranslationProtocol.translateAutoRequest(connection(TextTranslationProvider.AZURE), "Bonjour", "en", caps)
+        assertNull(azureAuto.url.queryParameter("from"))
+        assertEquals("en", azureAuto.url.queryParameter("to"))
+        assertEquals("fr", CloudTranslationProtocol.translateRequest(
+            connection(TextTranslationProvider.AZURE), "Bonjour", "fr", "en", caps).url.queryParameter("from"))
+
+        val deeplAuto = CloudTranslationProtocol.translateAutoRequest(connection(TextTranslationProvider.DEEPL), "Bonjour", "en", caps)
+        assertFalse(JSONObject(body(deeplAuto)).has("source_lang"))
+        assertEquals("en", JSONObject(body(deeplAuto)).getString("target_lang"))
+        assertEquals("fr", JSONObject(body(CloudTranslationProtocol.translateRequest(
+            connection(TextTranslationProvider.DEEPL), "Bonjour", "fr", "en", caps))).getString("source_lang"))
+
+        val libreAuto = CloudTranslationProtocol.translateAutoRequest(connection(TextTranslationProvider.LIBRETRANSLATE), "Bonjour", "en", caps)
+        assertEquals("auto", JSONObject(body(libreAuto)).getString("source"))
+        assertEquals("en", JSONObject(body(libreAuto)).getString("target"))
+        assertEquals("fr", JSONObject(body(CloudTranslationProtocol.translateRequest(
+            connection(TextTranslationProvider.LIBRETRANSLATE), "Bonjour", "fr", "en", caps))).getString("source"))
+    }
+
     @Test fun languageDiscoveryAndKeysAreScopedToTheExactApiRoot() {
         for(provider in TextTranslationProvider.entries) {
             assertTrue(CloudTranslationProtocol.sameEndpoint(provider,"https://translation.example/v2/","https://translation.example/v2"))

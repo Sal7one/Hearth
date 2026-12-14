@@ -98,8 +98,19 @@ internal class CloudTextTranslator(
         languages.sourceLanguages.mapNotNullTo(mutableSetOf()) { source ->
             if (languages.hasPair(source, target)) TranslationDirection(source, target) else null
         }
+    override val supportsAutoSource: Boolean get() = connection.provider.autoSource
     override suspend fun translate(text: String, direction: TranslationDirection): String {
         return translateTexts(listOf(text), direction).single().also {
+            if (it.isBlank()) throw EmptyTranslationOutputException("${connection.provider.label} returned empty translation")
+        }
+    }
+
+    /** The provider detects the source itself; no direction is invented or cached under a guessed code. */
+    override suspend fun translateAuto(text: String, target: String): String {
+        val request = CloudTranslationProtocol.translateAutoRequest(connection, text, target, languages)
+        return executeTranslation(request) { raw ->
+            CloudTranslationProtocol.parseTranslationTexts(connection.provider, raw, 1, requireText = true)
+        }.single().also {
             if (it.isBlank()) throw EmptyTranslationOutputException("${connection.provider.label} returned empty translation")
         }
     }

@@ -14,9 +14,11 @@ internal suspend fun checkTranslationSetup(context: Context, localId: String, pr
         val provider = ConversationTranslationSettings.provider(providerId) ?: error("Unknown translation provider: $providerId")
         val connection = ConversationTranslationSettings.connection(context, provider)
         val languages = ConversationTranslationSettings.capabilities(context, provider) ?: error("Check ${provider.label} languages in Translation settings first.")
+        if (!knownSource) check(provider.autoSource) { "Choose a spoken language; ${provider.label} cannot detect it for translation." }
         check(target in languages.targetLanguages && (!knownSource || languages.supports(source, target))) { "${provider.label} does not support $source → $target." }
         // Validate the real request contract without sending text or testing billing.
-        CloudTranslationProtocol.translateRequest(connection, "Setup check", if (knownSource) source else languages.sourceLanguages.first { languages.supports(it, target) }, target)
+        if (knownSource) CloudTranslationProtocol.translateRequest(connection, "Setup check", source, target, languages)
+        else CloudTranslationProtocol.translateAutoRequest(connection, "Setup check", target, languages)
         return "${provider.label} · saved connection and supported languages"
     }
     com.sal7one.transiber.runtime.LocalModelPolicy.requireAllowed(context, "translation")
