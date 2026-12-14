@@ -7,33 +7,25 @@
 Hearth captions speech, translates text on screen and reads text aloud. Run each
 step on your device or connect your own cloud or self-hosted service.
 
-[Download](#download) · [Android RC4](#android-0305-rc4) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
+[Download](#download) · [Android 0.30.5](#android-0305) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download
 
-**Try [Android 0.30.5 RC4](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5-rc.4)** for eight-speaker captions, faster English ↔ Arabic translation and live video subtitles.
+**[Android 0.30.5 · build 124](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5)** adds captions for up to eight speakers, faster local English ↔ Arabic translation and a live subtitle mode for videos.
 
-[Play ARM64 APK](https://github.com/Sal7one/Hearth/releases/download/v0.30.5-rc.4/hearth-0.30.5-rc.4-play-arm64-v8a-qa.apk) ·
-[FOSS ARM64 APK](https://github.com/Sal7one/Hearth/releases/download/v0.30.5-rc.4/hearth-0.30.5-rc.4-foss-arm64-v8a-qa.apk) ·
-[Eight presets](https://github.com/Sal7one/Hearth/releases/download/v0.30.5-rc.4/hearth-0.30.5-rc.4-presets.zip) ·
-[All ten APKs](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5-rc.4) ·
-[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.30.5-rc.4/SHA256SUMS)
-
-RC4 is a debug-signed QA prerelease. Choose **Play** for in-app model downloads
-or **FOSS** for offline imports. The new local speech and QuickMT models need
-an ARM64 phone or tablet. If you prefer the current stable Android build,
-choose 0.30.4 below.
+Choose **Play** for model downloads or **FOSS** for offline imports.
+The new Cohere, Nemotron and QuickMT models require ARM64.
 
 | Edition | Download |
 | --- | --- |
-| **Android · most phones** | **[Play ARM64 · 0.30.4](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-0.30.4-play-arm64-v8a-qa.apk)** |
-| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-0.30.4-foss-arm64-v8a-qa.apk) |
-| Android · other CPUs / TV | [All individual APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.4) |
+| **Android · most phones** | **[Play ARM64 · 0.30.5](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-play-arm64-v8a-qa.apk)** |
+| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-foss-arm64-v8a-qa.apk) |
+| Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5) |
 | **Mac · Apple silicon** | **[Desktop 1.0.7 DMG](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-1.0.7-macos-arm64.dmg)** |
 | **Windows · x64** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
 | Browser companion | [Website text extension](https://github.com/Sal7one/Hearth/releases/download/v0.30.0-rc.8/hearth-browser-extension-0.1.0.zip) · [setup](integrations/browser-extension/README.md) |
 
-- **Android** 9+. Device audio capture needs Android 10+. The APKs are QA builds for
+- **Android** 9+. Device audio capture needs Android 10+. The APKs are debug-signed QA builds for
   sideloading. Play and FOSS share `com.sal7one.transiber.qa`, so either replaces the other.
   **Install updates over the app** to keep your models and settings. Model weights download
   separately. [Choosing, installing and checking an APK](docs/installing-qa.md).
@@ -45,7 +37,11 @@ choose 0.30.4 below.
   runs Nemotron on an NVIDIA RTX 30-series or newer GPU with only the driver installed.
   [What was verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
 
-## Android 0.30.5 RC4
+## Android 0.30.5
+
+If you use Cohere, check **Spoken language (CC)** before you start. Hearth
+keeps a supported language when you switch models and replaces a saved
+**Auto** setting with an explicit language. You can change it in the overlay.
 
 | What you want to do | Where to start |
 | --- | --- |
@@ -63,7 +59,9 @@ median translation time fell from 254 to 89 ms for English → Arabic and from
 In the eight-speaker replay, one mixed-script caption reached the translation
 limit. Keep the original visible when wording, numbers or times matter.
 
-[RC4 notes and limitations](docs/releases/0.30.5-rc.4.md) ·
+[Release notes](docs/releases/0.30.5.md) ·
+[Download eight presets](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-presets.zip) ·
+[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/SHA256SUMS) ·
 [Speaker models](docs/models/cohere-nemotron.md) ·
 [Live subtitle setup](docs/screen-reading.md#save-a-live-subtitle-area)
 
@@ -115,7 +113,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 
 | Use Hearth for | Guide |
 | --- | --- |
-| Local transcription and up to eight numbered speakers | [Cohere Transcribe 2 and Nemotron 3](docs/models/cohere-nemotron.md) · Android ARM64 RC4 and Apple silicon source builds |
+| Local transcription and up to eight numbered speakers | [Cohere Transcribe 2 and Nemotron 3](docs/models/cohere-nemotron.md) · Android ARM64 and Apple silicon source builds |
 | Live captions, overlays and saved text | [Easy setup](docs/easy-setup.md) · [Quick access](docs/quick-settings.md) · [Caption history](docs/caption-history.md) |
 | Websites, apps, images and manga | [Screen translation](docs/screen-reading.md) · [Camera OCR](docs/camera-ocr.md) |
 | Local models and cloud / self-hosted services | [Models and sources](docs/model-sources.md) · [Translation choices](docs/translation-choices.md) · [Voices](docs/voices.md) |

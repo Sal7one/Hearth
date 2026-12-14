@@ -1,10 +1,9 @@
 # Installing Hearth on Android
 
-Choose the [stable Android release](https://github.com/Sal7one/Hearth/releases/latest)
-or [0.30.5 RC4](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5-rc.4)
-for the new speaker, translation and subtitle features. Both releases use
-the same QA app ID. RC4 has a higher version code, so Android may prevent
-an in-place downgrade to 0.30.4.
+[Download Hearth 0.30.5 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5).
+Build 124 updates both 0.30.4 and 0.30.5 RC4 in place. Android may block a
+downgrade to an earlier build.
+
 Choose **Play ARM64 APK** for most recent phones, including the Galaxy S25 Ultra and
 S22 Ultra. Choose the Play universal APK from **Assets** for a supported TV or if
 you are unsure which CPU your device uses. For a fully offline phone installation,
