@@ -48,6 +48,20 @@ public:
         }
     }
     
+    RingBuffer(const RingBuffer&) = default;
+    RingBuffer& operator=(const RingBuffer&) = default;
+
+    // The indices belong to the storage. Moving the vector alone leaves a
+    // non-empty logical range backed by an empty allocation.
+    RingBuffer(RingBuffer&& other) noexcept { swapState(other); }
+    RingBuffer& operator=(RingBuffer&& other) noexcept {
+        if (this != &other) {
+            RingBuffer incoming(std::move(other));
+            swapState(incoming);
+        }
+        return *this;
+    }
+
     /**
      * Reserve capacity (rounds up to power of two).
      */
@@ -141,6 +155,7 @@ public:
         size_t firstChunk = std::min(count, buffer_.size() - head_);
         
         if (dest) {
+            requireExternalDestination(dest);
             std::memcpy(dest, &buffer_[head_], firstChunk * sizeof(T));
             if (count > firstChunk) {
                 std::memcpy(dest + firstChunk, &buffer_[0], (count - firstChunk) * sizeof(T));
@@ -169,6 +184,7 @@ public:
         count = std::min(count, size_);
         if (count == 0) return 0;
         if (!dest) throw std::invalid_argument("RingBuffer peek destination is null");
+        requireExternalDestination(dest);
         
         size_t firstChunk = std::min(count, buffer_.size() - head_);
         std::memcpy(dest, &buffer_[head_], firstChunk * sizeof(T));
@@ -214,6 +230,24 @@ public:
     
     const T& operator[](size_t index) const {
         return buffer_[(head_ + index) & mask_];
+    }
+
+private:
+    void swapState(RingBuffer& other) noexcept {
+        buffer_.swap(other.buffer_);
+        std::swap(head_, other.head_);
+        std::swap(size_, other.size_);
+        std::swap(mask_, other.mask_);
+    }
+
+    // An output into our own storage could overlap either wrapped copy and
+    // overwrite unread samples. Reject it before changing the read position.
+    void requireExternalDestination(const T* dest) const {
+        const auto start = reinterpret_cast<std::uintptr_t>(buffer_.data());
+        const auto address = reinterpret_cast<std::uintptr_t>(dest);
+        if (address >= start && address - start < buffer_.size() * sizeof(T)) {
+            throw std::invalid_argument("RingBuffer output points into ring storage");
+        }
     }
 
 protected:
@@ -297,11 +331,12 @@ public:
             if (absVal > maxVal) maxVal = absVal;
         }
         
-        if (maxVal < minPeak || maxVal >= targetPeak) {
+        if (maxVal == 0.0f || maxVal < minPeak || maxVal >= targetPeak) {
             return 1.0f;
         }
         
         float gain = targetPeak / maxVal;
+        if (!std::isfinite(gain)) return 1.0f;
         
         for (size_t i = 0; i < count; ++i) {
             (*this)[startIdx + i] *= gain;

@@ -9,6 +9,36 @@
 #include <vector>
 
 int main() {
+    {
+        stt::RingBuffer<int> source(4);
+        source.push_back(std::vector<int>{1, 2, 3, 4});
+        source.discard_front(3);
+        source.push_back(std::vector<int>{5, 6});
+        stt::RingBuffer<int> moved(std::move(source));
+        assert(source.empty() && source.capacity() == 0);
+        source.push_back(std::vector<int>{42});
+        assert(source[0] == 42);
+        source = std::move(moved);
+        assert(moved.empty() && moved.capacity() == 0);
+        const std::vector<int> expected{4, 5, 6};
+        assert(source.toVector() == expected);
+        auto copy = source;
+        copy.discard_front(1);
+        assert(source.toVector() == expected && copy.size() == 2);
+        for (bool pop : {false, true}) {
+            bool rejected = false;
+            try {
+                if (pop) source.pop_front(&source[1], 3);
+                else source.peek_front(&source[1], 3);
+            } catch (const std::invalid_argument&) { rejected = true; }
+            assert(rejected && source.toVector() == expected);
+        }
+        stt::AudioRingBuffer audio;
+        audio.padToSize(5);
+        assert(audio.normalizeLastN(5, .9f, 0.f) == 1.f);
+        assert(audio.toVector() == std::vector<float>(5, 0.f));
+    }
+
     stt::RingBuffer<int> ring;
     ring.push_back(nullptr, 0);
     ring.push_back(std::vector<int>{});

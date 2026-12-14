@@ -559,6 +559,19 @@ copies wrapped content into one new allocation. Appending its own contiguous
 region is safe when growth or wrap would invalidate the source. The direct
 `ring_buffer_test.cpp` compares 10,000 deterministic push/pop operations with
 a deque and covers empty input, wrap, growth, self-aliasing and overflow.
+After a move, the source ring is empty and can accept new samples. Read into
+external memory. Writing into the ring during a peek or pop is rejected before
+the read position changes. A silent tail stays silent at a zero minimum peak.
+
+The `JobSystem` range helpers wait for accepted jobs before reporting an item
+copy or submission failure. This protects references captured by earlier work.
+`job_future_test.cpp` checks a throwing copy and the normal parallel error path.
+
+The VAD JNI entry points distinguish empty audio from invalid input, stale
+handles and processing failures. The batch and streaming calls use the read-only
+short-array guard and release it on every C++ exit. The byte, short and float
+guards skip length queries if acquisition fails. `jni_helper_test.cpp` exercises
+real detector calls with checked JNI enabled.
 
 `LifecycleGate` is held by Whisper, Vosk and ONNX engine operations while a
 reset or teardown excludes new work. `lifecycle_gate_test.cpp` directly checks

@@ -205,9 +205,11 @@ void VadDetector::processWindowF32(const float* s, int n) {
 std::vector<VadSegment> VadDetector::process(const int16_t* samples, int count) {
     segments_.clear();
     reset();
-    for (int i = 0; i < count; i += windowSamples_) {
+    for (int i = 0; i < count; ) {
         const int n = std::min(windowSamples_, count - i);
-        processWindowI16(samples + i, n);
+        const auto* window = samples + i;
+        i += n;
+        processWindowI16(window, n);
     }
     if (inSpeech_) {
         VadSegment seg;
@@ -223,9 +225,11 @@ std::vector<VadSegment> VadDetector::process(const int16_t* samples, int count) 
 std::vector<VadSegment> VadDetector::process(const float* samples, int count) {
     segments_.clear();
     reset();
-    for (int i = 0; i < count; i += windowSamples_) {
+    for (int i = 0; i < count; ) {
         const int n = std::min(windowSamples_, count - i);
-        processWindowF32(samples + i, n);
+        const auto* window = samples + i;
+        i += n;
+        processWindowF32(window, n);
     }
     if (inSpeech_) {
         VadSegment seg;
@@ -239,16 +243,20 @@ std::vector<VadSegment> VadDetector::process(const float* samples, int count) {
 }
 
 void VadDetector::pushAudio(const int16_t* samples, int count) {
-    for (int i = 0; i < count; i += windowSamples_) {
+    for (int i = 0; i < count; ) {
         const int n = std::min(windowSamples_, count - i);
-        processWindowI16(samples + i, n);
+        const auto* window = samples + i;
+        i += n;
+        processWindowI16(window, n);
     }
 }
 
 void VadDetector::pushAudio(const float* samples, int count) {
-    for (int i = 0; i < count; i += windowSamples_) {
+    for (int i = 0; i < count; ) {
         const int n = std::min(windowSamples_, count - i);
-        processWindowF32(samples + i, n);
+        const auto* window = samples + i;
+        i += n;
+        processWindowF32(window, n);
     }
 }
 

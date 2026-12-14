@@ -119,6 +119,39 @@ int main() {
         CHECK(result.code == ErrorCode::INVALID_STATE);
     }
 
+    // Iterating a range can fail after earlier work was accepted. Keep
+    // references alive until that work finishes, preserving the copy error.
+    {
+        struct Item {
+            explicit Item(bool fail) : fail(fail) {}
+            Item(const Item& item) : fail(item.fail) {
+                if (fail) throw std::runtime_error("item copy");
+            }
+            bool fail;
+        };
+        Item items[] = {Item(false), Item(true)};
+        std::atomic<bool> done{false};
+        bool rejected = false;
+        try {
+            stt::parallelFor(std::begin(items), std::end(items), [&](const Item&) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+                done = true;
+                throw std::logic_error("worker error");
+            });
+        } catch (const std::runtime_error& e) { rejected = std::string(e.what()) == "item copy"; }
+        CHECK(rejected && done.load());
+        JobSystem::getInstance().waitAll();
+        std::atomic<int> count{0};
+        bool failed = false;
+        try {
+            stt::parallelForIndex(8, [&](std::size_t index) {
+                ++count;
+                if (index == 0) throw std::runtime_error("first");
+            });
+        } catch (const std::runtime_error& e) { failed = std::string(e.what()) == "first"; }
+        CHECK(failed && count.load() == 8);
+    }
+
     pool.shutdown();
 
     if (failures == 0) {

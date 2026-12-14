@@ -306,6 +306,33 @@ inline void waitForJobFutures(std::vector<std::future<void>>& futures) {
     if (firstError) std::rethrow_exception(firstError);
 }
 
+// A caller may capture stack references. If copying an item or allocating the
+// next task throws, all accepted tasks must finish before unwinding past them.
+class ParallelJobs {
+public:
+    explicit ParallelJobs(JobSystem& jobs) : jobs_(jobs) {}
+    void reserve(std::size_t count) { futures_.reserve(count); }
+
+    void submit(std::function<void()> task) {
+        // Allocate the slot before scheduling. Moving a future into it is noexcept.
+        futures_.emplace_back();
+        futures_.back() = jobs_.submitWithResult<void>(std::move(task));
+    }
+
+    ~ParallelJobs() {
+        for (auto& future : futures_) if (future.valid()) future.wait();
+    }
+
+    void finish() {
+        waitForJobFutures(futures_);
+        futures_.clear();
+    }
+
+private:
+    JobSystem& jobs_;
+    std::vector<std::future<void>> futures_;
+};
+
 } // namespace detail
 
 /**
@@ -317,12 +344,11 @@ void parallelFor(Iterator begin, Iterator end, Func func) {
     if (begin == end) return;
     auto& jobs = JobSystem::getInstance();
     auto sharedFunc = std::make_shared<std::decay_t<Func>>(std::move(func));
-    std::vector<std::future<void>> futures;
+    detail::ParallelJobs batch(jobs);
     for (auto it = begin; it != end; ++it) {
-        futures.emplace_back(jobs.submitWithResult<void>(
-            [sharedFunc, item = *it]() mutable { std::invoke(*sharedFunc, item); }));
+        batch.submit([sharedFunc, item = *it]() mutable { std::invoke(*sharedFunc, item); });
     }
-    detail::waitForJobFutures(futures);
+    batch.finish();
 }
 
 /** Run indices [0, count) on the shared pool. count == 0 returns immediately. */
@@ -331,13 +357,12 @@ void parallelForIndex(std::size_t count, Func func) {
     if (count == 0) return;
     auto& jobs = JobSystem::getInstance();
     auto sharedFunc = std::make_shared<std::decay_t<Func>>(std::move(func));
-    std::vector<std::future<void>> futures;
-    futures.reserve(count);
+    detail::ParallelJobs batch(jobs);
+    batch.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
-        futures.emplace_back(jobs.submitWithResult<void>(
-            [sharedFunc, i]() mutable { std::invoke(*sharedFunc, i); }));
+        batch.submit([sharedFunc, i]() mutable { std::invoke(*sharedFunc, i); });
     }
-    detail::waitForJobFutures(futures);
+    batch.finish();
 }
 
 } // namespace stt

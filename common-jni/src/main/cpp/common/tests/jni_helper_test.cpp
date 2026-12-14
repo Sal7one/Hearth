@@ -7,6 +7,14 @@
 
 #include "../../jni/jni_helper.h"
 
+extern "C" {
+jlong Java_com_sal7one_common_1jni_core_VadDetector_nativeCreate(
+    JNIEnv*, jobject, jfloat, jfloat, jint, jint, jint, jint);
+jstring Java_com_sal7one_common_1jni_core_VadDetector_nativeProcess(JNIEnv*, jobject, jlong, jshortArray, jint);
+void Java_com_sal7one_common_1jni_core_VadDetector_nativePushAudio(JNIEnv*, jobject, jlong, jshortArray, jint);
+void Java_com_sal7one_common_1jni_core_VadDetector_nativeDestroy(JNIEnv*, jobject, jlong);
+}
+
 static int failures = 0;
 #define CHECK(condition) do { if (!(condition)) { \
     ++failures; std::cerr << "FAIL " << __LINE__ << ": " #condition "\n"; \
@@ -56,6 +64,25 @@ int main(int argc, char** argv) {
     JNIEnv* env = nullptr;
     CHECK(JNI_CreateJavaVM(&vm, reinterpret_cast<void**>(&env), &args) == JNI_OK);
     if (!env) return 1;
+
+    const auto detector = Java_com_sal7one_common_1jni_core_VadDetector_nativeCreate(
+        env, nullptr, -30, -45, 80, 200, 20, 16000);
+    CHECK(detector != 0);
+    auto samples = env->NewShortArray(800);
+    auto result = Java_com_sal7one_common_1jni_core_VadDetector_nativeProcess(env, nullptr, detector, samples, 800);
+    CHECK(result != nullptr && !env->ExceptionCheck());
+    CHECK(jni::JStringGuard(env, result).str() == "[]");
+    env->DeleteLocalRef(result);
+    Java_com_sal7one_common_1jni_core_VadDetector_nativePushAudio(env, nullptr, detector, samples, 0);
+    CHECK(!env->ExceptionCheck());
+    Java_com_sal7one_common_1jni_core_VadDetector_nativePushAudio(env, nullptr, detector, samples, 801);
+    CHECK(takeException(env) == "Invalid VAD sample count");
+    CHECK(!Java_com_sal7one_common_1jni_core_VadDetector_nativeProcess(env, nullptr, detector, nullptr, 1));
+    CHECK(takeException(env) == "Invalid VAD sample count");
+    Java_com_sal7one_common_1jni_core_VadDetector_nativeDestroy(env, nullptr, detector);
+    CHECK(!Java_com_sal7one_common_1jni_core_VadDetector_nativeProcess(env, nullptr, detector, samples, 800));
+    CHECK(takeException(env) == "VAD detector is closed");
+    env->DeleteLocalRef(samples);
 
     jni::throwRuntimeException(env, u8"decode failed: 中文 😀");
     CHECK(takeException(env) == u8"decode failed: 中文 😀");

@@ -94,44 +94,54 @@ JNIEXPORT jstring JNICALL
 Java_com_sal7one_common_1jni_core_VadDetector_nativeProcess(
     JNIEnv* env, jobject, jlong handle, jshortArray samples, jint count
 ) {
+    JNI_TRY_CATCH_BEGIN
     auto vad = vadRegistry().acquireSerialized(handle);
-    if (!vad || !samples || count <= 0) return env->NewStringUTF("[]");
-
-    jsize arrLen = env->GetArrayLength(samples);
-    if (count > arrLen) count = arrLen;
-
-    // Critical array avoids a copy when possible; JNI_ABORT = no write-back.
-    jshort* data = static_cast<jshort*>(env->GetPrimitiveArrayCritical(samples, nullptr));
-    if (!data) return env->NewStringUTF("[]");
-
-    std::vector<VadSegment> segs;
-    try {
-        segs = vad->process(data, count);
-    } catch (...) {
-        env->ReleasePrimitiveArrayCritical(samples, data, JNI_ABORT);
-        return env->NewStringUTF("[]");
+    if (!vad) {
+        jni::throwIllegalStateException(env, "VAD detector is closed");
+        return nullptr;
     }
-    env->ReleasePrimitiveArrayCritical(samples, data, JNI_ABORT);
-
-    return env->NewStringUTF(segmentsToJson(segs).c_str());
+    if (!samples || count < 0 || count > env->GetArrayLength(samples)) {
+        jni::throwIllegalArgumentException(env, "Invalid VAD sample count");
+        return nullptr;
+    }
+    if (count == 0) return env->NewStringUTF("[]");
+    std::vector<VadSegment> segments;
+    {
+        // A long recording must not pin the VM in a critical region while
+        // the detector scans audio and allocates output segments.
+        jni::JShortArrayGuard data(env, samples);
+        if (!data.valid()) {
+            if (!env->ExceptionCheck()) jni::throwRuntimeException(env, "Cannot read VAD audio");
+            return nullptr;
+        }
+        segments = vad->process(data.get(), count);
+    }
+    return jni::utf8ToJString(env, segmentsToJson(segments));
+    JNI_TRY_CATCH_END(env, nullptr)
 }
 
 JNIEXPORT void JNICALL
 Java_com_sal7one_common_1jni_core_VadDetector_nativePushAudio(
     JNIEnv* env, jobject, jlong handle, jshortArray samples, jint count
 ) {
+    JNI_TRY_CATCH_BEGIN
     auto vad = vadRegistry().acquireSerialized(handle);
-    if (!vad || !samples || count <= 0) return;
-
-    jsize arrLen = env->GetArrayLength(samples);
-    if (count > arrLen) count = arrLen;
-
-    jshort* data = static_cast<jshort*>(env->GetPrimitiveArrayCritical(samples, nullptr));
-    if (!data) return;
-    try {
-        vad->pushAudio(data, count);
-    } catch (...) {}
-    env->ReleasePrimitiveArrayCritical(samples, data, JNI_ABORT);
+    if (!vad) {
+        jni::throwIllegalStateException(env, "VAD detector is closed");
+        return;
+    }
+    if (!samples || count < 0 || count > env->GetArrayLength(samples)) {
+        jni::throwIllegalArgumentException(env, "Invalid VAD sample count");
+        return;
+    }
+    if (count == 0) return;
+    jni::JShortArrayGuard data(env, samples);
+    if (!data.valid()) {
+        if (!env->ExceptionCheck()) jni::throwRuntimeException(env, "Cannot read VAD audio");
+        return;
+    }
+    vad->pushAudio(data.get(), count);
+    JNI_TRY_CATCH_END_VOID(env)
 }
 
 JNIEXPORT jstring JNICALL

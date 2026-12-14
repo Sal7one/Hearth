@@ -85,7 +85,7 @@ public:
         : env_(env), arr_(arr), ptr_(nullptr), commit_(commit) {
         if (arr) {
             ptr_ = env->GetByteArrayElements(arr, nullptr);
-            len_ = env->GetArrayLength(arr);
+            if (ptr_) len_ = env->GetArrayLength(arr);
         }
     }
     
@@ -119,7 +119,7 @@ public:
         : env_(env), arr_(arr), ptr_(nullptr), commit_(commit) {
         if (arr) {
             ptr_ = env->GetShortArrayElements(arr, nullptr);
-            len_ = env->GetArrayLength(arr);
+            if (ptr_) len_ = env->GetArrayLength(arr);
         }
     }
     
@@ -153,7 +153,7 @@ public:
         : env_(env), arr_(arr), ptr_(nullptr), commit_(commit) {
         if (arr) {
             ptr_ = env->GetFloatArrayElements(arr, nullptr);
-            len_ = env->GetArrayLength(arr);
+            if (ptr_) len_ = env->GetArrayLength(arr);
         }
     }
     
