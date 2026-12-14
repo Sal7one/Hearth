@@ -2,7 +2,7 @@
   "ctranslate2Revision": "8c8cab2a954810216a45d65c1b8d56839c846e5b",
   "sentencepieceRevision": "17d7580d6407802f85855d2cc9190634e2c95624",
   "huggingFaceTokenizers": "0.22.2; Cargo.lock pins all crate checksums; license inventory packaged",
-  "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "protocol": 2,
   "submodules": [
     "8a494eb1e158ec2050e5f699a504fbc9b896a43b third_party/cpu_features (v0.4.1-122-g8a494eb)",
@@ -16,7 +16,7 @@
     "-b5fe509fd11a925f90d6495176707cc1184eed9d third_party/thrust"
   ],
   "ndk": "27.0.12077973",
-  "backend": "CPU Ruy; two threads; one queued batch; QuickMT FLOAT32; SMaLL INT8_FLOAT32; Jisr FLOAT32/INT8_FLOAT32; greedy; no GPU",
+  "backend": "CPU Ruy; two threads; one queued batch; QuickMT FLOAT32/INT8_FLOAT32; SMaLL INT8_FLOAT32; Jisr FLOAT32/INT8_FLOAT32; greedy; no GPU",
   "androidPatch": "Optional pthread affinity rejected on Android API28; session never requests pinning. Generated build copy only.",
   "sources": {
     "common-jni/src/main/cpp/common/lease_registry.h": "555d0d227579c671a92f594de45ff7b7ee35eb646d4d68a4266758e00eec94bd",
@@ -27,23 +27,23 @@
     "common-jni/src/main/cpp/translation/ct2/byte_bpe.h": "69b4ab48e5d461731819c164bd5b077ba00c59990f6f7265aa3e919ca4b44d0f",
     "common-jni/src/main/cpp/translation/ct2/ct2_desktop.exports": "38a1ab9d3d3e5fab3b0d4aa5776ef82a029f0c5e26a41877d0611714448042d9",
     "common-jni/src/main/cpp/translation/ct2/ct2_jni.cpp": "b8a325132ef18694925a3307d18c8440c69a7e89bfe5590c0f6d48d503103770",
-    "common-jni/src/main/cpp/translation/ct2/ct2_model.h": "cae9551b85322c68b6c94ec47484244c3798337433f42babea91c0d82de1f83a",
+    "common-jni/src/main/cpp/translation/ct2/ct2_model.h": "074c4678dd603870c77ea0bd784aad460e25b94174f783230062113ea4779e5c",
     "common-jni/src/main/cpp/translation/ct2/ct2_smoke.cpp": "414c5beadaaafef895829347c95f17c123dc11fae511e072ddc28ad759cff4d8",
     "common-jni/src/main/cpp/translation/ct2/exports.map": "1efc7d364958477e71a6de5f8ffa014a2961f1799568157e6377b5d201a65ccf",
-    "scripts/translation/ct2/CMakeLists.txt": "c06836ed05e82ca5055516e8333f34ac8623977a792b9064922c78258c9294dd",
-    "scripts/translation/ct2/build-runtime.sh": "55914d82bc3734b401a764a7ae681c3bede6397b89bc3cc6df65c42e5fed437e",
+    "scripts/translation/ct2/CMakeLists.txt": "586ea708763f1f3bfe184a7731877db0eb458038c13f4294acf3909c4c124acb",
+    "scripts/translation/ct2/build-runtime.sh": "cc2b29dcfc20669d331b46604d51a1114a7f9f0c6ff1973c4ced8d5b661a4f6d",
     "scripts/translation/ct2/package.py": "35758c064364a398c89a4f7b4f5cff3d63a04de8a2108f9b20b7b5f6df6fcce1",
     "scripts/translation/ct2/patch-thread-pool.py": "4cd3b5d2079fdb17fce3bee100d8bf7fa8190306fc52610318cf4dcb7ed6e7f6",
     "scripts/translation/ct2/runtime_sources.py": "f27f7f8a3d2d30fc116ce049eab8777709bae10927b63fe50f8e2db21a7b4d97",
-    "scripts/translation/ct2/stage-runtime.py": "3df73a12caaf422e750e00dfeaa7e52ff6046167315b74489f890cd435700d9e",
+    "scripts/translation/ct2/stage-runtime.py": "f2556d3cb2544880cc8d9486f4132bec95768a2e165666bf73e82a0c50ff9525",
     "scripts/translation/jisr/export.py": "aa3750c6a97dd3fbf0fcc4cf6de49c01f7841aa62035a824cb48f9fa815b16d1"
   },
   "binaries": {
     "arm64-v8a": {
       "name": "libtransiber_ct2.so",
-      "bytes": 5301536,
-      "sha256": "abcfa3ab4bec651a6938f0f3353767f2a6d36f88fdf87e91583b72237e109b8a",
-      "sourceSetSha256": "f611dfa026bccada40ace9a8d226d2db02f424789ebd7e29727ab2dfe1fe5790"
+      "bytes": 5201616,
+      "sha256": "7eef9910052891a9d73e125c16a2c896141ae76f53cb6d8b5d5b098060cc6d6b",
+      "sourceSetSha256": "7d39aa3ffa1c3b07beef459a4d0912e2bf7814286260924368604ffa7b90751f"
     }
   }
 }

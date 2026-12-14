@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay fixed English-to-Arabic reading inputs on Hearth's real CT2 host JNI."""
+"""Replay fixed English ↔ Arabic caption and reading inputs on Hearth's real CT2 host JNI."""
 import argparse
 from collections import Counter, defaultdict
 import json
@@ -31,13 +31,15 @@ READING_CASES = {
 }
 
 
-def summarize(raw, cases, passes):
+def summarize(raw, cases, passes, pair="en-ar", precision=False):
     sessions = defaultdict(list)
     for line in raw.splitlines():
         model, index, case, elapsed, status, output = line.split("\t", 5)
         sessions[model].append((int(index), case, float(elapsed), status, output))
     expected = Counter((index, case) for index in range(passes) for case in cases)
-    if set(sessions) != {"ct2-quickmt-en-ar", "ct2-jisr-50m-en-ar-int8"}:
+    models = ({f"ct2-quickmt-{pair}-fp32", f"ct2-quickmt-{pair}-int8"} if precision
+              else {f"ct2-quickmt-{pair}", f"ct2-jisr-50m-{pair}-int8"})
+    if set(sessions) != models:
         raise ValueError("Missing or unexpected CT2 replay model")
     for model, samples in sessions.items():
         if Counter((index, case) for index, case, *_ in samples) != expected:
@@ -59,10 +61,13 @@ def summarize(raw, cases, passes):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pair", choices=("en-ar", "ar-en"), default="en-ar")
     parser.add_argument("--engine-library", required=True, type=Path, help="Host libhearth_desktop_ct2 dynamic library")
     parser.add_argument("--classpath", required=True, help="Android common-jni and hearth-core class JARs, Kotlin stdlib and coroutines")
-    parser.add_argument("--quickmt", required=True, type=Path, help="Installed verified QuickMT EN to AR model directory")
-    parser.add_argument("--jisr", required=True, type=Path, help="Installed verified Jisr 50M INT8 EN to AR runtime directory")
+    parser.add_argument("--quickmt", required=True, type=Path, help="Installed verified QuickMT directory for the selected direction")
+    comparison = parser.add_mutually_exclusive_group(required=True)
+    comparison.add_argument("--precision", action="store_true", help="Compare QuickMT FP32 and INT8 on the same files")
+    comparison.add_argument("--jisr", type=Path, help="Installed verified Jisr 50M INT8 directory for the selected direction")
     parser.add_argument("--java-bin", type=Path, help="Optional directory containing java and javac")
     parser.add_argument("--passes", type=int, default=10)
     config = parser.parse_args()
@@ -72,10 +77,12 @@ def main():
     if system not in ("Darwin", "Linux"):
         parser.error("The replay uses the macOS or Linux host CT2 build")
     suite = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    src, tgt = config.pair.split("-")
     cases = {case["id"]: (case["text"], case["reference"]) for case in suite["cases"]
-             if case["source"] == "en" and case["target"] == "ar"}
-    cases.update(READING_CASES)
-    source = Path(__file__).with_name("ct2-host") / "Ct2WarmReplay.java"
+             if case["source"] == src and case["target"] == tgt}
+    cases.update(READING_CASES if src == "en" else {key: (ar, en) for key, (en, ar) in READING_CASES.items()})
+    runner = "QuickMtPrecisionReplay" if config.precision else "Ct2WarmReplay"
+    source = Path(__file__).with_name("ct2-host") / f"{runner}.java"
     java, javac = ((str(config.java_bin / name) for name in ("java", "javac"))
                    if config.java_bin else ("java", "javac"))
     with tempfile.TemporaryDirectory(prefix="hearth-ct2-replay-") as temporary:
@@ -86,12 +93,12 @@ def main():
         inputs.write_text("".join(f"{name}\t{text}\n" for name, (text, _) in cases.items()), encoding="utf-8")
         subprocess.run([javac, "-encoding", "UTF-8", "-cp", config.classpath, "-d", temporary, str(source)], check=True)
         result = subprocess.run([java, "-Dfile.encoding=UTF-8", f"-Djava.library.path={temporary}", "-cp",
-                                 os.pathsep.join([config.classpath, temporary]), "Ct2WarmReplay",
-                                 str(config.quickmt), str(config.jisr), str(inputs), str(config.passes)],
+                                 os.pathsep.join([config.classpath, temporary]), runner,
+                                 str(config.quickmt), str(config.jisr or ""), str(inputs), str(config.passes), config.pair],
                                 check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
-        print(json.dumps({"host": machine_name(), "system": system, "source": "en", "target": "ar", "cases": len(cases),
+        print(json.dumps({"host": machine_name(), "system": system, "source": src, "target": tgt, "cases": len(cases),
                           "passes": config.passes, "warmupPasses": 1, "deviceTest": False,
-                          "models": list(summarize(result.stdout, cases, config.passes))}, ensure_ascii=False, indent=2))
+                          "models": list(summarize(result.stdout, cases, config.passes, config.pair, config.precision))}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

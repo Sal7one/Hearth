@@ -4,6 +4,7 @@
     <string name="ct2_experimental">Experimental · phone quality and speed await testing</string>
     <string name="jisr_import_hint">Import the verified runtime ZIP from the Hearth draft release. Training files cannot be installed directly.</string>
     <string name="ct2_files_details">%1$s · %2$d verified files · Greedy decoding with two CPU threads. GGUF GPU settings do not apply.</string>
+    <string name="ct2_quickmt_int8">QuickMT runs in INT8 on ARM64. It converts the original model in memory when loading.</string>
     <string name="ct2_promoted_weights">Stored FP16 weights compute as FLOAT32; memory use exceeds the download size.</string>
     <string name="ct2_package_details">ZIP requires hearth-translation.json at its root, schemaVersion 1, modelId %1$s and all verified runtime components.</string>
     <string name="jisr_dialect">Jisr Arabic output</string>

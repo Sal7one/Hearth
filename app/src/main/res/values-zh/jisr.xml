@@ -4,6 +4,7 @@
     <string name="ct2_experimental">实验功能 · 尚未测量手机上的质量和速度</string>
     <string name="jisr_import_hint">从 Hearth 草稿版本导入已验证的运行包 ZIP。训练文件不能直接安装。</string>
     <string name="ct2_files_details">%1$s · %2$d 个已验证文件 · 双 CPU 线程贪心解码。GGUF 的 GPU 设置不适用。</string>
+    <string name="ct2_quickmt_int8">在 ARM64 设备上，QuickMT 加载时会在内存中将原始模型转换为 INT8 进行推理。</string>
     <string name="ct2_promoted_weights">存储的 FP16 权重使用 FLOAT32 运算；内存占用大于下载大小。</string>
     <string name="ct2_package_details">ZIP 根目录必须包含 hearth-translation.json、schemaVersion 1、modelId %1$s 及全部已验证运行文件。</string>
     <string name="jisr_dialect">Jisr 阿拉伯语输出</string>

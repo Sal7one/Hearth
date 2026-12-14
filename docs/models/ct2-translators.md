@@ -10,7 +10,12 @@ Hearth now includes an optional **ARM64 CPU CTranslate2 4.8.3 runtime** with Ruy
 
 These remain experimental integrations awaiting official reference-output parity and owner S25 measurements. The exact pinned QuickMT EN→AR and SMaLL INT8 production packages now passed [native host sample inference](ct2-host-smoke-2026-10-20.md), including both SMaLL Arabic/English directions and empty-input rejection. The samples exposed a QuickMT EOS preprocessing mismatch, now corrected, and a SMaLL subject-loss error with Arabic diacritics. The exact QuickMT AR→EN production package also passed six pinned FLEURS text cases, official source-SentencePiece/EOS checks and empty-input rejection; [the reverse-direction receipt](../research/mt-quickmt-cpu-smoke-2026-10-20.json) retains every output and component pin. The separate upstream Arabic fixture passed FLOAT32 and INT8_FLOAT32. These checks are not translation scores or phone benchmarks.
 
-QuickMT computes stored FP16 weights as FLOAT32, so runtime memory exceeds the download size. SMaLL computes INT8_FLOAT32. Both use greedy decoding, two CPU threads, at most one queued native batch, a 20-second generation deadline, 1022 source tokens, 384 output tokens and one complete nonempty result per call. Cancellation/deadline/length limits never publish a partial translation as success. CT2 exposes no Adreno GPU backend here.
+On Android ARM64, QuickMT English ↔ Arabic converts the verified FP16 weights
+to INT8 at load time. It keeps QuickMT's original source and target SentencePiece
+tokenizers, vocabulary files and decoding rules. The packaged weights and model
+IDs are unchanged. Japanese → English v2 and the desktop QuickMT path keep
+FLOAT32. SMaLL computes INT8_FLOAT32. See the [paired Android JNI replay](../benchmarks/2026-12-14-caption-translation.md#quickmt-on-the-android-jni-path).
+ Both use greedy decoding, two CPU threads, at most one queued native batch, a 20-second generation deadline, 1022 source tokens, 384 output tokens and one complete nonempty result per call. Cancellation/deadline/length limits never publish a partial translation as success. CT2 exposes no Adreno GPU backend here.
 
 Use Models → Translation, then choose a QuickMT or SMaLL-100 card. Each QuickMT direction is installed independently. Downloaded files are pinned to immutable publisher revisions and SHA-256. All required files must verify before the model folder is published. Installation does not change active settings; Use translator is explicit. TVs and unsupported app architectures cannot transfer/import/select/run these local models. FOSS can import an offline ZIP and has no download delegation.
 

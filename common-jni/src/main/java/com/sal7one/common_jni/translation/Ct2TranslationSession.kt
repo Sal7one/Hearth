@@ -38,7 +38,10 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
     private val cancelled = AtomicBoolean(false)
     override val id get() = spec.id
     override val directions get() = spec.directions
-    override val executionInfo get() = "CPU · CTranslate2 4.8.3 · Ruy · ${if(spec.tokenizerMode in 1..3) "INT8_FLOAT32" else "FLOAT32"} · 2 threads · greedy" + if (spec.tokenizerMode==2 || spec.tokenizerMode==4) " · $arabicDialect" else ""
+    override fun captionDirections(target: String) = spec.sources.asSequence()
+        .filter { spec.supports(it, target) }
+        .map { TranslationDirection(it, target) }.toSet()
+    override val executionInfo get() = "CPU · CTranslate2 4.8.3 · Ruy · ${if(spec.quickMtInt8 || spec.tokenizerMode in 1..3) "INT8_FLOAT32" else "FLOAT32"} · 2 threads · greedy" + if (spec.tokenizerMode==2 || spec.tokenizerMode==4) " · $arabicDialect" else ""
     override suspend fun translate(text: String, direction: TranslationDirection): String = withContext(Dispatchers.IO) {
         require(spec.supports(direction.source,direction.target)) { "${spec.label} does not support ${direction.source} → ${direction.target}" }
         val current=handle.get();check(current!=0L) { "CT2 session is closed" }
@@ -98,7 +101,7 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
             val protocol=try { runtime.protocolVersion() } catch(e: LinkageError) { throw IllegalStateException("CT2 runtime is unavailable for this APK architecture: ${e.message}",e) }
             check(protocol==2) { "CT2 native runtime protocol mismatch; update the app runtime" }
             spec.verify(directory)
-            val handle=runtime.create(directory.absolutePath.toByteArray(Charsets.UTF_8),spec.tokenizerMode)
+            val handle=runtime.create(directory.absolutePath.toByteArray(Charsets.UTF_8),spec.runtimeMode)
             check(handle!=0L) { "CT2 returned an invalid handle" }
             return Ct2TranslationSession(spec,handle,runtime,arabicDialect)
         }

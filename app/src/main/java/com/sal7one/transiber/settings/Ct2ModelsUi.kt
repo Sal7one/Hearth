@@ -123,7 +123,9 @@ internal fun Ct2ModelsUi(query: String,source: String,target: String,kind: Strin
                             variants.map { it.id to it.precisionLabel },{variantId=it},enabled=!busy)
                         ModelSourceLinks(spec.modelCard,"https://huggingface.co/${spec.files.first().repo}/tree/${spec.files.first().revision}",spec.modelCard,onError=onError)
                         Text(text(UiR.string.ct2_files_details,spec.license,spec.files.size),style=MaterialTheme.typography.bodySmall)
-                        if(spec.tokenizerMode==0)Text(text(UiR.string.ct2_promoted_weights),style=MaterialTheme.typography.bodySmall)
+                        if (spec.tokenizerMode == 0) Text(text(
+                            if (spec.quickMtInt8) UiR.string.ct2_quickmt_int8 else UiR.string.ct2_promoted_weights
+                        ), style = MaterialTheme.typography.bodySmall)
                         Text(text(UiR.string.ct2_package_details,spec.id),style=MaterialTheme.typography.bodySmall)
                         if (spec.tokenizerMode==2 || spec.tokenizerMode==4) {
                             var dialect by remember { mutableStateOf(ConversationTranslationSettings.jisrDialect(context)) }

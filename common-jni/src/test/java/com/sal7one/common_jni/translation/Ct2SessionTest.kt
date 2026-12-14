@@ -18,7 +18,8 @@ class Ct2SessionTest {
         val inputs=mutableListOf<String>();val targets=mutableListOf<String>()
         var translatePart: ((String) -> String)?=null
         override fun protocolVersion()=protocol
-        override fun create(path: ByteArray,mode: Int): Long { created++;return 42 }
+        var runtimeMode = -1
+        override fun create(path: ByteArray,mode: Int): Long { runtimeMode = mode; created++;return 42 }
         override fun translate(handle: Long,text: ByteArray,target: ByteArray): ByteArray {
             this.target=target.toString(Charsets.UTF_8);targets+=this.target
             val source=text.toString(Charsets.UTF_8);inputs+=source
@@ -38,6 +39,20 @@ class Ct2SessionTest {
             block(root,spec)
         } finally { root.deleteRecursively() }
     }
+    @Test fun quickMtKeepsItsTokenizerAndOnlyUsesInt8ForTestedPairs() = fixture { root, fixture ->
+        for (spec in Ct2Catalog.models) {
+            val driver = Driver()
+            val model = spec.copy(files = fixture.files)
+            Ct2TranslationSession.openWithRuntime(root, model, driver).use { session ->
+                if (spec.id in setOf("ct2-quickmt-en-ar", "ct2-quickmt-ar-en")) {
+                    assertEquals(0, spec.tokenizerMode)
+                    assertEquals(6, driver.runtimeMode)
+                    assertTrue(session.executionInfo.contains("INT8_FLOAT32"))
+                } else assertEquals(spec.tokenizerMode, driver.runtimeMode)
+            }
+        }
+    }
+
     @Test fun emptyOutputAndActualRuntimeDeadlineErrorsAreNotSuccessfulTranslations() = fixture { root,spec ->
         val driver=Driver();val session=Ct2TranslationSession.openWithRuntime(root,spec,driver)
         try {

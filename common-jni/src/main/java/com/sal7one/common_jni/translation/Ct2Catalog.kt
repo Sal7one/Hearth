@@ -15,6 +15,10 @@ data class Ct2ModelSpec(val id: String, val label: String, val tokenizerMode: In
     val sources: Set<String>, val targets: Set<String>, val files: List<Ct2File>, val license: String, val modelCard: String,
     val downloadEnabled: Boolean = true, val groupId: String = id, val precisionLabel: String = "",
     val archive: Ct2DownloadArchive? = null) {
+    // Keep the package tokenizer stable. Only these measured directions use
+    // the Android runtime's QuickMT INT8 entry point.
+    val quickMtInt8 get() = tokenizerMode == 0 && (id == "ct2-quickmt-en-ar" || id == "ct2-quickmt-ar-en")
+    internal val runtimeMode get() = if (quickMtInt8) 6 else tokenizerMode
     val bytes get() = files.sumOf { it.bytes }
     val selectionLabel get() = label + precisionLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     fun supports(source: String, target: String): Boolean {

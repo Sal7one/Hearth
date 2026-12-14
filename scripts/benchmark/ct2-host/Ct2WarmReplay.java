@@ -13,11 +13,9 @@ import kotlin.coroutines.EmptyCoroutineContext;
 import kotlinx.coroutines.BuildersKt;
 
 class Ct2WarmReplay {
-    private static final TranslationDirection DIRECTION = new TranslationDirection("en", "ar");
-
-    private static String translate(Ct2TranslationSession session, String text) throws Exception {
+    private static String translate(Ct2TranslationSession session, String text, TranslationDirection direction) throws Exception {
         return BuildersKt.<String>runBlocking(EmptyCoroutineContext.INSTANCE,
-            (scope, continuation) -> session.translate(text, DIRECTION, continuation));
+            (scope, continuation) -> session.translate(text, direction, continuation));
     }
 
     private static Ct2TranslationSession open(String dir, String id) {
@@ -28,13 +26,16 @@ class Ct2WarmReplay {
     }
 
     public static void main(String[] args) throws Exception {
+        final var pairId = args.length == 4 ? "en-ar" : args[4];
+        if (!pairId.equals("en-ar") && !pairId.equals("ar-en")) throw new IllegalArgumentException("Unsupported pair");
+        final var direction = new TranslationDirection(pairId.substring(0, 2), pairId.substring(3));
         final var cases = Files.readAllLines(Path.of(args[2]));
         if (cases.size() < 12) throw new IllegalArgumentException("Need at least 12 article, UI and spoken samples");
         final int passes = Integer.parseInt(args[3]);
         final var random = new Random(921);
         final var order = new ArrayList<>(cases);
-        try (final var quick = open(args[0], "ct2-quickmt-en-ar");
-             final var jisr = open(args[1], "ct2-jisr-50m-en-ar-int8")) {
+        try (final var quick = open(args[0], "ct2-quickmt-" + pairId);
+             final var jisr = open(args[1], "ct2-jisr-50m-" + pairId + "-int8")) {
             for (int pass = -1; pass < passes; pass++) {
                 Collections.shuffle(order, random);
                 for (int i = 0; i < order.size(); ++i) {
@@ -43,7 +44,7 @@ class Ct2WarmReplay {
                     for (final var model : pair) {
                         final long start = System.nanoTime();
                         try {
-                            final String translation = translate(model, sample[1]);
+                            final String translation = translate(model, sample[1], direction);
                             if (pass >= 0) System.out.printf(Locale.ROOT, "%s\t%d\t%s\t%.4f\tok\t%s%n",
                                 model.getId(), pass, sample[0], (System.nanoTime() - start) / 1e6,
                                 translation.replace('\t', ' ').replace('\n', ' '));

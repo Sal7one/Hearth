@@ -23,6 +23,9 @@ if [ "$ABI" != host ];then
  OUTPUT="android-$ABI"
  FLAGS+=(-DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON)
  RUST_TARGET=aarch64-linux-android
+ # Rust panic strings and C/C++ assertions survive symbol stripping. Keep
+ # workstation paths out of the shipping library, including Cargo sources.
+ export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$ROOT=hearth"
  TOOLCHAIN=""
  for candidate in "$NDK"/toolchains/llvm/prebuilt/*/bin; do
   if [ -x "$candidate/aarch64-linux-android28-clang" ];then TOOLCHAIN="$candidate";break;fi

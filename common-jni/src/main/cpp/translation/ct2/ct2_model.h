@@ -11,6 +11,9 @@
 
 namespace hearth {
 class Ct2Model {
+    // Mode 6 retains QuickMT's source and target SentencePiece tokenizers.
+    // Quantize the verified weights at load time, without changing their files.
+    static constexpr int quickMtInt8 = 6;
     bool small;
     int mode;
     std::unique_ptr<ByteBpe> bpe;
@@ -27,10 +30,10 @@ public:
     std::atomic<bool> cancelled{false};
     Ct2Model(const std::string& directory, int mode) : small(mode == 1), mode(mode),
         translator(directory, ctranslate2::Device::CPU,
-                   mode >= 1 && mode <= 3 ? ctranslate2::ComputeType::INT8_FLOAT32 : ctranslate2::ComputeType::FLOAT32,
+                   ((mode >= 1 && mode <= 3) || mode == quickMtInt8) ? ctranslate2::ComputeType::INT8_FLOAT32 : ctranslate2::ComputeType::FLOAT32,
                    {0}, false, pool()) {
-        if (mode < 0 || mode > 5) throw std::invalid_argument("Unsupported CT2 tokenizer mode");
-        if (mode >= 2) {
+        if (mode < 0 || mode > quickMtInt8) throw std::invalid_argument("Unsupported CT2 tokenizer mode");
+        if (mode >= 2 && mode <= 5) {
             bpe = std::make_unique<ByteBpe>(directory + "/tokenizer.json");
             return;
         }
