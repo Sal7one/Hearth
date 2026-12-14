@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 0.30.5 RC4 · 2026-12-14
+
+- Add Cohere Transcribe 2 and Nano on ARM64. Pair Nano with NVIDIA Nemotron 3 to follow up to eight numbered speakers. Optional suggestions infer names from English or Arabic introductions during the session.
+- Start preparing local translation during speech recognition. QuickMT English ↔ Arabic now uses INT8 with the existing model files. [See the host measurements](docs/benchmarks/2026-12-14-caption-translation.md).
+- Publish live captions as recognition changes. For video subtitles, use PP-OCRv6 Tiny for English or Chinese and the Tiny detector with the v5 reader for Arabic.
+- Fix shared C++ audio buffers, job cleanup on exceptions and JNI array handling. Include eight importable model presets and individual Play and FOSS QA APKs for all supported architectures.
+- [Release and downloads](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5-rc.4) · [Setup and known limitations](docs/releases/0.30.5-rc.4.md)
+
 ## Desktop 1.0.8 — 2026-11-16 · First Windows build
 
 - Publish the first Windows x64 installer. It captions what the PC plays through WASAPI process loopback, leaving Hearth's own voice out, or a microphone, and offers 76 of the 77 catalogue models: every local engine except Chatterbox, whose English output is wrong on Windows. [Release](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8).

@@ -29,6 +29,12 @@ original locations and may use Android DownloadManager. Any sharing/export desti
 follows its own privacy policy. HTTPS is required for direct download URLs.
 
 Overlay captions and their bounded history are held in memory during the session.
+The optional Android speaker-name setting starts off. It uses words in the
+transcript to suggest a name for a numbered speaker. The setting persists,
+but clearing captions, stopping the session or disabling suggestions clears
+the names. Hearth excludes inferred labels from translation, read-aloud,
+copied text and saved history. Names spoken aloud remain part of the transcript.
+
 Conversation mode saves original and translated text in a local database excluded from backup;
 saving can be disabled, and saved conversations can be deleted or explicitly shared.
 No conversation audio is saved. System read-aloud in both captions and conversation
