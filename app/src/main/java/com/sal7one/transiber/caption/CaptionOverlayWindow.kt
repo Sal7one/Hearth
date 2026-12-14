@@ -269,7 +269,7 @@ fun CaptionOverlayWindow(
                                 if (sourceChoices.codes == setOf("model")) "model" else CaptionLanguages.effectiveSource(cfg, cloudMode, languageModel)
                             } else cfg.target.languageTag,
                             onSelect = { code -> onConfigChange {
-                                if (which == CaptionLanguagePicker.SOURCE) it.copy(streamLanguage = if (code == "model") "auto" else code, languagePicker = null)
+                                if (which == CaptionLanguagePicker.SOURCE) it.selectSpokenLanguage(code).copy(languagePicker = null)
                                 else it.copy(target = TranslationTarget.of(code), languagePicker = null)
                             } },
                             onDismiss = { onConfigChange { it.copy(languagePicker = null) } },

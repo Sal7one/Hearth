@@ -143,7 +143,8 @@ object CaptionLanguages {
         // A verified fixed-language model overrides a saved hint. Other paths
         // retain explicit invalid selections so translation cannot advertise them as Auto.
         val fixed = source(config, cloudMode, model).codes.singleOrNull()?.takeUnless { it in setOf("auto", "model") }
-        return targetForSource(if (fixed == null) config else config.copy(streamLanguage = fixed), cloudMode, textLanguages)
+        val spoken = fixed ?: config.requiredSpokenLanguage() ?: config.streamLanguage
+        return targetForSource(if (spoken == config.streamLanguage) config else config.copy(streamLanguage = spoken), cloudMode, textLanguages)
     }
 
     private fun targetForSource(config: CaptionOverlayConfig, cloudMode: SttMode,
@@ -181,6 +182,7 @@ object CaptionLanguages {
 
     /** Never forward a remembered hint to an adapter which cannot accept it. */
     fun effectiveSource(config: CaptionOverlayConfig, cloudMode: SttMode, model: CaptionLanguageModel = CaptionLanguageModel(config.modelId)): String {
+        config.requiredSpokenLanguage()?.let { return it }
         val selected = com.sal7one.common_jni.speech.SpeechLanguage.normalize(config.streamLanguage)
         val choices = source(config, cloudMode, model)
         choices.codes.singleOrNull()?.takeIf { it !in setOf("auto", "model") }?.let { return it }

@@ -490,7 +490,7 @@ class FileDownloads(private val context: Context) {
     job.ensureActive()
     check(com.sal7one.transiber.models.SpeechCatalogInstallations(root).matchesComponents(model, group, true)) { "Installed speech component checksum failed" }
    }
-   CaptionConfigStore.update(context) { it.copy(engine = group.profile.captionEngine, modelId = item.installedId, streamLanguage = "auto") }
+   CaptionConfigStore.update(context) { activateSpeechModel(it, group.profile, item.installedId) }
    return
   }
   val speech = SpeechDownloads.find(modelId)
@@ -516,7 +516,7 @@ class FileDownloads(private val context: Context) {
   }
   require(item.installed && item.installedId.isNotBlank()) { "Model is not installed" }
   if (speech != null) {
-   CaptionConfigStore.update(context) { it.copy(engine = speech.profile.captionEngine, modelId = item.installedId, streamLanguage = if (speech.profile.capabilities.automaticSourceLanguage) "auto" else "ar") }
+   CaptionConfigStore.update(context) { activateSpeechModel(it, speech.profile, item.installedId) }
   } else {
    val translator = TranslationCatalog.models.firstOrNull { it.id == item.installedId }
     ?: error("Unknown installed translation model: ${item.installedId}")

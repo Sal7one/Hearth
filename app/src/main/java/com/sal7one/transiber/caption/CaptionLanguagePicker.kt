@@ -73,7 +73,7 @@ fun CaptionLanguageFields(
                         if (source.codes == setOf("model")) "model" else CaptionLanguages.effectiveSource(config, cloudMode, model)
                     } else config.target.languageTag,
                     onSelect = { code ->
-                        onChange { if (which == CaptionLanguagePicker.SOURCE) it.copy(streamLanguage = if (code == "model") "auto" else code)
+                        onChange { if (which == CaptionLanguagePicker.SOURCE) it.selectSpokenLanguage(code)
                             else it.copy(target = TranslationTarget.of(code)) }
                         picker = null
                     }, onDismiss = { picker = null },

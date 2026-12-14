@@ -181,7 +181,7 @@ internal fun SpeechArtifactBrowser(config: CaptionOverlayConfig, onManage: (Capt
                                     }
                                     local != null -> {
                                         withContext(Dispatchers.IO) { com.sal7one.common_jni.speech.SpeechModelPackage.verify(local.root) }
-                                        CaptionConfigStore.update(context) { it.copy(engine = item.engine, modelId = local.id, streamLanguage = if (local.profile.capabilities.automaticSourceLanguage) "auto" else "ar") }
+                                        CaptionConfigStore.update(context) { activateSpeechModel(it, local.profile, local.id) }
                                     }
                                     item.components != null -> withContext(Dispatchers.IO) {
                                         val group = checkNotNull(item.components)

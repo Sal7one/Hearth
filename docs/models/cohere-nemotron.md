@@ -12,6 +12,8 @@ These optional local speech models are available in [Android 0.30.5 RC4](https:/
 
 In the speech model browser choose Cohere Transcribe 2. On Android the two-file speaker option is under advanced models. Select the spoken language before starting. The choices are Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. The [upstream decoder](https://github.com/handy-computer/transcribe.cpp/blob/fcdf11ce393741db1bf7a84c9d3b6d74c6684866/docs/models/cohere-v2.md) can infer a language internally but never reports its code. Hearth needs that code for translation and read-aloud.
 
+In Android builds starting with version code 124, **Spoken language (CC)** keeps your selection when you switch to a Cohere model that supports it. If the previous selection was **Auto**, Hearth uses the selected local translator’s input language when only one language fits. Otherwise, it shows a default language. Check that it matches the audio before you start. On RC4, select the language manually after switching models.
+
 The speaker model assigns temporary labels such as [S1] and [S8]. A new session starts a new mapping. Numbers do not identify people. During overlapping speech Hearth keeps the active speaker when possible and sends each audio span to the recognizer once. Simultaneous voices can be missed or misattributed. The caption shows the speaker number. Translation and speech synthesis receive just the words.
 
 On Android, open the overlay settings and choose **Appearance → Suggest speaker

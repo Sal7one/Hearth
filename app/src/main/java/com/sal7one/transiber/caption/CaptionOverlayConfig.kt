@@ -382,7 +382,11 @@ object CaptionConfigStore {
                 ?: CaptionSpeakerChoice.SYSTEM,
             speakerGender = prefs[SpeakerGenderKey]?.let { enumOrDefault(it, SpeakerGender.ANY) } ?: SpeakerGender.ANY,
             speakerVolume = (prefs[SpeakerVolumeKey] ?: 100).coerceIn(0, 100),
-        ).let { it.withCaptionMode(it.mode).withUiClamp(television) }
+        ).let { saved ->
+            val language = saved.requiredSpokenLanguage()
+            val config = if (language == null || language == saved.streamLanguage) saved else saved.copy(streamLanguage = language)
+            config.withCaptionMode(config.mode).withUiClamp(television)
+        }
     }
 
     internal fun writeInto(
@@ -401,7 +405,7 @@ object CaptionConfigStore {
         prefs[LocalTranslationEnabled] = config.localTranslationEnabled
         prefs[LocalTranslationModelId] = config.localTranslationModelId
         prefs[Target] = config.target.name
-        prefs[StreamLanguage] = config.streamLanguage
+        prefs[StreamLanguage] = config.requiredSpokenLanguage() ?: config.streamLanguage
         prefs[Display] = config.display.name
         prefs[ShowOriginalWhileTranslating] = config.showOriginalWhileTranslating
         prefs[if (portrait) AnchorPortrait else AnchorLandscape] = config.anchor.name

@@ -154,6 +154,59 @@ class CaptionSpeechModelPickerUiTest {
         compose.runOnIdle { assertEquals(0, changes.get()) }
     }
 
+    @Test fun cohereOverlayRepairsSavedAutoAndOnlyOffersExplicitLanguages() {
+        val saved = MutableStateFlow(CaptionOverlayConfig(engine = CaptionEngineChoice.COHERE_V2,
+            streamLanguage = "auto", mode = CaptionMode.TRANSLATE, target = TranslationTarget.ENGLISH,
+            textTranslationProviderId = "local", localTranslationModelId = "ct2-quickmt-ar-en"))
+        val state = MutableStateFlow(CaptionEngineController.State(status = CaptionEngineController.Status.RUNNING))
+        composed = true
+        compose.setContent {
+            MaterialTheme { UiLocaleProvider {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    if (visible.value) CaptionOverlayWindow(saved, state, { transform ->
+                        saved.value = transform(saved.value)
+                    }, onDrag = { _, _ -> }, onClose = {}, onClear = {}, availableHeightDp = 900f)
+                }
+            } }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.ui_caption_settings_da0c8)).performClick()
+        compose.onNodeWithText(context.getString(R.string.ui_cc_translation_508d4)).performClick()
+        val spoken = context.getString(R.string.ui_spoken_language_cc_c652a)
+        compose.onNodeWithContentDescription("$spoken, Arabic").performScrollTo().performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(0)
+        compose.onNodeWithText(context.getString(R.string.language_auto)).assertDoesNotExist()
+        list.performScrollToNode(hasText("French") and hasClickAction())
+        compose.onNode(hasText("French") and hasClickAction()).performClick()
+        compose.runOnIdle {
+            assertEquals("fr", saved.value.streamLanguage)
+            assertNull(saved.value.languagePicker)
+        }
+    }
+
+    @Test fun cohereSpokenLanguageSearchExcludesAutoButFindsExplicitChoices() {
+        val cfg = CaptionOverlayConfig(engine = CaptionEngineChoice.COHERE)
+        val mode = CloudConfigStore.SttMode.BATCH
+        var chosen: String? = null
+        composed = true
+        compose.setContent {
+            MaterialTheme { UiLocaleProvider {
+                if (visible.value) LanguagePickerContent(
+                    title = "Spoken language",
+                    choices = CaptionLanguages.source(cfg, mode),
+                    selected = CaptionLanguages.effectiveSource(cfg, mode),
+                    onSelect = { chosen = it }, onDismiss = {},
+                )
+            } }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("auto")
+        compose.onNodeWithText(context.getString(R.string.language_auto)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.ui_no_matching_languages_e9531)).assertExists()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Eng")
+        compose.onNode(hasText("English") and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals("en", chosen) }
+    }
+
     @Test fun floatingOverlayGearExposesPhonon25AndRefreshesActualLanguageCoverage() {
         val saved = MutableStateFlow(selected(english.name))
         val switches = AtomicInteger()
