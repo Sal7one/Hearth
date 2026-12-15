@@ -3,6 +3,7 @@ package com.sal7one.transiber.caption
 import android.content.Context
 import android.util.Log
 import com.sal7one.common_jni.engine.SttEngine
+import com.sal7one.common_jni.translation.TranslationTiming
 import com.sal7one.common_jni.engine.SttPcmInput
 import com.sal7one.transiber.byok.ApiKeyStore
 import com.sal7one.transiber.byok.ByokPolicy
@@ -258,6 +259,7 @@ class CaptionEngineController(
 
     private val cloudCaptionIds = linkedMapOf<Long, Pair<Long, Long>>()
     private var localTranslationBridge: com.sal7one.common_jni.translation.CaptionTranslationBridge? = null
+    private var sentenceContext: CaptionSentenceContext? = null
     private var translationCleanup: Job? = null
     private var translationGeneration = 0L
 
@@ -367,6 +369,7 @@ class CaptionEngineController(
         scope.launch {
             clearJob?.cancel()
             clearingTranscript = false
+            sentenceContext?.finish(readAloud = false)
             currentConfig = config
             historyRecorder?.setEnabled(config.saveCaptionHistory)
             historyRecorder?.boundary()
@@ -453,6 +456,11 @@ class CaptionEngineController(
         // service start can reacquire them; styling must not restart STT alone.
         if (_state.value.status == Status.ERROR) return
         val previous = currentConfig
+        if (previous.useSentenceContext != config.useSentenceContext ||
+            previous.saveCaptionHistory != config.saveCaptionHistory || previous.source != config.source ||
+            previous.speakCaptions != config.speakCaptions) {
+            sentenceContext?.finish(readAloud = previous.speakCaptions && config.speakCaptions && !config.paused)
+        }
         currentConfig = config
         if (previous.inferSpeakerNames && !config.inferSpeakerNames) {
             speakerNames.clear()
@@ -491,6 +499,8 @@ class CaptionEngineController(
     }
 
     private fun configureLocalTranslation(config: CaptionOverlayConfig) {
+        sentenceContext?.finish(readAloud = false)
+        sentenceContext = null
         val previous = localTranslationBridge
         localTranslationBridge = null
         previous?.close()
@@ -511,8 +521,17 @@ class CaptionEngineController(
         } catch (e: Exception) {
             _state.update { it.copy(translationNotice = e.message ?: e.toString()) }; return
         }
-        fun translationLabel() = snapshot.label
-        localTranslationBridge = com.sal7one.common_jni.translation.CaptionTranslationBridge(
+        fun showTranslation(id: Long, text: String, stages: TranslationTiming, preview: Boolean) {
+            if (generation != translationGeneration || activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return
+            if (!preview) historyRecorder?.translation(id, text, config.target.languageTag)
+            if (_state.value.history.none { it.id == id }) return
+            lastActivityMs = System.currentTimeMillis()
+            _state.update { it.copy(history = attachTranslationById(it.history, id, text),
+                translationNotice = null, localTranslationMetrics =
+                    "${snapshot.label} · load ${stages.preparationMs} ms · queue ${stages.queueMs} ms · infer ${stages.inferenceMs} ms") }
+            if (!preview) speakLine(currentConfig, text)
+        }
+        val bridge = com.sal7one.common_jni.translation.CaptionTranslationBridge(
             scope = scope, target = config.target.languageTag,
             reuseLocalTranslations = snapshot.cloud == null,
             open = {
@@ -522,18 +541,7 @@ class CaptionEngineController(
                     opened.executionInfo?.let { CaptionDiagnostics.record(context, "${snapshot.label}: $it") }
                 }
             },
-            result = { id, text, stages ->
-                scope.launch {
-                    if (generation != translationGeneration || activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return@launch
-                    historyRecorder?.translation(id, text, config.target.languageTag)
-                    if (_state.value.history.none { it.id == id }) return@launch
-                    lastActivityMs = System.currentTimeMillis()
-                    _state.update { it.copy(history = attachTranslationById(it.history, id, text),
-                        translationNotice = null, localTranslationMetrics =
-                            "${translationLabel()} · load ${stages.preparationMs} ms · queue ${stages.queueMs} ms · infer ${stages.inferenceMs} ms") }
-                    speakLine(currentConfig, text)
-                }
-            },
+            result = { id, text, stages -> scope.launch { showTranslation(id, text, stages, false) } },
             progress = { message -> scope.launch {
                 if (generation == translationGeneration) _state.update { it.copy(localTranslationMetrics = message) }
             } },
@@ -542,6 +550,13 @@ class CaptionEngineController(
                     _state.update { it.copy(translationNotice = message) }
             } },
         )
+        localTranslationBridge = bridge
+        if (snapshot.cloud == null && config.effectiveEngine.speechBackend != null) {
+            sentenceContext = CaptionSentenceContext(scope, bridge, ::showTranslation) { id, text, readAloud ->
+                historyRecorder?.translation(id, text, config.target.languageTag)
+                if (readAloud) speakLine(currentConfig, text)
+            }
+        }
     }
 
     private fun enqueueLocalTranslation(lineId: Long, text: String, sourceLanguage: String?) {
@@ -855,7 +870,7 @@ class CaptionEngineController(
                     val changed = localRevision != local.revision
                     localRevision = local.revision
                     // Earlier completed utterances survive a later terminal engine failure.
-                    local.finals.forEach { promoteFinal(it.text, it.sourceLanguage, it.speaker) }
+                    local.finals.forEach { promoteFinal(it.text, it.sourceLanguage, it.speaker, it.audioEndSamples) }
                     val failure = local.state as? com.sal7one.common_jni.speech.SpeechProcessorState.Failed
                     if (failure != null) {
                         reportError(failure.error.message ?: failure.error.toString())
@@ -1098,16 +1113,31 @@ class CaptionEngineController(
         }
     }
 
-    private fun promoteFinal(finalText: String, sourceLanguage: String? = null, speaker: Int? = null) {
+    private fun promoteFinal(finalText: String, sourceLanguage: String? = null, speaker: Int? = null, endSamples: Long = 0) {
         val text = finalText.trim()
         if (text.isEmpty()) return
-        val display = if (speaker == null) text else "[S$speaker] $text"
-        val name = if (currentConfig.inferSpeakerNames && speaker != null) speakerNames.observe(speaker, text) else null
-        Log.i(TAG, "Streaming caption committed (${text.length} chars)")
-        lastActivityMs = System.currentTimeMillis()
         val config = currentConfig
-        val lineId = nextLineId.getAndIncrement()
         val promotedAtMs = System.currentTimeMillis()
+        lastActivityMs = promotedAtMs
+        val sentences = sentenceContext
+        val source = captionTranslationSource(resolvedSpokenLanguage, sourceLanguage)
+        val contextLanguage = if (sentences != null && config.useSentenceContext && endSamples > 0 &&
+            config.canUseSentenceContext(resolvedSpokenLanguage) && _state.value.status != Status.CAPTURE_SILENT) {
+            sentenceLanguage(source, sourceLanguage, config.target.languageTag)
+        } else null
+        val joined = sentences?.continueWith(text, contextLanguage, speaker, endSamples)
+        val name = if (config.inferSpeakerNames && speaker != null) speakerNames.observe(speaker, text) else null
+        if (joined != null) {
+            val combined = joined.text + " " + text
+            _state.update { state -> state.copy(history = state.history.map { line ->
+                if (line.id != joined.id) line else line.copy(original = combined, translation = null, speakerName = name)
+            }) }
+            val display = if (speaker == null) combined else "[S$speaker] $combined"
+            recordHistoryText(joined.id, display, promotedAtMs, sourceLanguage)
+            return
+        }
+        val display = if (speaker == null) text else "[S$speaker] $text"
+        val lineId = nextLineId.getAndIncrement()
         _state.update { current ->
             current.copy(
                 history = buildList(minOf(current.history.size + 1, MAX_HISTORY)) {
@@ -1119,7 +1149,9 @@ class CaptionEngineController(
             )
         }
         recordHistoryText(lineId, display, promotedAtMs, sourceLanguage)
-        enqueueLocalTranslation(lineId, text, sourceLanguage)
+        if (contextLanguage != null && sentences != null && CaptionFragment.unfinished(text, contextLanguage)) {
+            sentences.preview(lineId, text, contextLanguage, speaker, endSamples, config.speakCaptions)
+        } else enqueueLocalTranslation(lineId, text, sourceLanguage)
         val marianPending = needsSecondStage(config) || activeRoute == CaptionTranslationRoute.TEXT_TRANSLATOR
         if (!marianPending) speakLine(config, text, sourceLanguage)
         if (needsSecondStage(config)) {
@@ -1375,6 +1407,10 @@ class CaptionEngineController(
     }
 
     fun markCaptureSilent(silent: Boolean) {
+        if (silent && _state.value.status == Status.RUNNING) {
+            val generation = sessionGeneration
+            scope.launch { if (generation == sessionGeneration) sentenceContext?.finish() }
+        }
         _state.update { current ->
             when {
                 silent && current.status == Status.RUNNING -> current.copy(status = Status.CAPTURE_SILENT)
@@ -1389,6 +1425,7 @@ class CaptionEngineController(
 
     fun clearTranscript() {
         if (clearingTranscript) return
+        sentenceContext?.finish(readAloud = false)
         speakerNames.clear()
         historyRecorder?.boundary()
         displayedPartial = ""
@@ -1479,6 +1516,8 @@ class CaptionEngineController(
     }
 
     private fun stopInternal(promotePending: Boolean) {
+        sentenceContext?.finish(readAloud = false)
+        sentenceContext = null
         speakerNames.clear()
         clearJob?.cancel()
         clearingTranscript = false

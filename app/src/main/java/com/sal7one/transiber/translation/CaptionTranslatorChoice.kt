@@ -3,7 +3,16 @@ package com.sal7one.transiber.translation
 import com.sal7one.transiber.R as UiR
 import com.sal7one.transiber.i18n.rememberUiText
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.byok.CloudConfigStore
@@ -53,4 +62,20 @@ internal fun CaptionTranslatorChooser(config: CaptionOverlayConfig,
         automaticLabel=if (integrated != null) uiText(UiR.string.integrated_translation_provider, integrated) else if (config.textTranslationProviderId.isBlank() && captionTranslationRoute(config.copy(mode=CaptionMode.TRANSLATE), com.sal7one.transiber.byok.CloudConfigStore.sttMode(androidx.compose.ui.platform.LocalContext.current)) == CaptionTranslationRoute.TEXT_TRANSLATOR) uiText(UiR.string.ui_1_s_existing_route_97965, TranslationOptions.label(config.localTranslationModelId)) else uiText(UiR.string.ui_speech_provider_existing_route_39ee3), onModels=onModels,
         onSelect={ provider, model -> update { it.copy(textTranslationProviderId=provider,
             localTranslationModelId=model, localTranslationEnabled=provider.isNotBlank() || it.effectiveEngine.speechBackend != null, mode=CaptionMode.TRANSLATE) } })
+    if (config.canUseSentenceContext(spokenLanguage)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(config.useSentenceContext, enabled, Role.Switch) { value ->
+                    update { it.copy(useSentenceContext = value) }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(uiText(UiR.string.caption_sentence_context))
+                Text(uiText(UiR.string.caption_sentence_context_help), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = config.useSentenceContext, onCheckedChange = null, enabled = enabled)
+        }
+    }
 }

@@ -154,6 +154,39 @@ class CaptionSpeechModelPickerUiTest {
         compose.runOnIdle { assertEquals(0, changes.get()) }
     }
 
+    @Test fun sentenceContextSwitchCanBeDisabledAndRestoredInALiveOverlay() {
+        val saved = MutableStateFlow(CaptionOverlayConfig(
+            engine = CaptionEngineChoice.COHERE_V2, streamLanguage = "en",
+            mode = CaptionMode.TRANSLATE, target = TranslationTarget.ARABIC, localTranslationEnabled = true,
+            textTranslationProviderId = "local", localTranslationModelId = "ct2-quickmt-en-ar",
+        ))
+        val state = MutableStateFlow(CaptionEngineController.State(status = CaptionEngineController.Status.RUNNING))
+        composed = true
+        compose.setContent {
+            MaterialTheme { UiLocaleProvider {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    if (visible.value) CaptionOverlayWindow(saved, state, { transform ->
+                        saved.value = transform(saved.value)
+                    }, onDrag = { _, _ -> }, onClose = {}, onClear = {}, availableHeightDp = 900f)
+                }
+            } }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.ui_caption_settings_da0c8)).performClick()
+        compose.onNodeWithText(context.getString(R.string.ui_cc_translation_508d4)).performClick()
+        val toggle = compose.onNodeWithText(context.getString(R.string.caption_sentence_context))
+        toggle.performScrollTo().assertIsOn().performClick()
+        toggle.assertIsOff()
+        compose.runOnIdle {
+            assertFalse(saved.value.useSentenceContext)
+            assertEquals("ct2-quickmt-en-ar", saved.value.localTranslationModelId)
+            assertFalse(saved.value.paused)
+        }
+        toggle.performClick()
+        toggle.assertIsOn()
+        compose.runOnIdle { saved.value = saved.value.copy(mode = CaptionMode.CAPTIONS) }
+        toggle.assertDoesNotExist()
+    }
+
     @Test fun cohereOverlayRepairsSavedAutoAndOnlyOffersExplicitLanguages() {
         val saved = MutableStateFlow(CaptionOverlayConfig(engine = CaptionEngineChoice.COHERE_V2,
             streamLanguage = "auto", mode = CaptionMode.TRANSLATE, target = TranslationTarget.ENGLISH,

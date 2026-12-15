@@ -9,4 +9,6 @@
     <string name="caption_minimal_header_lock_help">With tap-through on, tap the lock handle to restore controls.</string>
     <string name="caption_show_controls">Show controls</string>
     <string name="caption_hide_controls">Hide controls</string>
+    <string name="caption_sentence_context">Use sentence context</string>
+    <string name="caption_sentence_context_help">When a sentence spans two captions, update the translation as one line. Read-aloud may wait briefly.</string>
 </resources>

@@ -9,4 +9,6 @@
     <string name="caption_minimal_header_lock_help">عند تفعيل تمرير اللمس، اضغط على مقبض القفل لاستعادة أدوات التحكم.</string>
     <string name="caption_show_controls">إظهار أدوات التحكم</string>
     <string name="caption_hide_controls">إخفاء أدوات التحكم</string>
+    <string name="caption_sentence_context">استخدام سياق الجملة</string>
+    <string name="caption_sentence_context_help">إذا انقسمت الجملة بين مقطعين، يحدّث التطبيق ترجمتها في سطر واحد. قد تتأخر القراءة الصوتية قليلًا.</string>
 </resources>

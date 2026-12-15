@@ -9,4 +9,6 @@
     <string name="caption_minimal_header_lock_help">启用触摸穿透后，轻点锁定按钮可恢复控件。</string>
     <string name="caption_show_controls">显示控件</string>
     <string name="caption_hide_controls">隐藏控件</string>
+    <string name="caption_sentence_context">使用句子上下文</string>
+    <string name="caption_sentence_context_help">如果一句话被分成两条字幕，应用会将其合并翻译，并更新为一行。朗读可能稍有延迟。</string>
 </resources>

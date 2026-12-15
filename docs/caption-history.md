@@ -23,6 +23,30 @@ filter, font/height, visible-line count and optional TTS. Known language tags an
 engine/input-source metadata are retained per line. Unknown source language is
 null; the translation target never becomes an assumed source language.
 
+## Sentence context on Android
+
+Starting with build 125, **Use sentence context** defaults to on. You can
+switch it off while captions are running. Open the floating overlay settings
+and choose **CC & translation**. The same switch appears next to the
+translator in advanced caption setup. Saving history remains off by default.
+
+This option works with local speech models such as Cohere Nano and a local
+text translator. Hearth looks for unfinished English or Arabic phrases.
+For example, if one caption ends with “Can you give me” and the next starts
+with “a hand with these boxes?”, Hearth can translate the whole question.
+The first caption appears immediately. The next part updates the same row.
+
+Hearth considers only the next final caption, within five seconds and up to
+320 characters combined. It skips language changes, mixed scripts and changes
+in speaker number. Without speaker labels it can mistake a new voice for the
+same speaker. Clear or pause captions to start fresh. Cloud connections keep
+their existing behavior.
+
+When read-aloud is on, Hearth shortens the window to 1.2 seconds to limit
+speech delay. It speaks a settled translation once. If you save history,
+Hearth updates the original in place and saves the settled translation.
+Sentence context works without saved history.
+
 ## Consent, ordering and ownership
 
 `CaptionEngineController` emits finalized/corrected text and translation patches

@@ -25,7 +25,11 @@ class CaptionTranslationBridge(
     reuseLocalTranslations: Boolean = false,
 ) : AutoCloseable {
     private val recent = if (reuseLocalTranslations) CaptionTranslations() else null
-    private data class Request(val id: Long, val text: String, val source: String?, val at: Long, val generation: Long)
+    private data class Request(
+        val id: Long, val text: String, val source: String?, val at: Long, val generation: Long,
+        val valid: () -> Boolean,
+        val deliver: (Long, String, TranslationTiming) -> Unit,
+    )
     private val lock = Any()
     private var generation = 0L
     private var pending = 0
@@ -54,9 +58,9 @@ class CaptionTranslationBridge(
             val preparedAt = clock()
             for (request in queue) {
                 if (closed.get()) break
-                if (!isCurrent(request)) continue
                 var completed = false
                 try {
+                    if (!isCurrent(request)) continue
                     check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation queue is behind; this line stays CC only" }
                     val source = TranslationSourceEvidence.resolve(request.source, request.text, to, directions)
                     check(source != null) {
@@ -88,7 +92,7 @@ class CaptionTranslationBridge(
                             inferenceMs = (clock() - startedAt).coerceAtLeast(0),
                         )
                         if (cached == null) recent?.remember(request.text, source, text)
-                        result(request.id, text, stages)
+                        request.deliver(request.id, text, stages)
                         notice(null)
                         completed = true
                     }
@@ -107,10 +111,17 @@ class CaptionTranslationBridge(
             withContext(NonCancellable) { translator?.close(); translator = null }
         }
     }
-    fun offer(id: Long, text: String, source: String?): Boolean = synchronized(lock) {
+    fun offer(id: Long, text: String, source: String?): Boolean = offer(id, text, source, { true }, result)
+
+    // A superseded fragment must not consume a queued decode or overwrite the completed sentence.
+    fun offer(
+        id: Long, text: String, source: String?,
+        valid: () -> Boolean,
+        deliver: (Long, String, TranslationTiming) -> Unit,
+    ): Boolean = synchronized(lock) {
         if (closed.get() || text.isBlank()) return false
         if (text.length > 2000) { notice("Caption exceeds 2000 characters; this line stays CC only"); return false }
-        queue.trySend(Request(id, text, source, clock(), generation)).isSuccess.also {
+        queue.trySend(Request(id, text, source, clock(), generation, valid, deliver)).isSuccess.also {
             if (it) pending++
             else if (!closed.get()) notice("Local translation queue is full; this line stays CC only")
         }
@@ -131,10 +142,10 @@ class CaptionTranslationBridge(
     }
 
     private fun isCurrent(request: Request) = synchronized(lock) {
-        !closed.get() && request.generation == generation
+        !closed.get() && request.generation == generation && request.valid()
     }
     private inline fun publish(request: Request, block: () -> Unit) = synchronized(lock) {
-        if (!closed.get() && request.generation == generation) block()
+        if (!closed.get() && request.generation == generation && request.valid()) block()
     }
 
     override fun close() {
