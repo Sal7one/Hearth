@@ -144,7 +144,7 @@ assert speech_expansion['architectures'] == ['arm64-v8a']
 expansion_pin = re.search(r'HEARTH_TRANSCRIBE_CPP_REVISION "([a-f0-9]{40})"', (root/'common-jni/src/main/cpp/speech/expansion/versions.h').read_text()).group(1)
 assert speech_expansion['sourceRevision'] == expansion_pin == 'fcdf11ce393741db1bf7a84c9d3b6d74c6684866'
 assert speech_expansion['backends'] == ['cohere_asr', 'cohere_v2', 'funasr_mlt_nano', 'voxtral_realtime']
-assert speech_expansion['publicExports'] == ['hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1']
+assert speech_expansion['publicExports'] == ['hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_speech_backlog_stats_v1', 'hearth_voxtral_backend_v1']
 verify_optional_snapshot(speech_expansion, 'adapterSources', {'libhearth_transcribe_cpp.so': False, 'libhearth_transcribe_cpp_vulkan.so': True})
 
 # OWSM and Audar are isolated CPU-only speech plugins, each with its own build snapshot.
@@ -552,8 +552,9 @@ for flavor, architecture in [(f, a) for f in flavors for a in architectures]:
                 if file.name.startswith('libhearth_transcribepsy_') or file.name == 'libhearth_whisper_vulkan.so':
                     symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)
                     exports = [line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)]
-                    expected_export = 'hearth_speech_backend_v1' if file.name.startswith('libhearth_transcribepsy_') else 'hearth_whisper_vulkan_api_v1'
-                    assert exports == [expected_export], (file.name, exports)
+                    expected_exports = (['hearth_speech_backend_v1', 'hearth_speech_backlog_stats_v1']
+                                        if file.name.startswith('libhearth_transcribepsy_') else ['hearth_whisper_vulkan_api_v1'])
+                    assert sorted(exports) == sorted(expected_exports), (file.name, exports)
             else:
                 assert not needed & {'libvulkan.so', 'libOpenCL.so'}, f'{name}: CPU load must not probe GPU drivers'
             if file.name in dotprod_libs or file.name in i8mm_libs:

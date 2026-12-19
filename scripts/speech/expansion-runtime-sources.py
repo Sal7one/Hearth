@@ -6,7 +6,7 @@ import json
 REPO = Path(__file__).resolve().parents[2]
 def snapshot():
     paths = list((REPO / 'common-jni/src/main/cpp/speech/expansion').glob('*'))
-    paths += [REPO / 'common-jni/src/main/cpp/speech' / n for n in ('backend_abi.h', 'utterance_segmenter.h')]
+    paths += [REPO / 'common-jni/src/main/cpp/speech' / n for n in ('async_decode_queue.h', 'backend_abi.h', 'utterance_segmenter.h')]
     paths += [REPO / 'common-jni/src/main/cpp/speech/backends/backend_guard.h']
     paths += [REPO / 'common-jni/src/main/cpp/common' / n for n in ('audio_gate.h', 'dsp_core.h', 'logging.h', 'numeric_utils.h')]
     paths += [REPO / 'scripts/speech' / n for n in ('transcribe-cpp.cmake', 'expansion/adapter.cmake', 'build-expansion-runtimes.sh', 'expansion-runtime-sources.py')]

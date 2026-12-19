@@ -36,7 +36,11 @@ for filename in ("libhearth_qwen.so", "libhearth_nemotron.so", "libhearth_transc
         raise RuntimeError(f"{filename}: bad SONAME: {soname}")
     symbols = subprocess.check_output([str(tool_dir / "llvm-nm"), "-D", "--defined-only", str(file)], text=True)
     exported = [line.split()[-1] for line in symbols.splitlines() if line.split()]
-    if sorted(exported) != (sorted(["hearth_speech_backend_v1", "hearth_moonshine_backend_v1", "hearth_omnilingual_backend_v1", "hearth_phonon_backend_v1"]) if "qwen" in filename else ["hearth_speech_backend_v1"]):
+    # Qwen keeps its sherpa-onnx symbol set. The other plugins share exports.map,
+    # which also assigns the optional async decode sideband as global.
+    expected = ({"hearth_speech_backend_v1", "hearth_moonshine_backend_v1", "hearth_omnilingual_backend_v1", "hearth_phonon_backend_v1"}
+                if "qwen" in filename else {"hearth_speech_backend_v1", "hearth_speech_backlog_stats_v1"})
+    if set(exported) != expected:
         raise RuntimeError(f"{filename}: unexpected exports: {exported[:20]}")
     records.append({"abi": abi, "file": filename, "bytes": file.stat().st_size, "sha256": hashlib.sha256(file.read_bytes()).hexdigest(), "minPageAlignment": min(alignments), "dependencies": needed})
 if not records:

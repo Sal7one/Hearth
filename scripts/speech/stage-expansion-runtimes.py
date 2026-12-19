@@ -21,7 +21,7 @@ tools = ndk / 'toolchains/llvm/prebuilt' / host / 'bin'
 pin = re.search(r'HEARTH_TRANSCRIBE_CPP_REVISION "([a-f0-9]{40})"', (repo / 'common-jni/src/main/cpp/speech/expansion/versions.h').read_text()).group(1)
 assert subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip() == pin
 assert not subprocess.check_output(['git', '-C', str(source), 'status', '--porcelain', '--untracked-files=no'], text=True).strip()
-expected_exports = {'hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1'}
+expected_exports = {'hearth_cohere_backend_v1', 'hearth_cohere_v2_backend_v1', 'hearth_funasr_backend_v1', 'hearth_voxtral_backend_v1', 'hearth_speech_backlog_stats_v1'}
 allowed = {'libc++_shared.so','libc.so','libm.so','libdl.so','liblog.so','libandroid.so'}
 artifacts, snapshots = [], []
 for compute in ('cpu', 'vulkan'):
