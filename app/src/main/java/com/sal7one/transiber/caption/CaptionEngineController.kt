@@ -1010,6 +1010,7 @@ class CaptionEngineController(
             var localRevision = -1L
             var lastMetricsNanos: Long? = null
             var checkHeadroom = false
+            var reportedDecodeFailures = 0L
             while (isActive) {
                 val config = currentConfig
                 val speech = localSpeech
@@ -1047,13 +1048,25 @@ class CaptionEngineController(
                     }
                     val text = local.partial?.text.orEmpty()
                     if (changed && text.isNotBlank()) lastActivityMs = System.currentTimeMillis()
+                    if (local.decodeFailures > reportedDecodeFailures) {
+                        reportedDecodeFailures = local.decodeFailures
+                        Log.w(TAG, "Local speech decode failed ${local.decodeFailures} time(s); stream continues: " +
+                            (local.lastDecodeError ?: "unknown error"))
+                    }
                     val nowNanos = System.nanoTime()
                     val refresh = lastMetricsNanos?.let { nowNanos - it >= 500_000_000L } ?: true
                     val metrics = if (refresh) {
                         lastMetricsNanos = nowNanos
                         String.format(java.util.Locale.ROOT, "Audio queue %.1fs · compute/audio %s",
                             local.pendingSamples / 16000.0,
-                            local.realTimeFactor?.let { String.format(java.util.Locale.ROOT, "%.2f×", it) } ?: "measuring…")
+                            local.realTimeFactor?.let { String.format(java.util.Locale.ROOT, "%.2f×", it) } ?: "measuring…").let { base ->
+                            val dropped = local.droppedSamples / 16000.0
+                            when {
+                                local.decodeFailures > 0 -> base + String.format(java.util.Locale.ROOT, " · dropped %.1fs · decode errors %d", dropped, local.decodeFailures)
+                                dropped >= 0.05 -> base + String.format(java.util.Locale.ROOT, " · dropped %.1fs", dropped)
+                                else -> base
+                            }
+                        }
                     } else null
                     val fastEnough = (local.realTimeFactor ?: 0.0) < 0.7
                     val waitingForHeadroom = local.pendingSamples > 3_200 || !fastEnough
