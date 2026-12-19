@@ -23,6 +23,8 @@ internal interface SpeechDriver {
     fun finish(handle: Long): String
     fun reset(handle: Long)
     fun destroy(handle: Long)
+    /** Advance the host timeline past captured audio the processor dropped. */
+    fun skip(handle: Long, samples: Long) {}
     fun executionInfo(handle: Long): String = "CPU"
 }
 internal object SpeechNative : SpeechDriver {
@@ -34,6 +36,7 @@ internal object SpeechNative : SpeechDriver {
     external override fun finish(handle: Long): String
     external override fun reset(handle: Long)
     external override fun destroy(handle: Long)
+    external override fun skip(handle: Long, samples: Long)
     external override fun executionInfo(handle: Long): String
 }
 
@@ -169,6 +172,21 @@ class SpeechSession internal constructor(
         }
     }
 
+    /**
+     * Declare captured audio that never reached the backend because the bounded
+     * processor queue discarded it. The host clock advances so the next
+     * [accept] stays contiguous; the model timeline simply skips the gap.
+     */
+    suspend fun skip(samples: Long) {
+        require(samples in 0..16_000_000) { "Cannot skip an invalid sample count" }
+        if (samples == 0L) return
+        operation {
+            check(!finished) { "Speech input is already finished" }
+            driver.skip(handle, samples)
+            accepted += samples
+        }
+    }
+
     suspend fun close() {
         closing.set(true)
         withContext(NonCancellable + Dispatchers.IO) {
@@ -211,6 +229,14 @@ class SpeechSession internal constructor(
                     if (profile.backend == SpeechBackend.TINYASR) profile.runtimeSourceLanguage(it) else SpeechLanguage.normalize(it)
                 }, e.getBoolean("final"), e.getLong("audioEndSamples"), speaker)
         }
-        return SpeechUpdate(transcripts, j.getLong("acceptedSamples"), nanos)
+        val backlog = if (j.has("backlogPendingSamples")) SpeechBacklog(
+            pendingSamples = j.optLong("backlogPendingSamples"),
+            droppedSamples = j.optLong("backlogDroppedSamples"),
+            decodedSamples = j.optLong("backlogDecodedSamples"),
+            inferenceNanos = j.optLong("backlogInferenceNanos"),
+            decodeFailures = j.optLong("decodeFailures"),
+            lastError = j.optString("lastDecodeError").ifBlank { null },
+        ) else null
+        return SpeechUpdate(transcripts, j.getLong("acceptedSamples"), nanos, backlog)
     }
 }
