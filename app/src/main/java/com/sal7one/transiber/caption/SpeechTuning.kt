@@ -62,6 +62,25 @@ internal data class SpeechTuning(val maxUtteranceMs: Int, val silenceMs: Int) {
     }
 }
 
+/**
+ * Shared pending-audio backlog for one local speech session: 16 s at the 16 kHz
+ * capture rate. Both the capture queue in LiveSpeechProcessor and the native
+ * asynchronous utterance decode lane use this bound, so lag is capped at roughly
+ * 16 s of audio plus an in-flight decode instead of failing the session. The
+ * previous fixed 48000-sample (3 s) ceiling sat below one default 4 s window and
+ * made "cannot keep up" fire on a default install.
+ */
+internal const val SPEECH_BACKLOG_MS = 16_000
+
+/**
+ * Capture-queue budget for one local speech session, derived from the utterance
+ * window. 16 samples per millisecond is the 16 kHz capture rate. A shorter
+ * window does not shrink the queue below the backlog; a longer one must still
+ * fit a whole utterance.
+ */
+internal fun speechQueueBudgetSamples(maxUtteranceMs: Int): Int =
+    maxOf(SPEECH_BACKLOG_MS, maxUtteranceMs) * 16
+
 /** Only explicit overrides are stored. Automatic timing follows the model recommendation. */
 internal object SpeechTuningStore {
     private val Context.dataStore by preferencesDataStore(name = "speech_window_tuning")

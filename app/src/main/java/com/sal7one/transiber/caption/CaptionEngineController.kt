@@ -730,7 +730,8 @@ class CaptionEngineController(
             CaptionDiagnostics.record(context, "${model.profile.label}: ${session.executionInfo}")
             val processor = try {
                 check(session.profile == model.profile) { "Speech package profile changed during load" }
-                com.sal7one.common_jni.speech.LiveSpeechProcessor(session, maxQueuedSamples = 48000)
+                com.sal7one.common_jni.speech.LiveSpeechProcessor(
+                    session, maxQueuedSamples = speechQueueBudgetSamples(tuning.maxUtteranceMs))
             } catch (e: Throwable) { session.close(); throw e }
             _state.update { it.copy(
                 modelName = model.profile.label,
