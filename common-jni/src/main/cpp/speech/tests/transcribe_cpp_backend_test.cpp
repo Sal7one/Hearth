@@ -105,18 +105,25 @@ bool transcribe_model_accepts_ext_kind(const transcribe_model*,transcribe_ext_sl
 transcribe_status transcribe_stream_begin(transcribe_session*,const transcribe_run_params* p,const transcribe_stream_params* s){fixture::check(!p->language&&s->family);return TRANSCRIBE_OK;}
 void transcribe_stream_update_init(transcribe_stream_update* p){*p={};p->struct_size=sizeof(*p);}
 transcribe_status transcribe_stream_feed(transcribe_session* p,const float*,int n,transcribe_stream_update* out){
- if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;p->samples+=n;
+ if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;
+ p->samples+=n;
  out->result_changed=p->samples-p->lastDecode>=8000;
  if(out->result_changed){p->lastDecode=p->samples;p->text="مرحبا Hello.";p->language="ar";}return TRANSCRIBE_OK;}
 transcribe_status transcribe_stream_finalize(transcribe_session* p,transcribe_stream_update*){
- if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;p->text="مرحبا Hello.";p->language="ar";p->truncated=fixture::truncated;return TRANSCRIBE_OK;}
+ if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;
+ p->text="مرحبا Hello.";p->language="ar";p->truncated=fixture::truncated;return TRANSCRIBE_OK;}
 }
 HearthSpeechConfig config(const char* lang="ar"){return {sizeof(HearthSpeechConfig),"fixture.gguf","","","","",lang,2,3,1000,200,-45,HEARTH_TRANSCRIBE_ACCELERATION,""};}
+HearthSpeechBacklogStats stats(const stt::speech::SpeechNativeSession& s) {
+    HearthSpeechBacklogStats out{}; fixture::check(s.backlog(out)); return out;
+}
 int main(){using namespace fixture;using namespace stt::speech;std::vector<float> audio(16000,.25f);
+ const HearthSpeechBacklogStatsFn statsFn = hearth_speech_backlog_stats_v1;
  const auto& c=*hearth_cohere_backend_v1();
- {SpeechNativeSession s(c,config());check(models==1&&sessions==1);check(s.executionInfo().find("primary compute: " HEARTH_TRANSCRIBE_ACCELERATION)!=std::string::npos);
- check(s.push(audio.data(),16000,0).find("Hello.")!=std::string::npos);check(s.finish().find("\"events\":[]")!=std::string::npos);
- s.reset();check(s.push(audio.data(),8000,0).find("\"events\":[]")!=std::string::npos);check(s.finish().find("\"final\":true")!=std::string::npos);}
+ {SpeechNativeSession s(c,config(),statsFn);check(models==1&&sessions==1);check(s.executionInfo().find("primary compute: " HEARTH_TRANSCRIBE_ACCELERATION)!=std::string::npos);
+ std::string out=s.push(audio.data(),16000,0);out+=s.finish();check(out.find("Hello.")!=std::string::npos);
+ const auto drained=stats(s);check(drained.pending_samples==0);check(drained.decoded_samples==16000);check(drained.dropped_samples==0);check(drained.decode_failures==0);
+ s.reset();out=s.push(audio.data(),8000,0);out+=s.finish();check(out.find("\"final\":true")!=std::string::npos);}
  check(models==0&&sessions==0);
  {check(fixture::logCallback!=nullptr);
   check(fixture::logUserdata==nullptr);
@@ -141,8 +148,13 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  badVariant=true;fails([&]{SpeechNativeSession s(c,config());},"architecture/variant mismatch");badVariant=false;check(models==0&&sessions==0);
  failLoad=true;fails([&]{SpeechNativeSession s(c,config());},"fixture engine failure");failLoad=false;
  failSession=true;fails([&]{SpeechNativeSession s(c,config());},"fixture engine failure");failSession=false;check(models==0&&sessions==0);
- {SpeechNativeSession s(c,config());failRun=true;fails([&]{s.push(audio.data(),16000,0);},"fixture engine failure");failRun=false;fails([&]{s.finish();},"fixture engine failure");s.reset();check(s.push(audio.data(),16000,0).find("\"final\":true")!=std::string::npos);}
- {SpeechNativeSession s(c,config());truncated=true;fails([&]{s.push(audio.data(),16000,0);},"truncated");truncated=false;}
+ {SpeechNativeSession s(c,config(),statsFn);failRun=true;s.push(audio.data(),16000,0);
+ auto failedOut=s.finish();check(failedOut.find("\"final\":true")==std::string::npos);
+ auto failed=stats(s);check(failed.decode_failures==1);check(std::string(failed.last_error).find("fixture engine failure")!=std::string::npos);
+ failRun=false;s.reset();failedOut=s.push(audio.data(),16000,0);failedOut+=s.finish();check(failedOut.find("\"final\":true")!=std::string::npos);}
+ {SpeechNativeSession s(c,config(),statsFn);truncated=true;s.push(audio.data(),16000,0);
+ auto failedOut=s.finish();check(failedOut.find("\"final\":true")==std::string::npos);
+ const auto failed=stats(s);check(failed.decode_failures==1);check(std::string(failed.last_error).find("truncated")!=std::string::npos);truncated=false;}
  if (std::string(HEARTH_TRANSCRIBE_ACCELERATION) == "vulkan") {
   for (const auto& [reported, normalized] : {std::pair{"Vulkan", "vulkan"}, {"Vulkan0", "vulkan0"},
                                             {"Vulkan12", "vulkan12"}, {"vUlKaN9", "vulkan9"}}) {
@@ -167,17 +179,19 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  check(models == 0 && sessions == 0);
  nextArch="cohere_v2";nextVariant="cohere-transcribe-2.0-nano";
  const auto& v2=*hearth_cohere_v2_backend_v1();
- {SpeechNativeSession s(v2,config("fr"));check(s.push(audio.data(),16000,0).find("\"language\":\"fr\"")!=std::string::npos);}
+ {SpeechNativeSession s(v2,config("fr"),statsFn);s.push(audio.data(),16000,0);check(s.finish().find("\"language\":\"fr\"")!=std::string::npos);}
  fails([&]{SpeechNativeSession s(v2,config("auto"));},"source declaration");
  auto paired=config("en");paired.encoder="diar.gguf";
- {SpeechNativeSession s(v2,paired);check(models==2&&sessions==2);
+ {SpeechNativeSession s(v2,paired,statsFn);check(models==2&&sessions==2);
   for (int pass=0;pass<2;pass++){
    const int before=calls;
    check(s.push(audio.data(),8000,0).find("\"events\":[]")!=std::string::npos);
-   auto first=s.push(audio.data(),8000,8000);
-   check(first.find("[S1] ")!=std::string::npos && first.find("\"audioEndSamples\":8000")!=std::string::npos);
-   auto second=s.finish();
-   check(second.find("[S8] ")!=std::string::npos && second.find("\"audioEndSamples\":16000")!=std::string::npos);
+   // The decode lane is asynchronous, so collect events from every drain in
+   // this pass instead of assuming they all arrive in finish().
+   auto tail=s.push(audio.data(),8000,8000);
+   tail+=s.finish();
+   check(tail.find("[S1] ")!=std::string::npos && tail.find("\"audioEndSamples\":8000")!=std::string::npos);
+   check(tail.find("[S8] ")!=std::string::npos && tail.find("\"audioEndSamples\":16000")!=std::string::npos);
    check(calls==before+2);
    s.reset();
   }
@@ -186,12 +200,13 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  check(models==0&&sessions==0);
 #ifndef __ANDROID__
  {SpeechNativeSession s(*hearth_cohere_v2_file_backend_v1(),paired);
-  check(s.push(audio.data(),16000,0).find("[S1] ")!=std::string::npos);
-  check(s.finish().find("[S8] ")!=std::string::npos);
+  auto out=s.push(audio.data(),16000,0);out+=s.finish();
+  check(out.find("[S1] ")!=std::string::npos);
+  check(out.find("[S8] ")!=std::string::npos);
  }
 #endif
  nextVariant="cohere-transcribe-2.0";
- {SpeechNativeSession s(v2,config("en"));check(s.push(audio.data(),16000,0).find("Hello.")!=std::string::npos);}
+ {SpeechNativeSession s(v2,config("en"));auto out=s.push(audio.data(),16000,0);out+=s.finish();check(out.find("Hello.")!=std::string::npos);}
  fails([&]{SpeechNativeSession s(v2,paired);},"architecture/variant mismatch");
  nextVariant="cohere-transcribe-2.0-nano";
  paired.encoder="wrong.gguf";
@@ -199,9 +214,9 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  fails([&]{SpeechNativeSession s(v2,config("xx"));},"source declaration");
  badVariant=true;fails([&]{SpeechNativeSession s(v2,config("fr"));},"architecture/variant mismatch");badVariant=false;check(models==0&&sessions==0);
  nextArch="funasr_nano";nextVariant="fun-asr-mlt-nano-2512";
- {SpeechNativeSession s(*hearth_funasr_backend_v1(),config("auto"));check(s.push(audio.data(),16000,0).find("\"language\":\"ar\"")!=std::string::npos);}
+ {SpeechNativeSession s(*hearth_funasr_backend_v1(),config("auto"),statsFn);s.push(audio.data(),16000,0);check(s.finish().find("\"language\":\"ar\"")!=std::string::npos);}
  nextArch="voxtral_realtime";nextVariant="voxtral-mini-4b-realtime-2602";
- {SpeechNativeSession s(*hearth_voxtral_backend_v1(),config("auto"));
+ {SpeechNativeSession s(*hearth_voxtral_backend_v1(),config("auto"),statsFn);HearthSpeechBacklogStats noStats{};noStats.size=sizeof(noStats);check(!s.backlog(noStats));
  auto part=s.push(audio.data(),8000,0);check(part.find("\"final\":false")!=std::string::npos);auto final=s.push(audio.data(),8000,8000);check(final.find("\"final\":true")!=std::string::npos);check(final.find("\"utteranceId\":1")!=std::string::npos);
  check(s.finish().find("\"events\":[]")!=std::string::npos);s.reset();s.push(audio.data(),8000,0);check(s.finish().find("\"final\":true")!=std::string::npos);}
  {SpeechNativeSession s(*hearth_voxtral_backend_v1(),config("auto"));s.push(audio.data(),8000,0);truncated=true;fails([&]{s.finish();},"truncated");truncated=false;}

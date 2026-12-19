@@ -25,10 +25,10 @@ int main() {
         check(parakeet::Engine::lastOptions.n_gpu_layers == 99);
         check(session.executionInfo() == "TranscribePsy · mel: CPU · encoder: Vulkan0 · decoder: Vulkan0");
         std::vector<float> audio(16000, 0.2f);
-        const auto first = session.push(audio.data(), audio.size(), 0);
+        std::string first = session.push(audio.data(), audio.size(), 0);
+        first += session.finish();
         check(first.find("\"utteranceId\":1") != std::string::npos);
         check(first.find("\"language\":\"\"") != std::string::npos);
-        check(session.finish().find("\"events\":[]") != std::string::npos);
     }
     check(parakeet::Engine::live == 0);
     parakeet::Engine::decoder = parakeet::Engine::encoder = "Metal";

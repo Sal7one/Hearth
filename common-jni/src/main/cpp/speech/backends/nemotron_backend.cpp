@@ -93,3 +93,7 @@ const HearthSpeechBackend api{HEARTH_SPEECH_ABI_VERSION, sizeof(HearthSpeechBack
 }
 }
 extern "C" __attribute__((visibility("default"))) const HearthSpeechBackend* hearth_speech_backend_v1() { return &stt::speech::api; }
+// NeMo decodes inside the streaming push path. The shared exports.map assigns the
+// optional async-decode sideband as global, so this synchronous backend must
+// define it; nonzero reports that the stats are not meaningful here.
+extern "C" __attribute__((visibility("default"))) int hearth_speech_backlog_stats_v1(void*, HearthSpeechBacklogStats*) { return 1; }
