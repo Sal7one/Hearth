@@ -126,7 +126,11 @@ struct Recognizer {
         const char* backend = transcribe_model_backend(model.get());
         std::string resolved = backend ? backend : "";
         std::transform(resolved.begin(), resolved.end(), resolved.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (resolved != HEARTH_TRANSCRIBE_ACCELERATION)
+        // ggml names a GPU backend after its device index ("Vulkan0"), so the
+        // acceleration only has to be the family prefix. CPU stays exact.
+        const std::string requested = HEARTH_TRANSCRIBE_ACCELERATION;
+        const bool matched = requested == "cpu" ? resolved == requested : resolved.rfind(requested, 0) == 0;
+        if (!matched)
             throw std::runtime_error(std::string(spec.label) + " requested " + HEARTH_TRANSCRIBE_ACCELERATION +
                 " but resolved to " + resolved + ". Select CPU explicitly to retry.");
         if (!execution.empty()) return;
