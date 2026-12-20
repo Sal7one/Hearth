@@ -43,11 +43,12 @@ internal data class CloudVoiceConfig(
         if (provider != CloudVoiceProvider.CUSTOM) {
             require(base == canonicalEndpoint(provider.endpoint)) { "This provider uses ${provider.endpoint}; use Custom for another endpoint" }
         }
-        return copy(endpoint = base, model = model.trim(), voice = voice.trim(),
+        return copy(endpoint = base, model = model.trim(), voice = if (providerDefaultVoice) "" else voice.trim(),
             femaleVoice = femaleVoice.trim(), maleVoice = maleVoice.trim(), instructions = instructions.trim())
     }
 
     fun selectedVoice(gender: VoiceGender): String = when {
+        providerDefaultVoice -> ""
         gender == VoiceGender.FEMALE && femaleVoice.isNotBlank() -> femaleVoice
         gender == VoiceGender.MALE && maleVoice.isNotBlank() -> maleVoice
         provider == CloudVoiceProvider.OPENAI || provider == CloudVoiceProvider.OPENROUTER && model.startsWith("openai/") ->

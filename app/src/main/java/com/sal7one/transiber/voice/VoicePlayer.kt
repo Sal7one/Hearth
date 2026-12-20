@@ -13,6 +13,7 @@ import com.sal7one.hearth.tts.SpeechOptions
 import com.sal7one.hearth.tts.VoicePreference
 import com.sal7one.hearth.tts.supertonic.SupertonicSpeechEngine
 import com.sal7one.transiber.R
+import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.i18n.uiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -29,8 +30,11 @@ import java.util.UUID
 internal class VoicePlayer(context: Context,private val backendOverride: String?=null, private val changed: (Boolean,String?) -> Unit) : AutoCloseable {
     private val context=context.applicationContext
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private data class Request(val text: String,val language: String,val generation: Long,val requestedBackend: String?=null,
-                              val gender: VoiceGender = VoiceGender.ANY,val volume: Float = 1f)
+    private class Request(
+        val text: String, val language: String, val generation: Long,
+        val choice: VoiceChoice, val gender: VoiceGender, val volume: Float,
+        val remoteEndpoint: String?, val remoteVoice: String?
+    )
     private val queue=Channel<Request>(3)
     private var generation=0L
     private var operation: Job?=null
@@ -52,25 +56,29 @@ internal class VoicePlayer(context: Context,private val backendOverride: String?
                 operation=launch {
                     var failure: String? = null
                     try {
-                        check(audioManager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED){"Android could not grant audio focus for read aloud"}
                         changed(true,null)
-                        val saved=VoiceSettings.choice(context)
-                        val selectedBackend=request.requestedBackend ?: backendOverride
-                        val choice=if(selectedBackend==null)saved else saved.copy(backend=selectedBackend)
+                        val choice = request.choice
                         when(choice.backend) {
-                            "system" -> systemSpeak(request.text,request.language,choice.rate,request.gender,request.volume)
-                            "supertonic" -> local(request,choice)
-                            "remote" -> remote(request,choice)
+                            "system" -> withAudioFocus { systemSpeak(request.text,request.language,choice.rate,request.gender,request.volume) }
+                            "supertonic" -> withAudioFocus { local(request,choice) }
+                            "remote" -> remote(request)
                             else -> error("Unknown voice backend: ${choice.backend}")
                         }
                     }catch(e: CancellationException){throw e}
                     catch(e: Exception){failure=e.message ?: e.toString()}
                     catch(e: LinkageError){failure=e.message ?: e.toString()}
-                    finally {audioManager.abandonAudioFocusRequest(focus);if(request.generation==generation)changed(false,failure)}
+                    finally {if(request.generation==generation)changed(false,failure)}
                 }
                 operation?.join();operation=null
             }
         }
+    }
+    private suspend fun withAudioFocus(playback: suspend () -> Unit) {
+        currentCoroutineContext().ensureActive()
+        check(audioManager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            "Android could not grant audio focus for read aloud"
+        }
+        try { playback() } finally { audioManager.abandonAudioFocusRequest(focus) }
     }
     fun speak(text: String,language: String,mode: VoicePlaybackMode=VoicePlaybackMode.DEFAULT) {
         scope.launch {stopNow();queueSpeech(text,language,mode)}
@@ -82,18 +90,23 @@ internal class VoicePlayer(context: Context,private val backendOverride: String?
         scope.launch {queueSpeech(text,language,mode,gender,volume)}
     }
     private fun queueSpeech(text: String,language: String,mode: VoicePlaybackMode,gender: VoiceGender=VoiceGender.ANY,volume: Float=1f) {
-        try {
-            val override=if(mode==VoicePlaybackMode.DEFAULT)null else VoiceSelection.backend(mode,
-                VoiceSettings.choice(context).backend,VoiceSettings.customBackend(context),com.sal7one.transiber.byok.ByokPolicy.FEATURE_BYOK)
-            enqueueNow(text,language,override,gender,volume)
-        } catch(e: Exception) {changed(false,e.message ?: e.toString())}
-    }
-    private fun enqueueNow(text: String,language: String,requestedBackend: String?=null,gender: VoiceGender=VoiceGender.ANY,volume: Float=1f) {
         if(text.isBlank())return
         if(text.length>5000){changed(false,"Read aloud accepts at most 5000 characters");return}
+        val request = try {
+            // A queued local line must never become a network request after a settings change.
+            val saved = VoiceSettings.choice(context)
+            val backend = if (mode == VoicePlaybackMode.DEFAULT) backendOverride ?: saved.backend
+                else VoiceSelection.backend(mode, saved.backend, VoiceSettings.customBackend(context), ByokPolicy.FEATURE_BYOK)
+            val remote = if (backend == "remote") {
+                check(ByokPolicy.FEATURE_BYOK) { "Network voices are unavailable in the offline build" }
+                VoiceSettings.prefs(context).all
+            } else null
+            Request(text, Locale.forLanguageTag(language).toLanguageTag(), generation, saved.copy(backend = backend),
+                gender, volume, remote?.get("endpoint") as? String, remote?.get("remote-voice") as? String)
+        } catch(e: Exception) { changed(false,e.message ?: e.toString()); return }
         val owner=audibleOwner
         if(owner!==this){owner?.stop();audibleOwner=this}
-        if(!queue.trySend(Request(text,Locale.forLanguageTag(language).toLanguageTag(),generation,requestedBackend,gender,volume)).isSuccess)
+        if(!queue.trySend(request).isSuccess)
             changed(true,"Speech queue is full. Skipped a new line to avoid falling behind.")
     }
     private fun initSystem() {
@@ -182,28 +195,37 @@ internal class VoicePlayer(context: Context,private val backendOverride: String?
             withTimeout(120000){while((player!!.playbackHeadPosition.toLong() and 0xffffffffL)<written)delay(20)}
         }finally {track=null;player?.release()}
     }
-    private suspend fun remote(request: Request,choice: VoiceChoice) {
-        val connection=VoiceSettings.remote(context)
+    private suspend fun remote(request: Request) {
+        val connection = withContext(Dispatchers.IO) { VoiceSettings.remote(context) }
+        check(request.remoteEndpoint == connection.endpoint) { "Voice server changed. Skipped queued speech." }
         val language=connection.capabilities.languages.firstOrNull {it.equals(request.language,ignoreCase=true)}
             ?: Locale.forLanguageTag(request.language).language.takeIf {it in connection.capabilities.languages}
             ?: error("The selected voice server does not advertise ${request.language}")
-        val voice=VoiceSettings.prefs(context).getString("remote-voice",null)?.takeIf {it in connection.capabilities.voices} ?: connection.capabilities.voices.first()
+        val voice=request.remoteVoice?.takeIf {it in connection.capabilities.voices} ?: connection.capabilities.voices.first()
         val spokenVoice=if(request.gender==VoiceGender.ANY) voice
             else connection.capabilities.voices.firstOrNull {VoiceGenderMapping.systemVoiceMatches(it,request.gender)} ?: voice
         val client=RemoteVoiceClient();network=client
         try {
             for(part in VoiceText.chunks(request.text,300)) {
+                currentCoroutineContext().ensureActive()
+                check(VoiceSettings.prefs(context).getString("endpoint", null) == connection.endpoint) {
+                    "Voice server changed. Stopped read aloud."
+                }
                 val raw=client.execute(RemoteVoiceProtocol.request(connection.endpoint,connection.key,part,language,spokenVoice,connection.capabilities),connection.key,true)
                 val pcm=withContext(Dispatchers.Default){PcmWave.decode(raw)}
-                play(FloatArray(pcm.samples.size){pcm.samples[it]/32768f},pcm.sampleRate,choice.rate,request.volume)
+                withAudioFocus { playRemote(pcm, request.choice.rate, request.volume) }
             }
         }finally {client.close();network=null}
     }
-    private suspend fun play(samples: FloatArray,rate: Int,speed: Float=1f,volume: Float=1f)=withContext(Dispatchers.IO) {
-        require(samples.isNotEmpty() && samples.all(Float::isFinite)){"Voice returned empty or invalid audio"}
-        val minimum=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_FLOAT)
+    private suspend fun playRemote(pcm: PcmWave.Audio, speed: Float, volume: Float) = withContext(Dispatchers.IO) {
+        val samples = pcm.samples
+        val rate = pcm.sampleRate
+        val minimum=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
         check(minimum>0){"Android cannot play $rate Hz voice audio: $minimum"}
-        val player=AudioTrack.Builder().setAudioAttributes(audioAttributes).setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).build()).setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(minimum,rate/10*4)).build()
+        val player = AudioTrack.Builder().setAudioAttributes(audioAttributes)
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(minimum, rate / 10 * 2)).build()
         try {
             check(player.state==AudioTrack.STATE_INITIALIZED){"Voice audio output failed to initialize"}
             track=player;player.setVolume(volume.coerceIn(0f,1f));if(speed!=1f)player.playbackParams=PlaybackParams().allowDefaults().setSpeed(speed)

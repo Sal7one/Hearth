@@ -52,6 +52,17 @@ class CloudVoiceProtocolTest {
         assertThrows(IllegalArgumentException::class.java) { c.copy(providerDefaultVoice=false).validated() }
         assertThrows(IllegalArgumentException::class.java) { CloudVoiceConfig(providerDefaultVoice=true).validated() }
     }
+    @Test fun openRouterDefaultOmitsStaleVoiceAndOverlayGenderMappings() {
+        val c = CloudVoiceConfig(CloudVoiceProvider.OPENROUTER, model = "openai/tts-1",
+            voice = "alloy", femaleVoice = "nova", providerDefaultVoice = true)
+        for (gender in VoiceGender.entries) {
+            val chosen = c.selectedVoice(gender)
+            assertEquals("", chosen)
+            assertFalse(JSONObject(CloudVoiceProtocol.speech(c.copy(voice = chosen), "hi").body!!).has("voice"))
+        }
+        assertFalse(JSONObject(CloudVoiceProtocol.speech(c, "hi").body!!).has("voice"))
+        assertEquals("nova", c.copy(providerDefaultVoice = false).selectedVoice(VoiceGender.FEMALE))
+    }
     @Test fun openAiModelVoiceAndStyle() {
         val body=JSONObject(CloudVoiceProtocol.speech(CloudVoiceConfig(instructions="Calm",speed=1.1f), "hello").body!!)
         assertEquals("Calm", body.getString("instructions")); assertEquals(1.1, body.getDouble("speed"), .0001)

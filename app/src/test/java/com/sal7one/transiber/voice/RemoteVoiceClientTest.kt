@@ -7,6 +7,19 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.TimeUnit
 class RemoteVoiceClientTest {
+    @Test fun successiveUtterancesReuseTransportAfterClosingEachOwner() = runBlocking {
+        MockWebServer().use { server ->
+            val request = Request.Builder().url(server.url("/speech")).build()
+            repeat(2) { index ->
+                server.enqueue(MockResponse().setBody("audio-$index"))
+                RemoteVoiceClient(true).use { client ->
+                    assertEquals("audio-$index", client.execute(request, audio = true).toString(Charsets.UTF_8))
+                }
+                assertEquals(index, server.takeRequest().sequenceNumber)
+            }
+        }
+    }
+
     @Test fun offlineGateDoesNotContactServer()=runBlocking {
         MockWebServer().use {server->RemoteVoiceClient(false).use {client->
             val failure=runCatching {client.execute(Request.Builder().url(server.url("/")).build())}.exceptionOrNull()

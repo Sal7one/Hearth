@@ -44,8 +44,14 @@ internal object VoiceSettings {
     }
     fun remote(context: Context): RemoteVoiceConnection {
         check(ByokPolicy.FEATURE_BYOK){"Network voices are unavailable in the offline build"}
-        val p=prefs(context)
-        return RemoteVoiceConnection(p.getString("endpoint","").orEmpty(),readKey(context),RemoteVoiceProtocol.capabilities(p.getString("capabilities",null) ?: error("Check the voice server in Voice settings first")))
+        // Settings can change during key decryption. Read endpoint, key and capabilities atomically.
+        val saved = prefs(context).all
+        val capabilities = saved["capabilities"] as? String ?: error("Check the voice server in Voice settings first")
+        return RemoteVoiceConnection(
+            (saved["endpoint"] as? String).orEmpty(),
+            decryptKey(saved["secret"] as? String),
+            RemoteVoiceProtocol.capabilities(capabilities)
+        )
     }
     fun saveRemote(context: Context,endpoint: String,key: String?,capabilities: String){
         check(ByokPolicy.FEATURE_BYOK);RemoteVoiceProtocol.endpoint(endpoint);RemoteVoiceProtocol.capabilities(capabilities)
@@ -57,7 +63,10 @@ internal object VoiceSettings {
     fun hasKey(context: Context)=prefs(context).contains("secret")
     fun readKey(context: Context): String {
         check(ByokPolicy.FEATURE_BYOK)
-        val saved=prefs(context).getString("secret",null) ?: return ""
+        return decryptKey(prefs(context).getString("secret",null))
+    }
+    private fun decryptKey(saved: String?): String {
+        if (saved == null) return ""
         val pair=saved.split(':',limit=2);check(pair.size==2){"Invalid encrypted voice credential"}
         val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,master(),GCMParameterSpec(128,Base64.decode(pair[0],Base64.NO_WRAP)))
         return cipher.doFinal(Base64.decode(pair[1],Base64.NO_WRAP)).toString(Charsets.UTF_8)

@@ -40,7 +40,19 @@ internal object RemoteVoiceProtocol {
     }
 }
 internal class RemoteVoiceClient(private val enabled: Boolean = ByokPolicy.FEATURE_BYOK) : AutoCloseable {
-    private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS).callTimeout(150,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+    // Pool connections across utterances. Each owner still cancels only its own call.
+    private companion object {
+        val client by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+                .callTimeout(150, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .retryOnConnectionFailure(false)
+                .build()
+        }
+    }
     private val lock=Any()
     private var closed=false
     private var active: Call?=null
