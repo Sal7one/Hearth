@@ -46,10 +46,24 @@ class StreamingCloudEngine(
     private val audioChannel = Channel<ShortArray>(capacity = 4)
     private val finals = ConcurrentLinkedQueue<String>()
     private val transcriptLock = Any()
+    // Only wakeups coalesce. takeSnapshot owns all accepted finals and revisions.
+    private val changed = Channel<Unit>(Channel.CONFLATED)
+    internal suspend fun awaitChange() = changed.receive()
     private val captionUpdates = linkedMapOf<Long, CloudCaptionUpdate>()
     private var translatedInterim = ""
     data class Snapshot(val partial: String, val finals: List<String>, val error: String?,
-        val captions: List<CloudCaptionUpdate> = emptyList(), val translation: String = "")
+        val captions: List<CloudCaptionUpdate> = emptyList(), val translation: String = "") {
+        /** Reporting a terminal error can immediately tear down the capture service. */
+        internal fun deliver(
+            onCaption: (CloudCaptionUpdate) -> Unit,
+            onFinal: (String) -> Unit,
+            onError: (String) -> Unit,
+        ) {
+            captions.forEach(onCaption)
+            finals.forEach(onFinal)
+            error?.let(onError)
+        }
+    }
     fun takeSnapshot(): Snapshot = synchronized(transcriptLock) {
         val finished = buildList { while (true) add(finals.poll() ?: break) }
         Snapshot(publishedInterim, finished, lastError, captionUpdates.values.toList(), translatedInterim).also { lastError = null; captionUpdates.clear() }
@@ -202,6 +216,11 @@ class StreamingCloudEngine(
 
     private fun closeClient() { if (clientClosed.compareAndSet(false, true)) client.close() }
 
+    /** Hand audio admission failure to the same poller that drains already accepted finals. */
+    internal fun failInput(cause: Throwable) {
+        recordFailure("Audio engine: ${cause.message ?: cause.javaClass.simpleName}")
+    }
+
     private fun recordFailure(message: String, fromProvider: Boolean = false) {
         synchronized(transcriptLock) {
             // Retired sessions cannot publish errors; retain the original server cause
@@ -212,6 +231,7 @@ class StreamingCloudEngine(
             lastError = message
             initialized = false
             audioChannel.cancel()
+            changed.trySend(Unit)
         }
     }
 
@@ -227,17 +247,28 @@ class StreamingCloudEngine(
                 if (initialized) {
                     if (captionUpdates.size >= 128 && update.id !in captionUpdates) lastError = "Cloud caption queue is full"
                     else if (update.revision > (captionUpdates[update.id]?.revision ?: -1L)) captionUpdates[update.id] = update
+                    else return@synchronized
+                    changed.trySend(Unit)
                 }
             } }
-            structured.onTranslatedInterim = { value -> synchronized(transcriptLock) { if (initialized) translatedInterim = value } }
+            structured.onTranslatedInterim = { value -> synchronized(transcriptLock) {
+                if (initialized && translatedInterim != value) {
+                    translatedInterim = value
+                    changed.trySend(Unit)
+                }
+            } }
         }
         client.onInterim = { text -> synchronized(transcriptLock) {
-            if (initialized) publishedInterim = text
+            if (initialized && publishedInterim != text) {
+                publishedInterim = text
+                changed.trySend(Unit)
+            }
         } }
         client.onFinal = { text -> synchronized(transcriptLock) {
             if (initialized) {
                 if (text.isNotBlank()) finals.add(text)
                 publishedInterim = ""
+                changed.trySend(Unit)
             }
         } }
         client.onError = { message -> recordFailure("$providerLabel streaming: $message", fromProvider = true) }

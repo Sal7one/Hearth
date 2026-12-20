@@ -6,6 +6,7 @@ import com.sal7one.common_jni.engine.SttEngine
 import com.sal7one.common_jni.translation.TranslationTiming
 import com.sal7one.common_jni.engine.SttPcmInput
 import com.sal7one.transiber.byok.ApiKeyStore
+import com.sal7one.transiber.byok.SpeechEndpoint
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.byok.RemoteWhisperEngine
 import com.sal7one.common_jni.engine.vosk.VoskEngine
@@ -674,7 +675,7 @@ class CaptionEngineController(
                             // second stage stays off.
                             engineTranslatesToTarget = true
                             com.sal7one.transiber.byok.OpenAiTranslateClient(
-                                apiKey = ApiKeyStore.getOpenAiKey(context).ifBlank {
+                                apiKey = ApiKeyStore.speechKey(context, SpeechEndpoint.openAi).ifBlank {
                                     throw IllegalStateException(
                                         "OpenAI API key missing — add it in the cloud settings",
                                     )
@@ -684,7 +685,7 @@ class CaptionEngineController(
                         } else {
                             com.sal7one.transiber.byok.OpenAiRealtimeClient(
                                 sourceLanguage = spokenLanguage,
-                                apiKey = ApiKeyStore.getOpenAiKey(context).ifBlank {
+                                apiKey = ApiKeyStore.speechKey(context, SpeechEndpoint.openAi).ifBlank {
                                     throw IllegalStateException(
                                         "OpenAI API key missing — add it in the cloud settings",
                                     )
@@ -719,11 +720,17 @@ class CaptionEngineController(
                 return@withContext LoadedCaptionEngine(legacy = streaming)
             }
 
-            check(!com.sal7one.transiber.byok.cloudSpeechKeyRequired(sttMode,cloudStore.provider(context)) || ApiKeyStore.hasOpenAiKey(context)) { "Cloud STT: API key missing" }
+            val batch = cloudStore.batchSpeech(context)
+            require(batch.model.isNotBlank()) { "Choose a speech model." }
+            if (activeRoute.sttToEnglish) batch.requireAudioTranslation()
+            val key = ApiKeyStore.speechKey(context, batch.endpoint)
+            check(!com.sal7one.transiber.byok.cloudSpeechKeyRequired(sttMode, batch.endpoint.provider) || key.isNotBlank()) {
+                "Save an API key for this speech server in Cloud speech settings."
+            }
             val remote = RemoteWhisperEngine(
-                apiKey = ApiKeyStore.getOpenAiKey(context),
-                baseUrl = cloudStore.baseUrl(context),
-                model = cloudStore.sttModel(context),
+                apiKey = key,
+                baseUrl = batch.endpoint.root,
+                model = batch.model,
             )
             remote.initialize(
                 "",
@@ -827,7 +834,14 @@ class CaptionEngineController(
                 queue.consume { samples ->
                     if (generation != sessionGeneration || currentConfig.paused)
                         throw CancellationException("Caption audio generation ended")
-                    input.push(samples).getOrThrow()
+                    val pushed = input.push(samples)
+                    if (pushed.isFailure && activeEngine is com.sal7one.transiber.byok.StreamingCloudEngine) {
+                        // Stop admission without racing the poller to publish a terminal error.
+                        // A failed queue would let the next mic frame tear down pending finals.
+                        activeEngine.failInput(checkNotNull(pushed.exceptionOrNull()))
+                        throw CancellationException("Streaming audio admission stopped")
+                    }
+                    pushed.getOrThrow()
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -856,14 +870,13 @@ class CaptionEngineController(
                     // Drain outside the timeout: cancellation must never discard a delivered final.
                     speech.snapshot()
                 } else {
-                    delay(
-                    when (config.effectiveEngine) {
-                        CaptionEngineChoice.VOSK -> 500L
-                        CaptionEngineChoice.CLOUD, CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.OWSM -> 100L
-                        // Reads the native worker's published text; it does not run another decode.
-                        CaptionEngineChoice.WHISPER -> 100L
-                    },
-                    )
+                    // Wake on network data. A periodic refresh also covers a cancelled wait during reset.
+                    // Drain outside the timeout so it can never cancel delivery of a final.
+                    when (val remote = engine) {
+                        is com.sal7one.transiber.byok.StreamingCloudEngine -> withTimeoutOrNull(1_000L) { remote.awaitChange() }
+                        is RemoteWhisperEngine -> withTimeoutOrNull(1_000L) { remote.awaitChange() }
+                        else -> delay(if (config.effectiveEngine == CaptionEngineChoice.VOSK) 500L else 100L)
+                    }
                     null
                 }
                 if (local != null) {
@@ -915,16 +928,11 @@ class CaptionEngineController(
                     Log.i(TAG, "Cloud STT notice available in UI")
                     _state.update { it.copy(translationNotice = cloudNotice) }
                 }
-                // Streaming engines deliver SETTLED utterances here — promote
-                // each final straight into history (real-time utterance
-                // boundaries, no batch round-trip).
-                snapshot?.error?.let { cloudError ->
+                snapshot?.deliver(::updateCloudCaption, { promoteFinal(it) }) { cloudError ->
                     Log.w(TAG, "Streaming STT failed; details available in UI")
                     reportError(cloudError)
                 }
                 if (_state.value.status == Status.ERROR) break
-                snapshot?.captions?.forEach { updateCloudCaption(it) }
-                snapshot?.finals?.forEach { final -> promoteFinal(final) }
                 (current as? RemoteWhisperEngine)?.takeFinals()?.forEach { final -> promoteFinal(final) }
 
                 if (streaming != null || current is RemoteWhisperEngine) {

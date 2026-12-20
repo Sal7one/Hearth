@@ -54,13 +54,20 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
     val selectionScope = androidx.compose.runtime.rememberCoroutineScope()
     var selectingMode by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
+    var legacyKey by remember { mutableStateOf(ApiKeyStore.hasUnassignedKey(context)) }
     var keyStored by remember { mutableStateOf(ApiKeyStore.hasOpenAiKey(context)) }
     var keyStoreError by remember { mutableStateOf(ApiKeyStore.lastFailure) }
     var keyRevision by remember { mutableStateOf(0) }
     var currentProvider by remember { mutableStateOf(CloudConfigStore.provider(context)) }
     var baseUrlDraft by remember { mutableStateOf(CloudConfigStore.baseUrl(context)) }
+    var savedRoot by remember { mutableStateOf(baseUrlDraft) }
+    val batchEndpoint = remember(currentProvider, baseUrlDraft, savedRoot) {
+        if (baseUrlDraft != savedRoot) null
+        else runCatching { SpeechEndpoint.parse(currentProvider, savedRoot) }.getOrNull()
+    }
     var sttModelDraft by remember { mutableStateOf(CloudConfigStore.sttModel(context)) }
     var currentSttMode by remember { mutableStateOf(CloudConfigStore.sttMode(context)) }
+    val keyEndpoint = if (currentSttMode == CloudConfigStore.SttMode.STREAMING_OPENAI) SpeechEndpoint.openAi else batchEndpoint
     var deepgramStored by remember { mutableStateOf(ApiKeyStore.getDeepgramKey(context).isNotBlank()) }
     var sonioxStored by remember { mutableStateOf(ApiKeyStore.getSonioxKey(context).isNotBlank()) }
     var elevenStored by remember { mutableStateOf(ApiKeyStore.getElevenLabsKey(context).isNotBlank()) }
@@ -98,6 +105,8 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
                     CloudConfigStore.setSttMode(context, mode)
                     CaptionConfigStore.update(context) { it.selectCaptionEngine(CaptionEngineChoice.CLOUD, mode) }
                     currentSttMode = mode
+                    keyDraft = ""
+                    refresh()
                     onModeChange(mode)
                     keyStoreError = null
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -127,12 +136,21 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (currentSttMode == CloudConfigStore.SttMode.BATCH || currentSttMode == CloudConfigStore.SttMode.STREAMING_OPENAI) {
+    if (legacyKey) {
+        Text(uiText(UiR.string.speech_unassigned_key), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = {
+            if (ApiKeyStore.removeUnassignedKey(context)) legacyKey = false
+            else keyStoreError = ApiKeyStore.lastFailure
+        }) { Text(uiText(UiR.string.speech_remove_unassigned)) }
+    }
     Text(
         uiText(UiR.string.ui_cloud_engine_your_api_key_ad35b),
         style = MaterialTheme.typography.labelLarge,
     )
+    keyEndpoint?.let { Text(it.root, style = MaterialTheme.typography.bodySmall) }
     OutlinedTextField(
         value = keyDraft,
+        enabled = keyEndpoint != null,
         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
         onValueChange = { keyDraft = it },
         singleLine = true,
@@ -144,7 +162,7 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = {
-                val stored = ApiKeyStore.setOpenAiKey(context, keyDraft)
+                val stored = ApiKeyStore.saveSpeechKey(context, checkNotNull(keyEndpoint), keyDraft)
                 val storageFailure = ApiKeyStore.lastFailure
                 keyDraft = ""
                 if (!stored) {
@@ -163,14 +181,14 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
                 }
                 refresh()
             },
-            enabled = keyDraft.isNotBlank(),
+            enabled = keyEndpoint != null && keyDraft.isNotBlank(),
         ) {
             Text(if (keyStored) uiText(UiR.string.ui_replace_key_a55aa) else uiText(UiR.string.ui_save_key_f5216))
         }
-        if (keyStored) {
+        if (keyStored && keyEndpoint != null) {
             OutlinedButton(
                 onClick = {
-                    val removed = ApiKeyStore.setOpenAiKey(context, "")
+                    val removed = ApiKeyStore.saveSpeechKey(context, keyEndpoint, "")
                     keyStoreError = if (removed) null else ApiKeyStore.lastFailure
                     refresh()
                 },
@@ -248,10 +266,13 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
             androidx.compose.material3.FilterChip(
                 selected = currentProvider == provider,
                 onClick = {
+                    if (currentProvider == provider) return@FilterChip
                     CloudConfigStore.setProvider(context, provider)
-                    CloudConfigStore.setBaseUrl(context, provider.baseUrl)
-                    CloudConfigStore.setSttModel(context, provider.sttModel)
                     currentProvider = provider
+                    savedRoot = provider.baseUrl
+                    keyDraft = ""
+                    keyStoreError = null
+                    refresh()
                     baseUrlDraft = provider.baseUrl
                     sttModelDraft = provider.sttModel
                 },
@@ -259,17 +280,36 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
             )
         }
     }
-    if (advanced || currentProvider == CloudConfigStore.Provider.CUSTOM) OutlinedTextField(
-        value = baseUrlDraft,
-        onValueChange = {
-            baseUrlDraft = it
-            CloudConfigStore.setBaseUrl(context, it)
-        },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        label = { Text(uiText(UiR.string.ui_base_url_1dbd6)) },
-        placeholder = { Text("https://…/v1") },
-    )
+    if (currentProvider == CloudConfigStore.Provider.CUSTOM) {
+        val candidate = remember(baseUrlDraft) {
+            runCatching { SpeechEndpoint.parse(CloudConfigStore.Provider.CUSTOM, baseUrlDraft) }.getOrNull()
+        }
+        OutlinedTextField(
+            value = baseUrlDraft,
+            onValueChange = {
+                baseUrlDraft = it
+                keyDraft = ""
+                if (currentSttMode == CloudConfigStore.SttMode.BATCH) {
+                    keyStored = it == savedRoot && ApiKeyStore.hasOpenAiKey(context)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            isError = baseUrlDraft.isNotBlank() && candidate == null,
+            label = { Text(uiText(UiR.string.ui_base_url_1dbd6)) },
+            placeholder = { Text("https://…/v1") },
+        )
+        if (baseUrlDraft != savedRoot) {
+            OutlinedButton(enabled = candidate != null, onClick = {
+                val root = checkNotNull(candidate).root
+                CloudConfigStore.setBaseUrl(context, root)
+                savedRoot = root
+                baseUrlDraft = root
+                keyStoreError = null
+                refresh()
+            }) { Text(uiText(UiR.string.speech_save_server)) }
+        }
+    }
     OutlinedTextField(
         value = sttModelDraft,
         onValueChange = {
@@ -298,7 +338,14 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
             catalogError = null
             catalogModels = emptyList()
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                OpenRouterModelsClient.fetch(baseUrlDraft, ApiKeyStore.getOpenAiKey(context))
+                try {
+                    val destination = checkNotNull(batchEndpoint)
+                    OpenRouterModelsClient.fetch(destination) { ApiKeyStore.speechKey(context, destination) }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    OpenRouterModelsClient.Result.Error(error.message ?: error.javaClass.simpleName)
+                }
             }
             when (result) {
                 is OpenRouterModelsClient.Result.Models -> catalogModels = result.list
@@ -323,7 +370,7 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
         Text(uiText(UiR.string.ui_provider_pricing_and_billing_units_f48db))
     }
     Box {
-        OutlinedButton(onClick = { modelMenuOpen = true }) {
+        OutlinedButton(enabled = batchEndpoint != null, onClick = { modelMenuOpen = true }) {
             Text(uiText(UiR.string.ui_browse_speech_models_87929))
         }
         androidx.compose.material3.DropdownMenu(

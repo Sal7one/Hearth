@@ -23,4 +23,7 @@
     <string name="settings_flow_connection_options">连接详情与来源</string>
     <string name="settings_flow_saved_key">API 密钥已保存在此设备上</string>
     <string name="settings_flow_key_needed">在下方添加密钥以使用此服务。</string>
+    <string name="speech_unassigned_key">之前的语音密钥未关联服务器。请选择服务器并重新输入对应的密钥。</string>
+    <string name="speech_remove_unassigned">移除未关联的旧密钥</string>
+    <string name="speech_save_server">保存语音服务器</string>
 </resources>

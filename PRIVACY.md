@@ -14,6 +14,11 @@ provider response details; redact these before posting public bug reports.
 API keys are encrypted using Android Keystore when available. If Keystore fails,
 speech keys can use a weaker app-private file-backed encryption key;
 the OpenAI settings UI reports its storage mode. Each key records its own mode.
+Batch speech keys are scoped to the selected provider and HTTPS API root.
+OpenAI live speech uses the official OpenAI destination. An earlier shared key
+with no verified destination is kept locally until you remove it. Enter the
+key again for the server you intend to use. The public OpenRouter speech
+recognition catalog is queried without a key.
 Removing one provider key preserves the encryption material required by other keys. Keys and model files are excluded from
 Android backup and device transfer. Clearing app data removes saved credentials.
 No credentials are included in this repository. Download requests do not receive

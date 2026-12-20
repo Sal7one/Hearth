@@ -8,6 +8,25 @@ import org.junit.Test
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class StreamingCloudEngineTest {
+    @Test fun coalescingWakeupsDoesNotCoalesceFinals() = runBlocking {
+        if (!ByokPolicy.FEATURE_BYOK) return@runBlocking
+        val client = FakeClient()
+        val engine = StreamingCloudEngine(client, "Test")
+        try {
+            engine.initialize("", SttConfig.forStreaming()).getOrThrow()
+            client.onInterim?.invoke("one")
+            client.onFinal?.invoke("one")
+            client.onFinal?.invoke("two")
+            withTimeout(1000) { engine.awaitChange() }
+            assertEquals(listOf("one", "two"), engine.takeSnapshot().finals)
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { engine.awaitChange() }
+            assertFalse(waiting.isCompleted)
+            client.onError?.invoke("closed")
+            withTimeout(1000) { waiting.await() }
+            assertTrue(engine.takeSnapshot().error.orEmpty().contains("closed"))
+        } finally { engine.release() }
+    }
+
     private class FakeClient(val connectAction: FakeClient.() -> Unit = { onConnected?.invoke() }) : StreamingSttClient {
         override var onInterim: ((String) -> Unit)? = null
         override var onFinal: ((String) -> Unit)? = null
@@ -62,6 +81,25 @@ class StreamingCloudEngineTest {
             assertTrue(engine.takeSnapshot().finals.isEmpty())
         } finally { engine.release() }
     }
+    @Test fun finalThenProviderFailureSurvivesRejectedInputAndDrainsOnce() = runBlocking {
+        if (!ByokPolicy.FEATURE_BYOK) return@runBlocking
+        val client = FakeClient()
+        val engine = StreamingCloudEngine(client, "Test")
+        val events = mutableListOf<String>()
+        try {
+            engine.initialize("", SttConfig.forStreaming()).getOrThrow()
+            client.onFinal?.invoke("settled")
+            client.onError?.invoke("provider stopped")
+            client.onFinal?.invoke("late")
+            val rejected = engine.pushAudioChunk(AudioChunk(ShortArray(800), 16000, 0, 50))
+            engine.failInput(checkNotNull(rejected.exceptionOrNull()))
+            repeat(2) {
+                engine.takeSnapshot().deliver({ events.add(it.text) }, { events.add(it) }, { events.add(it) })
+            }
+            assertEquals(listOf("settled", "Test streaming: provider stopped"), events)
+        } finally { engine.release() }
+    }
+
     @Test fun serverErrorFailsInitializationVerbatim() = runBlocking {
         val client = FakeClient { onError?.invoke("quota_exceeded: test quota") }
         val engine = StreamingCloudEngine(client, "Test")

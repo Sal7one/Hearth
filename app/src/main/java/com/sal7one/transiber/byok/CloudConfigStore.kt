@@ -41,9 +41,7 @@ object CloudConfigStore {
         OPENROUTER(
             "OpenRouter",
             "https://openrouter.ai/api/v1",
-            // Fastest STT on OpenRouter (verified 2026-08): NVIDIA's 0.6B
-            // streaming ASR — sub-100ms-class chunk latency at
-            // $0.00000333/sec (~$0.012/audio-hour).
+            // This preset uses the batch transcription API.
             "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
             "google/gemini-3.1-flash-tts-preview",
             "alloy",
@@ -62,7 +60,10 @@ object CloudConfigStore {
 
     fun sttModel(context: Context): String {
         val stored = prefs(context).getString("stt_model", null)
-        val model = stored?.takeIf { it.isNotBlank() } ?: provider(context).sttModel
+        return normalizeModel(stored?.takeIf { it.isNotBlank() } ?: provider(context).sttModel)
+    }
+
+    private fun normalizeModel(model: String): String {
         // Normalize known non-existent slugs: OpenRouter has no
         // 'openai/whisper' — the real ids are openai/whisper-1 and
         // openai/whisper-large-v3. A wrong slug is a guaranteed 400.
@@ -82,12 +83,26 @@ object CloudConfigStore {
         return stored?.takeIf { it.isNotBlank() } ?: provider(context).ttsVoice
     }
 
+    internal fun batchSpeech(context: Context): BatchSpeech {
+        val values = prefs(context).all
+        val provider = Provider.valueOf(values["provider"] as? String ?: Provider.OPENAI.name)
+        val endpoint = SpeechEndpoint.parse(provider, values["base_url"] as? String ?: provider.baseUrl)
+        val model = (values["stt_model"] as? String).orEmpty().ifBlank { provider.sttModel }
+        return BatchSpeech(endpoint, normalizeModel(model))
+    }
+
+    internal fun keyEndpoint(context: Context): SpeechEndpoint? =
+        if (sttMode(context) == SttMode.STREAMING_OPENAI) SpeechEndpoint.openAi
+        else runCatching { batchSpeech(context).endpoint }.getOrNull()
+
     fun setProvider(context: Context, provider: Provider) {
-        prefs(context).edit().putString("provider", provider.name).apply()
+        prefs(context).edit().putString("provider", provider.name)
+            .putString("base_url", provider.baseUrl).putString("stt_model", provider.sttModel).apply()
     }
 
     fun setBaseUrl(context: Context, url: String) {
-        prefs(context).edit().putString("base_url", url.trim()).apply()
+        val root = SpeechEndpoint.parse(Provider.CUSTOM, url).root
+        prefs(context).edit().putString("base_url", root).apply()
     }
 
     fun setSttModel(context: Context, model: String) {
@@ -105,7 +120,7 @@ object CloudConfigStore {
     /** Save one explicit speech preset without touching voice choices. */
     fun configureSpeech(context: Context, provider: Provider, endpoint: String, model: String, mode: SttMode) {
         check(ByokPolicy.FEATURE_BYOK) { "Cloud services are unavailable in the offline build" }
-        check(prefs(context).edit().putString("provider",provider.name).putString("base_url",endpoint)
+        check(prefs(context).edit().putString("provider",provider.name).putString("base_url",SpeechEndpoint.parse(provider, endpoint).root)
             .putString("stt_model",model.trim()).putString("stt_mode",mode.name).commit()) { "Could not save cloud speech setup" }
     }
 

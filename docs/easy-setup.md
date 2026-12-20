@@ -52,7 +52,11 @@ configuration, not a claim that a key, quota or remote inference was tested.
 
 Keys are password-masked, never placed in saved instance state, and use the existing
 key store. Switching providers clears the draft. A saved key is reused only for the
-same provider and exact normalized API base URL; it is never carried to a new server.
+same provider and normalized HTTPS API root. In full Settings, select
+**Custom** and **Save speech server** before adding a key for a different host.
+If your old speech key has no saved destination, enter the key again for the
+server you choose. **Remove old unassigned key** clears only that earlier
+record. Previously saved voice settings remain separate.
 Only explicitly selected Custom + Batch speech can omit a key. Empty credentials
 are omitted from the request header. Public providers and all streaming modes still
 require keys. No cloud call or audio capture starts just by opening or saving setup.
@@ -61,7 +65,7 @@ FOSS keeps the Cloud card disabled, has no external model links/download actions
 and offers the existing file import path for Nemotron and Hy-MT2. Its network gate
 and permission manifest remain intact.
 
-`EasySetupPreset` owns pure choice/endpoint/key-reuse policies. `EasySetupActions`
+`EasySetupPreset` defines choices. `SpeechEndpoint` scopes speech keys. `EasySetupActions`
 uses existing stores/downloads. Separate Compose files own the chooser, local and
 cloud pages. Six new host tests cover preset routing, preserved appearance/audio,
 invalid choices, endpoint validation, credential separation and the actual speech

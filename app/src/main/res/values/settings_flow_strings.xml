@@ -23,4 +23,7 @@
     <string name="settings_flow_connection_options">Connection details and sources</string>
     <string name="settings_flow_saved_key">API key saved on this device</string>
     <string name="settings_flow_key_needed">Add a key below to use this service.</string>
+    <string name="speech_unassigned_key">Your earlier speech key has no saved server. Choose the server and enter its key again.</string>
+    <string name="speech_remove_unassigned">Remove old unassigned key</string>
+    <string name="speech_save_server">Save speech server</string>
 </resources>

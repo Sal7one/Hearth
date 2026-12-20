@@ -65,14 +65,13 @@ internal class EasySetupActions(context: Context) {
         EasySetupPreset.cloud(CaptionOverlayConfig(),provider,target) // Validate before saving credentials.
         val endpoint=EasySetupPreset.endpoint(baseUrl)
         require(model.isNotBlank()) { "Enter the speech model name supplied by your server." }
-        val reuse=EasySetupPreset.canReuseKey(provider,endpoint,CloudConfigStore.provider(context),CloudConfigStore.baseUrl(context))
+        val destination = SpeechEndpoint.parse(provider,endpoint)
         val mode=if(provider==CloudConfigStore.Provider.OPENAI)CloudConfigStore.SttMode.STREAMING_OPENAI else CloudConfigStore.SttMode.BATCH
-        val stored=if(reuse && key.isBlank())ApiKeyStore.hasOpenAiKey(context).also {
-            if(!it)ApiKeyStore.lastFailure?.let {failure->error(failure)}
-        } else false
-        require(!cloudSpeechKeyRequired(mode,provider) || key.isNotBlank() || stored) { "Add an API key for ${provider.label}." }
-        // Never transfer a saved provider key to a different endpoint.
-        if(key.isNotBlank() || !reuse)check(ApiKeyStore.setOpenAiKey(context,key)) { ApiKeyStore.lastFailure ?: "Could not save the API key." }
+        if (key.isNotBlank()) {
+            check(ApiKeyStore.saveSpeechKey(context, destination, key)) { ApiKeyStore.lastFailure ?: "Could not save the API key." }
+        } else if (cloudSpeechKeyRequired(mode, provider)) {
+            require(ApiKeyStore.speechKey(context, destination).isNotBlank()) { "Add an API key for ${provider.label}." }
+        }
         CloudConfigStore.configureSpeech(context,provider,endpoint,model,mode)
         CaptionConfigStore.update(context) { EasySetupPreset.cloud(it,provider,target) }
     }
@@ -81,7 +80,7 @@ internal class EasySetupActions(context: Context) {
         check(ByokPolicy.FEATURE_BYOK) { "OpenAI is unavailable in the offline build." }
         if (EasySetupPreset.canReuseKey(CloudConfigStore.Provider.OPENAI, CloudConfigStore.Provider.OPENAI.baseUrl,
                 CloudConfigStore.provider(context), CloudConfigStore.baseUrl(context))) {
-            val key = ApiKeyStore.getOpenAiKey(context)
+            val key = ApiKeyStore.speechKey(context, SpeechEndpoint.openAi)
             ApiKeyStore.lastFailure?.let { error(it) }
             if (key.isNotBlank()) return@synchronized key
         }

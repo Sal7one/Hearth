@@ -50,6 +50,8 @@ class RemoteWhisperEngine(
     private val buffer = UtteranceBuffer(sampleRate = TARGET_SAMPLE_RATE, maxMs = 4_000)
     private val requests = Channel<ShortArray>(capacity = 2)
     private val finals = ConcurrentLinkedQueue<String>()
+    private val changed = Channel<Unit>(Channel.CONFLATED)
+    internal suspend fun awaitChange() = changed.receive()
 
     @Volatile private var published: String = ""
     @Volatile private var lastError: String? = null
@@ -76,9 +78,17 @@ class RemoteWhisperEngine(
                     val wav = WavEncoder.encodePcm16(pcm, TARGET_SAMPLE_RATE)
                     val text = if (cfg.translateToEnglish) client.translateToEnglish(wav)
                         else client.transcribe(wav, languageCode(cfg.language))
-                    if (initialized && text.isNotBlank()) finals.add(text)
+                    if (initialized && text.isNotBlank()) {
+                        finals.add(text)
+                        changed.trySend(Unit)
+                    }
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { if (initialized) lastError = "Cloud STT: ${e.message}" }
+                catch (e: Exception) {
+                    if (initialized) {
+                        lastError = "Cloud STT: ${e.message}"
+                        changed.trySend(Unit)
+                    }
+                }
             }
         }
         return Result.success(Unit)
@@ -170,7 +180,8 @@ class RemoteWhisperEngine(
             // Drop queued stale work, never accumulate seconds indefinitely.
             requests.tryReceive()
             requests.trySend(pcm)
-            lastError = "Cloud STT cannot keep up: skipped queued audio. Choose Streaming · OpenAI for live captions."
+            lastError = "Cloud STT cannot keep up. Skipped queued audio."
+            changed.trySend(Unit)
         }
     }
 

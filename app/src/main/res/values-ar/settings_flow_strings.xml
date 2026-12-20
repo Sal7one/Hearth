@@ -23,4 +23,7 @@
     <string name="settings_flow_connection_options">تفاصيل الاتصال والمصادر</string>
     <string name="settings_flow_saved_key">مفتاح API محفوظ على هذا الجهاز</string>
     <string name="settings_flow_key_needed">أضف مفتاحًا أدناه لاستخدام هذه الخدمة.</string>
+    <string name="speech_unassigned_key">مفتاح التعرّف على الكلام السابق غير مرتبط بخادم. اختر الخادم وأدخل مفتاحه من جديد.</string>
+    <string name="speech_remove_unassigned">حذف المفتاح القديم غير المرتبط</string>
+    <string name="speech_save_server">حفظ خادم التعرّف على الكلام</string>
 </resources>

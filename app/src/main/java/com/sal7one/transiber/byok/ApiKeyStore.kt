@@ -24,8 +24,30 @@ object ApiKeyStore {
     var lastFailure: String? = null
         private set
 
-    fun getOpenAiKey(context: Context): String = getProviderKey(context, FIELD_OPENAI)
-    fun setOpenAiKey(context: Context, key: String): Boolean = setProviderKey(context, FIELD_OPENAI, key)
+    // The old shared record has no verified destination. Keep it out of all network calls.
+    internal fun hasUnassignedKey(context: Context): Boolean = prefs(context).contains(FIELD_OPENAI)
+    internal fun removeUnassignedKey(context: Context): Boolean = setProviderKey(context, FIELD_OPENAI, "")
+
+    internal fun speechKey(context: Context, endpoint: SpeechEndpoint): String = synchronized(this) {
+        getProviderKey(context, endpoint.keyField).also { lastFailure?.let { reason -> error(reason) } }
+    }
+
+    internal fun saveSpeechKey(context: Context, endpoint: SpeechEndpoint, key: String): Boolean =
+        setProviderKey(context, endpoint.keyField, key)
+
+    fun getOpenAiKey(context: Context): String = synchronized(this) {
+        lastFailure = null
+        CloudConfigStore.keyEndpoint(context)?.let { getProviderKey(context, it.keyField) }.orEmpty()
+    }
+
+    fun setOpenAiKey(context: Context, key: String): Boolean = synchronized(this) {
+        val endpoint = CloudConfigStore.keyEndpoint(context)
+        if (endpoint == null) {
+            lastFailure = "Choose a valid HTTPS speech server first."
+            false
+        } else saveSpeechKey(context, endpoint, key)
+    }
+
     fun hasOpenAiKey(context: Context): Boolean = getOpenAiKey(context).isNotBlank()
 
     // ── per-provider streaming keys (same encrypted storage) ──────────────
@@ -106,8 +128,8 @@ object ApiKeyStore {
     }
 
     fun storageMode(context: Context): StorageMode? {
-        getProviderKey(context, FIELD_OPENAI) // A successful legacy read adds the mode to that record.
-        val blob = prefs(context).getString(FIELD_OPENAI, null) ?: return null
+        val field = CloudConfigStore.keyEndpoint(context)?.keyField ?: return null
+        val blob = prefs(context).getString(field, null) ?: return null
         return runCatching { ApiKeyCipher.mode(blob)?.let { StorageMode.valueOf(it.name) } }.getOrNull()
     }
     private fun existingMasterKey(): SecretKey? = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEY_ALIAS, null) as? SecretKey

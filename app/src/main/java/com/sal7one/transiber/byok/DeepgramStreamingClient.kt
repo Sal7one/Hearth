@@ -1,15 +1,7 @@
 package com.sal7one.transiber.byok
 
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 
 /**
  * Deepgram STREAMING speech-to-text client (WebSocket, interim results).
@@ -40,18 +32,13 @@ class DeepgramStreamingClient(
     override var onError: ((String) -> Unit)? = null
     override var onConnected: (() -> Unit)? = null
 
-    private var socket: WebSocket? = null
-    @Volatile private var closing = false
-
-    @Volatile private var lastAudioAtMs = 0L
-    private var keepalive: ScheduledExecutorService? = null
-
-    private val client = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .pingInterval(10, TimeUnit.SECONDS)
-        .build()
+    private val transcript = DeepgramTranscript()
+    private val transport = PcmStreamingClient(
+        endMessage = """{"type":"CloseStream"}""",
+        connected = { onConnected?.invoke() },
+        failed = { onError?.invoke(it) },
+        receive = ::receive,
+    )
 
     override fun connect() {
         check(ByokPolicy.FEATURE_BYOK) { "Cloud services are unavailable in the offline build" }
@@ -66,116 +53,27 @@ class DeepgramStreamingClient(
             .url(url)
             .addHeader("Authorization", "Token $apiKey")
             .build()
-        socket = client.newWebSocket(request, object : WebSocketListener() {
-            private val transcript = DeepgramTranscript()
+        transport.connect(request)
+    }
 
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                // First-frame rule: an audio frame must land within 10 s of
-                // open or the server drops the socket (NET-0001).
-                sendSilenceFrame()
-                startKeepalive()
-                onConnected?.invoke()
+    private fun receive(text: String, ending: Boolean) {
+        val json = runCatching { JSONObject(text) }.getOrNull() ?: return
+        when (json.optString("type")) {
+            "Results" -> {
+                val update = transcript.accept(json)
+                update.final?.let { onFinal?.invoke(it) }
+                onInterim?.invoke(update.interim)
             }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val json = runCatching { JSONObject(text) }.getOrNull() ?: return
-                when (json.optString("type")) {
-                    "Results" -> {
-                        val update = transcript.accept(json)
-                        update.final?.let { onFinal?.invoke(it) }
-                        onInterim?.invoke(update.interim)
-                    }
-                    "Metadata" -> if (closing) transcript.finish()?.let { onFinal?.invoke(it) }
-                    "Error" -> onError?.invoke(
-                        json.optString("description").ifBlank {
-                            json.optString("message").ifBlank { "unknown Deepgram error" }
-                        },
-                    )
-                }
-            }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                if (!closing && code != 1000) {
-                    onError?.invoke("Socket closed: $code $reason".trim())
-                }
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                onError?.invoke(
-                    response?.let { "HTTP ${it.code}: ${it.message}" }
-                        ?: (t.message ?: "connection failed"),
-                )
-            }
-        })
-    }
-
-    override fun sendPcm(pcm: ShortArray) {
-        if (pcm.isEmpty()) return
-        lastAudioAtMs = System.currentTimeMillis()
-        runCatching { socket?.send(pcmToBytes(pcm).toByteString()) }
-    }
-
-    override fun close() {
-        val sendEnd = !closing
-        closing = true
-        stopKeepalive()
-        if (sendEnd) runCatching { socket?.send("""{"type":"CloseStream"}""") }
-        socket?.close(1000, "client close")
-        socket = null
-    }
-
-    override fun onCaptureEnded() {
-        // CloseStream makes the server FINISH processing the buffered audio,
-        // emit the remaining Results and Metadata,
-        // then close the connection itself — a graceful end-of-source drain.
-        closing = true
-        stopKeepalive()
-        runCatching { socket?.send("""{"type":"CloseStream"}""") }
-    }
-
-    /** 100 ms of silence satisfies the first-frame and no-audio timers
-     * while capture is idle. */
-    private fun sendSilenceFrame() {
-        lastAudioAtMs = System.currentTimeMillis()
-        runCatching { socket?.send(ByteArray(SILENCE_BYTES).toByteString()) }
-    }
-
-    private fun startKeepalive() {
-        val executor = Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "deepgram-keepalive").apply { isDaemon = true }
+            "Metadata" -> if (ending) transcript.finish()?.let { onFinal?.invoke(it) }
+            "Error" -> onError?.invoke(
+                json.optString("description").ifBlank {
+                    json.optString("message").ifBlank { "unknown Deepgram error" }
+                },
+            )
         }
-        keepalive = executor
-        executor.scheduleWithFixedDelay(
-            {
-                if (System.currentTimeMillis() - lastAudioAtMs >= KEEPALIVE_GAP_MS) {
-                    sendSilenceFrame()
-                }
-            },
-            KEEPALIVE_PERIOD_MS,
-            KEEPALIVE_PERIOD_MS,
-            TimeUnit.MILLISECONDS,
-        )
     }
 
-    private fun stopKeepalive() {
-        keepalive?.shutdownNow()
-        keepalive = null
-    }
-
-    private fun pcmToBytes(pcm: ShortArray): ByteArray {
-        val bytes = ByteArray(pcm.size * 2)
-        for (i in pcm.indices) {
-            val v = pcm[i].toInt()
-            bytes[i * 2] = (v and 0xFF).toByte()
-            bytes[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
-        }
-        return bytes
-    }
-
-    private companion object {
-        /** 1600 samples of zeros @16 kHz = 100 ms. */
-        const val SILENCE_BYTES = 3200
-        const val KEEPALIVE_PERIOD_MS = 1_000L
-        const val KEEPALIVE_GAP_MS = 800L
-    }
+    override fun sendPcm(pcm: ShortArray) = transport.sendPcm(pcm)
+    override fun onCaptureEnded() = transport.onCaptureEnded()
+    override fun close() = transport.close()
 }

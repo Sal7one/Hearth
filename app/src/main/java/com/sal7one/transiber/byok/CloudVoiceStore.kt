@@ -10,26 +10,8 @@ internal object CloudVoiceStore {
     fun config(context: Context): CloudVoiceConfig {
         check(ByokPolicy.FEATURE_BYOK) { "Cloud voices are unavailable in the offline build" }
         val p = prefs(context)
-        if (!p.contains("provider")) {
-            // Snapshot a working legacy cloud voice once; subsequent STT changes cannot affect it.
-            val legacyKey = synchronized(ApiKeyStore) {
-                ApiKeyStore.getOpenAiKey(context).also { ApiKeyStore.lastFailure?.let { message -> error(message) } }
-            }
-            val initial = if (legacyKey.isNotBlank()) {
-                val endpoint = CloudConfigStore.baseUrl(context)
-                val provider = when(canonicalEndpoint(endpoint)) {
-                    CloudVoiceProvider.OPENAI.endpoint -> CloudVoiceProvider.OPENAI
-                    CloudVoiceProvider.OPENROUTER.endpoint -> CloudVoiceProvider.OPENROUTER
-                    else -> CloudVoiceProvider.CUSTOM
-                }
-                val model = CloudConfigStore.ttsModel(context)
-                val voice = CloudConfigStore.ttsVoice(context)
-                // Old OpenRouter defaults sent an OpenAI-only voice to Google.
-                val correctedVoice = if (provider == CloudVoiceProvider.OPENROUTER && model.startsWith("google/gemini-") && voice == "alloy") "Kore" else voice
-                CloudVoiceConfig(provider, endpoint, model, correctedVoice)
-            } else CloudVoiceConfig()
-            save(context, initial, legacyKey, requireVoice = false)
-        }
+        // A first voice connection needs its own explicit selection and credential.
+        if (!p.contains("provider")) return CloudVoiceConfig()
         val provider = CloudVoiceProvider.valueOf(checkNotNull(p.getString("provider", null)))
         return forProvider(context, provider)
     }

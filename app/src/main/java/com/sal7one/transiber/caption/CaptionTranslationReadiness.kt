@@ -36,26 +36,32 @@ internal suspend fun checkCaptionTranslationSetup(
     config: CaptionOverlayConfig,
     cloudMode: CloudConfigStore.SttMode,
     model: CaptionLanguageModel? = null,
-): String = when (captionTranslationRoute(config, cloudMode)) {
-    CaptionTranslationRoute.ORIGINAL -> "Original captions · ${config.source.label}"
-    CaptionTranslationRoute.UNSUPPORTED -> error("The selected speech path cannot translate with this setup. Choose a text translator or switch to original captions.")
-    CaptionTranslationRoute.TEXT_TRANSLATOR -> {
-        val spoken = CaptionLanguages.effectiveSource(config, cloudMode, model ?: captionLanguageModel(context, config))
-        if (spoken == "auto" && captionRequiresKnownTranslationSource(config.engine, cloudMode)) {
-            if (config.engine == CaptionEngineChoice.CLOUD && cloudMode == CloudConfigStore.SttMode.STREAMING_ASSEMBLYAI) {
-                error("AssemblyAI's current speech adapter does not report the detected language or accept a spoken-language selection. Choose a speech engine that reports its language, or switch to original captions; changing the translation model will not fix this adapter limitation.")
-            }
-            error("This speech adapter needs a known spoken language for text translation. Set its supported spoken language or choose a speech engine that reports it.")
-        }
-        checkTranslationSetup(context, config.localTranslationModelId, config.textTranslationProviderId.ifBlank { "local" }, spoken, config.target.languageTag)
+): String {
+    val route = captionTranslationRoute(config, cloudMode)
+    if (config.engine == CaptionEngineChoice.CLOUD && route.sttToEnglish) {
+        CloudConfigStore.batchSpeech(context).requireAudioTranslation()
     }
-    CaptionTranslationRoute.ENGLISH_PIVOT, CaptionTranslationRoute.ENGLISH_TEXT ->
-        checkTranslationSetup(context, TranslationOptions.MARIAN_EN_AR, "local", "en", "ar")
-    else -> {
-        check(config.target.languageTag in CaptionLanguages.target(config, cloudMode, model = model ?: CaptionLanguageModel(config.modelId)).codes) {
-            "Unsupported translation target: ${config.target.languageTag}"
+    return when (route) {
+        CaptionTranslationRoute.ORIGINAL -> "Original captions · ${config.source.label}"
+        CaptionTranslationRoute.UNSUPPORTED -> error("The selected speech path cannot translate with this setup. Choose a text translator or switch to original captions.")
+        CaptionTranslationRoute.TEXT_TRANSLATOR -> {
+            val spoken = CaptionLanguages.effectiveSource(config, cloudMode, model ?: captionLanguageModel(context, config))
+            if (spoken == "auto" && captionRequiresKnownTranslationSource(config.engine, cloudMode)) {
+                if (config.engine == CaptionEngineChoice.CLOUD && cloudMode == CloudConfigStore.SttMode.STREAMING_ASSEMBLYAI) {
+                    error("AssemblyAI's current speech adapter does not report the detected language or accept a spoken-language selection. Choose a speech engine that reports its language, or switch to original captions; changing the translation model will not fix this adapter limitation.")
+                }
+                error("This speech adapter needs a known spoken language for text translation. Set its supported spoken language or choose a speech engine that reports it.")
+            }
+            checkTranslationSetup(context, config.localTranslationModelId, config.textTranslationProviderId.ifBlank { "local" }, spoken, config.target.languageTag)
         }
-        "Speech engine translation → ${config.target.label}"
+        CaptionTranslationRoute.ENGLISH_PIVOT, CaptionTranslationRoute.ENGLISH_TEXT ->
+            checkTranslationSetup(context, TranslationOptions.MARIAN_EN_AR, "local", "en", "ar")
+        else -> {
+            check(config.target.languageTag in CaptionLanguages.target(config, cloudMode, model = model ?: CaptionLanguageModel(config.modelId)).codes) {
+                "Unsupported translation target: ${config.target.languageTag}"
+            }
+            "Speech engine translation → ${config.target.label}"
+        }
     }
 }
 
@@ -96,7 +102,8 @@ internal fun rememberCaptionTranslationReadiness(
     // Overlay appearance and transient controls must not restart a filesystem check.
     val selection = listOf(config.engine, config.modelId, config.speechSelectionRevision, config.mode,
         config.localTranslationEnabled, config.localTranslationModelId, config.textTranslationProviderId,
-        config.streamLanguage, config.target, cloudMode, CloudConfigStore.sttModel(context))
+        config.streamLanguage, config.target, cloudMode, CloudConfigStore.sttModel(context),
+        CloudConfigStore.provider(context), CloudConfigStore.baseUrl(context))
     val request = listOf(selection, registered, bindings, connectionRevision, packRevision, resumed)
     // A new selection is pending immediately; never expose the old model's ready state for one frame.
     var state by remember(request) {

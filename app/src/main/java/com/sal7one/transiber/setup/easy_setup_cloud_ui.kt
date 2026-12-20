@@ -37,7 +37,13 @@ import kotlinx.coroutines.flow.first
     var error by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(Unit) {target=CaptionConfigStore.config(context).first().target.languageTag.takeIf {CaptionLanguages.openAiTranslation.accepts(it)} ?: "en"}
     val base=if(provider==CloudConfigStore.Provider.CUSTOM)endpoint else provider.baseUrl
-    val reuse=EasySetupPreset.canReuseKey(provider,base,CloudConfigStore.provider(context),CloudConfigStore.baseUrl(context)) && ApiKeyStore.hasOpenAiKey(context)
+    val reuse by produceState(false, provider, base) {
+        value = false
+        val destination = runCatching { SpeechEndpoint.parse(provider, base) }.getOrNull() ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching { ApiKeyStore.speechKey(context, destination).isNotBlank() }.getOrDefault(false)
+        }
+    }
     Text(uiText(UiR.string.ui_connect_once_start_listening_84a85),style=MaterialTheme.typography.headlineLarge)
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         EasySetupPreset.providers.forEach {p->FilterChip(selected=provider==p,enabled=!busy,
@@ -45,7 +51,7 @@ import kotlinx.coroutines.flow.first
     }
     Text(if(provider==CloudConfigStore.Provider.OPENAI) uiText(UiR.string.ui_live_speech_translation_with_your_openai_key_1bb6f) else uiText(UiR.string.ui_speech_captions_add_translation_later_in_settings_6c99e))
     if(provider==CloudConfigStore.Provider.CUSTOM) {
-        OutlinedTextField(endpoint,{endpoint=it},enabled=!busy,modifier=Modifier.fillMaxWidth(),singleLine=true,textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Ltr),label={Text(uiText(UiR.string.ui_https_server_url_a8d51))},placeholder={Text("https://your-server/v1")})
+        OutlinedTextField(endpoint,{endpoint=it;key=""},enabled=!busy,modifier=Modifier.fillMaxWidth(),singleLine=true,textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Ltr),label={Text(uiText(UiR.string.ui_https_server_url_a8d51))},placeholder={Text("https://your-server/v1")})
         OutlinedTextField(model,{model=it},enabled=!busy,modifier=Modifier.fillMaxWidth(),singleLine=true,textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Ltr),label={Text(uiText(UiR.string.ui_speech_model_id_13cb8))})
         Text(uiText(UiR.string.ui_an_openai_compatible_speech_server_audio_goes_to_this_address_0ae3c),style=MaterialTheme.typography.bodySmall)
     }

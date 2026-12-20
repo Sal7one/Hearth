@@ -17,7 +17,8 @@ class OpenAiAudioClientTest {
                 val request = checkNotNull(server.takeRequest(1, TimeUnit.SECONDS))
                 assertEquals("/v1/audio/transcriptions", request.path)
                 val body = request.body.readUtf8()
-                assertTrue(body.contains("name=\"$field\"\r\n\r\nar\r\n"))
+                val part = body.substringAfter("name=\"$field\"", "").substringBefore("\r\n--")
+                assertEquals("ar", part.substringAfter("\r\n\r\n", ""))
                 assertFalse(body.contains("name=\"${if (field == "language") "languages[]" else "language"}\""))
             }
         }
@@ -38,6 +39,21 @@ class OpenAiAudioClientTest {
             assertTrue(server.takeRequest().body.readUtf8().contains("مصطلحات عربية"))
         }
     }
+    @Test fun batchSpeechReusesConnectionsAndSessionCloseIsFinal() {
+        if (!ByokPolicy.FEATURE_BYOK) return
+        MockWebServer().use { server ->
+            val client = OpenAiAudioClient("", server.url("/v1").toString())
+            repeat(2) { index ->
+                server.enqueue(MockResponse().setBody("""{"text":"Hello"}"""))
+                assertEquals("Hello", client.transcribe(byteArrayOf(0, 1)))
+                assertEquals(index, checkNotNull(server.takeRequest(1, TimeUnit.SECONDS)).sequenceNumber)
+            }
+            client.cancel()
+            assertThrows(IllegalStateException::class.java) { client.transcribe(byteArrayOf(0, 1)) }
+            assertEquals(2, server.requestCount)
+        }
+    }
+
     @Test fun optionalServerKeyIsOmittedAndOfflineBuildCannotSendAudio() {
         MockWebServer().use {server->
             if(!ByokPolicy.FEATURE_BYOK) {
