@@ -23,6 +23,17 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Injected pipeline sessions test the real HTTP transport; no model inference is claimed here. */
 class DesktopIntegrationServerTest {
+    @Test fun snapshotsCarrySpeakerNumbersOnlyWhenTheRecognizerSuppliesThem() {
+        val snapshot = PipelineSnapshot("session", PipelineStatus.RUNNING, segments = listOf(
+            CaptionSegment("a", "[S2] Hello", translation = "مرحبا", speaker = 2),
+            CaptionSegment("b", "[S3] is literal text"),
+        ))
+        val lines = IntegrationJson.snapshot(snapshot, true).getValue("segments").jsonArray
+        assertEquals(2, lines[0].jsonObject.getValue("speaker").jsonPrimitive.int)
+        assertEquals("[S2] Hello", lines[0].jsonObject.getValue("original").jsonPrimitive.content)
+        assertFalse("speaker" in lines[1].jsonObject)
+    }
+
     @Test fun positionedTextCapabilityIsIndependentAndShowsOnlyTheCurrentFrame() = fixture { _, server ->
         val root = "/overlay/regions"
         val framePath = "$root/frame"

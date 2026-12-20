@@ -141,7 +141,8 @@ class HearthPipeline(
             session.update { current ->
                 val captions = current.segments.toMutableList()
                 val index = positions[segment.id]
-                val caption = CaptionSegment(segment.id, display, final = segment.final, startMs = segment.startMs, endMs = segment.endMs)
+                val caption = CaptionSegment(segment.id, display, final = segment.final,
+                    startMs = segment.startMs, endMs = segment.endMs, speaker = segment.speaker)
                 val replacedLength = if (index == null) 0 else captions[index].original.length
                 val nextLength = textLength - replacedLength + display.length
                 check(nextLength <= MAX_SESSION_TEXT) { "Session text limit reached" }

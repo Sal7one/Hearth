@@ -92,6 +92,7 @@ class HearthPipelineTest {
             val state = pipeline.start(PipelineRequest(PipelineInput.AudioFile("clip.wav"), route)).state.first { it.terminal }
             assertEquals(PipelineStatus.COMPLETED, state.status)
             assertEquals("[S8] hello", state.transcript)
+            assertEquals(8, state.segments.single().speaker)
         }
         assertEquals(listOf("translate:hello:en:ar", "speak:مرحبا:ar:female", "speak:hello:en:female"), engines.calls)
     }

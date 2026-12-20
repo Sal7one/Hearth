@@ -24,6 +24,7 @@ internal object IntegrationJson {
         putJsonArray("segments") {
             snapshot.segments.takeLast(256).forEach { segment -> add(buildJsonObject {
                 put("id", segment.id); put("original", segment.original)
+                segment.speaker?.let { put("speaker", it) }
                 segment.translation?.let { put("translation", it) }
                 put("final", segment.final); put("startMs", segment.startMs); put("endMs", segment.endMs)
             }) }

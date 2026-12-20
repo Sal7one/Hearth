@@ -46,6 +46,12 @@ stage already configured in the app; they cannot silently choose another engine.
 | `GET /v1/sessions/{id}/audio/{index}` | Authenticated generated audio, at most 24 MiB; no native output path is exposed. |
 | `GET /v1/events` | Server-sent `snapshot`, `session` and `resync` events. Optional `?session=ID` filter; `Last-Event-ID` resumes the bounded event history or explicitly requests a fresh snapshot. |
 
+Caption segments can include an optional integer `speaker` from 1 to 8 when
+the recognizer supplies one. It identifies a voice within this session only.
+The `original` field keeps the existing display prefix, such as `[S2] Hello`.
+Use the optional field for grouping. Do not infer a speaker from literal
+brackets in the transcript or use the number as a person's identity.
+
 For example, after explicitly setting `HEARTH_INTEGRATION_TOKEN` in your own shell:
 
 ```sh

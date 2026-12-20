@@ -71,6 +71,8 @@ data class CaptionSegment(
     val final: Boolean = true,
     val startMs: Long = 0,
     val endMs: Long = 0,
+    /** Session-local diarization only. Display text keeps the existing speaker prefix. */
+    val speaker: Int? = null,
 )
 data class GeneratedAudio(val path: String, val mimeType: String = "audio/wav", val text: String = "")
 enum class PipelineStatus { QUEUED, RUNNING, COMPLETED, CANCELLED, FAILED }
