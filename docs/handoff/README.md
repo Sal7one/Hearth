@@ -1,5 +1,9 @@
 # Hearth model expansion: implementation and acceptance status
 
+**21 December 2026** · [Windows handover for Quest 3](../HANDOVER-WINDOWS-2026-12-21.md)
+covers the current branch, network changes, diagrams and Meta agent brief.
+The older checkpoints below describe earlier releases.
+
 **Android Screen translation update:** [reader controls and refresh fixes](android-screen-reader-controls-2026-10-24.md) covers the new overlay/setup, DataStore choices, unchanged-page detection, Back handling and validation.
 
 **Latest owner-test fixes:** [desktop feedback repairs](desktop-owner-feedback-2026-10-22.md)

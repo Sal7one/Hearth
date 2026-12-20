@@ -1,0 +1,14 @@
+{"atMs":0,"session":"demo","event":1,"type":"ready","route":"example-en-ar","partials":true,"diarization":false,"textTranslation":true,"voice":true,"source":"en","target":"ar"}
+{"atMs":460,"session":"demo","event":2,"type":"caption","turn":"t1","revision":1,"speaker":null,"startMs":100,"endMs":400,"original":"Where is","translation":null,"final":false,"settled":false}
+{"atMs":1070,"session":"demo","event":3,"type":"caption","turn":"t1","revision":2,"speaker":null,"startMs":100,"endMs":910,"original":"Where is the cup?","translation":null,"final":true,"settled":false}
+{"atMs":1310,"session":"demo","event":4,"type":"caption","turn":"t1","revision":3,"speaker":null,"startMs":100,"endMs":910,"original":"Where is the cup?","translation":"أين الكوب؟","final":true,"settled":true}
+{"atMs":1320,"session":"demo","event":4,"type":"caption","turn":"t1","revision":3,"speaker":null,"startMs":100,"endMs":910,"original":"Where is the cup?","translation":"أين الكوب؟","final":true,"settled":true}
+{"atMs":1720,"session":"demo","event":5,"type":"voice","turn":"t1","revision":3,"state":"playing"}
+{"atMs":2200,"session":"demo","event":6,"type":"caption","turn":"t2","revision":1,"speaker":null,"startMs":1880,"endMs":2140,"original":"On the","translation":null,"final":false,"settled":false}
+{"atMs":2450,"session":"demo","event":7,"type":"label","request":"word-1","selectionRevision":1,"kind":"manual","original":"cup","translation":"كوب"}
+{"atMs":2810,"session":"demo","event":8,"type":"caption","turn":"t2","revision":2,"speaker":null,"startMs":1880,"endMs":2640,"original":"On the shelf.","translation":null,"final":true,"settled":false}
+{"atMs":3090,"session":"demo","event":9,"type":"caption","turn":"t2","revision":3,"speaker":null,"startMs":1880,"endMs":2640,"original":"On the shelf.","translation":"على الرف.","final":true,"settled":true}
+{"atMs":3240,"session":"demo","event":10,"type":"voice","turn":"t1","revision":3,"state":"ended"}
+{"atMs":3650,"session":"demo","event":11,"type":"error","operation":"voice","turn":"t2","code":"busy","reason":"Voice unavailable","recoverable":true}
+{"atMs":4850,"session":"demo","event":12,"type":"closed","reason":"aborted"}
+{"atMs":4950,"session":"demo","event":13,"type":"label","request":"word-2","selectionRevision":2,"kind":"manual","original":"shelf","translation":"رف"}
