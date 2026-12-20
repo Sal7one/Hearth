@@ -1,8 +1,8 @@
 # Installing Hearth on Android
 
-[Download Hearth 0.30.5 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5).
-Build 124 updates both 0.30.4 and 0.30.5 RC4 in place. Android may block a
-downgrade to an earlier build.
+[Download Hearth 0.30.6 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6).
+Build 126 updates 0.30.5 and the 0.30.6 preview (build 125) in place.
+Android may block a downgrade to an earlier build.
 
 Choose **Play ARM64 APK** for most recent phones, including the Galaxy S25 Ultra and
 S22 Ultra. Choose the Play universal APK from **Assets** for a supported TV or if

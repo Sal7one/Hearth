@@ -7,20 +7,20 @@
 Hearth captions speech, translates text on screen and reads text aloud. Run each
 step on your device or connect your own cloud or self-hosted service.
 
-[Download](#download) · [Android 0.30.5](#android-0305) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
+[Download](#download) · [Android 0.30.6](#android-0306) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download
 
-**[Android 0.30.5 · build 124](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5)** adds captions for up to eight speakers, faster local English ↔ Arabic translation and a live subtitle mode for videos.
+**[Android 0.30.6 · build 126](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6)** can translate a sentence split across two speech captions as a single line.
 
 Choose **Play** for model downloads or **FOSS** for offline imports.
-The new Cohere, Nemotron and QuickMT models require ARM64.
+Cohere, Nemotron and QuickMT require ARM64.
 
 | Edition | Download |
 | --- | --- |
-| **Android · most phones** | **[Play ARM64 · 0.30.5](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-play-arm64-v8a-qa.apk)** |
-| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-foss-arm64-v8a-qa.apk) |
-| Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5) |
+| **Android · most phones** | **[Play ARM64 · 0.30.6](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-play-arm64-v8a-qa.apk)** |
+| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-foss-arm64-v8a-qa.apk) |
+| Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6) |
 | **Mac · Apple silicon** | **[Desktop 1.0.7 DMG](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-1.0.7-macos-arm64.dmg)** |
 | **Windows · x64** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
 | Browser companion | [Website text extension](https://github.com/Sal7one/Hearth/releases/download/v0.30.0-rc.8/hearth-browser-extension-0.1.0.zip) · [setup](integrations/browser-extension/README.md) |
@@ -37,7 +37,18 @@ The new Cohere, Nemotron and QuickMT models require ARM64.
   runs Nemotron on an NVIDIA RTX 30-series or newer GPU with only the driver installed.
   [What was verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
 
-## Android 0.30.5
+## Android 0.30.6
+
+**Use sentence context** starts on for supported local speech and translation
+setups. When English or Arabic speech breaks mid-sentence, Hearth can update
+the first caption with a translation of the whole phrase. For example, “Can
+you give me” and “a hand with these boxes?” can appear as one translated
+question. The feature uses your existing models.
+
+To turn it off during capture, open the overlay settings and choose **CC &
+translation → Use sentence context**. Hearth skips changes in speaker number
+or language. Without speaker labels, it can join two different voices.
+[How sentence context affects read-aloud and saved captions](docs/caption-history.md#sentence-context-on-android).
 
 If you use Cohere, check **Spoken language (CC)** before you start. Hearth
 keeps a supported language when you switch models and replaces a saved
@@ -53,15 +64,15 @@ Speaker numbers reset each session. To see tentative names from spoken
 introductions, enable **Suggest speaker names** in the overlay's **Appearance**
 settings. This optional feature uses English or Arabic text and starts off.
 
-In a [Mac replay of the Android translator](docs/benchmarks/2026-12-14-caption-translation.md),
+In an [earlier Mac replay of the Android translator](docs/benchmarks/2026-12-14-caption-translation.md),
 median translation time fell from 254 to 89 ms for English → Arabic and from
 222 to 93 ms for Arabic → English. Phone performance still needs testing.
 In the eight-speaker replay, one mixed-script caption reached the translation
 limit. Keep the original visible when wording, numbers or times matter.
 
-[Release notes](docs/releases/0.30.5.md) ·
-[Download eight presets](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/hearth-0.30.5-presets.zip) ·
-[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.30.5/SHA256SUMS) ·
+[Release notes](docs/releases/0.30.6.md) ·
+[Download eight presets](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-presets.zip) ·
+[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/SHA256SUMS) ·
 [Speaker models](docs/models/cohere-nemotron.md) ·
 [Live subtitle setup](docs/screen-reading.md#save-a-live-subtitle-area)
 

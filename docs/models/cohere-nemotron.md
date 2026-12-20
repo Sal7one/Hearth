@@ -1,6 +1,6 @@
 # Cohere Transcribe 2 and Nemotron 3 Diarization
 
-These optional local speech models are available in [Android 0.30.5](https://github.com/Sal7one/Hearth/releases/tag/v0.30.5) on ARM64 and in Apple silicon source builds. Windows keeps its existing speech options. Models download separately. No speaker enrollment, reference recordings or network speech service are required.
+These optional local speech models are available in [Android 0.30.6](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6) on ARM64 and in Apple silicon source builds. Windows keeps its existing speech options. Models download separately. No speaker enrollment, reference recordings or network speech service are required.
 
 ## Choose a model
 
