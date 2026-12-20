@@ -1,5 +1,6 @@
 package com.sal7one.transiber.translation
 
+import com.sal7one.common_jni.speech.TranslationDirection
 import com.sal7one.common_jni.translation.CaptionTranslationBridge
 import com.sal7one.transiber.byok.ByokPolicy
 import kotlinx.coroutines.*
@@ -11,6 +12,21 @@ import org.junit.Test
 
 /** Real caption queue + cloud adapter, with an in-process HTTP response and no provider charges. */
 class CloudCaptionBridgeTest {
+    @Test fun targetLookupKeepsOnlyAdvertisedDirectedPairs() {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        val provider = TextTranslationProvider.LIBRETRANSLATE
+        CloudTextTranslator(
+            CloudTranslationConnection(provider, provider.defaultEndpoint, ""),
+            CloudTranslationLanguages(mapOf("ru" to "ru", "en" to "en"), mapOf("ar" to "ar", "en" to "en"),
+                mapOf("ru" to setOf("en"), "en" to setOf("ar"))),
+        ).use { translator ->
+            val destination = TranslationDirection("en", "ar")
+            assertEquals(setOf(destination), translator.captionDirections("ar"))
+            assertFalse(TranslationDirection("ru", "ar") in translator.directions)
+            assertEquals(setOf(destination, TranslationDirection("ru", "en")), translator.directions)
+        }
+    }
+
     @Test fun russianCaptionUsesCloudTranslatorAndAttachesToItsOriginalId() = runBlocking {
         assumeTrue(ByokPolicy.FEATURE_BYOK)
         val client=OkHttpClient.Builder().addInterceptor { chain ->

@@ -39,10 +39,11 @@ data class CloudTranslationLanguages(
 ) {
     val sourceLanguages: Set<String> get() = sourceCodes.keys
     val targetLanguages: Set<String> get() = targetCodes.keys
-    fun supports(source: String, target: String): Boolean = try {
-        val from = CloudTranslationProtocol.normalize(source); val to = CloudTranslationProtocol.normalize(target)
+    internal fun hasPair(from: String, to: String): Boolean =
         from != to && from in sourceCodes && to in targetCodes &&
             (targetsBySource.isEmpty() || to in targetsBySource[from].orEmpty())
+    fun supports(source: String, target: String): Boolean = try {
+        hasPair(CloudTranslationProtocol.normalize(source), CloudTranslationProtocol.normalize(target))
     } catch (_: IllegalArgumentException) { false }
     fun requirePair(source: String, target: String) {
         require(supports(source, target)) { "This connection does not advertise translation from $source to $target. Refresh supported languages or choose another pair." }
@@ -136,39 +137,38 @@ object CloudTranslationProtocol {
     fun parseTranslation(provider: TextTranslationProvider, body: String): String =
         parseTranslationTexts(provider, body, 1, requireText = true).single()
 
-    internal fun parseTranslationTexts(provider: TextTranslationProvider, body: String, expected: Int, requireText: Boolean = false): List<String> = parse(provider, listOf(body)) {
+    internal fun parseTranslationTexts(provider: TextTranslationProvider, body: String, expected: Int, requireText: Boolean = false): List<String> = parse(provider, body) { json ->
         require(expected in 1..8)
         fun ordered(array: JSONArray, text: (JSONObject) -> String): List<String> {
             require(array.length() == expected) { "Expected $expected translation results, got ${array.length()}" }
             return List(expected) { text(array.getJSONObject(it)) }
         }
         val translations = when (provider) {
-            TextTranslationProvider.GOOGLE -> ordered(JSONObject(body).getJSONObject("data").getJSONArray("translations")) { it.strictString("translatedText") }
-            TextTranslationProvider.AZURE -> ordered(JSONArray(body)) { single(it.getJSONArray("translations")).strictString("text") }
-            TextTranslationProvider.DEEPL -> ordered(JSONObject(body).getJSONArray("translations")) { it.strictString("text") }
+            TextTranslationProvider.GOOGLE -> ordered((json as JSONObject).getJSONObject("data").getJSONArray("translations")) { it.strictString("translatedText") }
+            TextTranslationProvider.AZURE -> ordered(json as JSONArray) { single(it.getJSONArray("translations")).strictString("text") }
+            TextTranslationProvider.DEEPL -> ordered((json as JSONObject).getJSONArray("translations")) { it.strictString("text") }
             TextTranslationProvider.LIBRETRANSLATE -> {
                 require(expected == 1)
-                listOf(JSONObject(body).strictString("translatedText"))
+                listOf((json as JSONObject).strictString("translatedText"))
             }
         }
         require(!requireText || translations.all { it.isNotBlank() }) { "Empty translated text" }
         translations
     }
 
-    fun parseLanguages(provider: TextTranslationProvider, bodies: List<String>): CloudTranslationLanguages = parse(provider, bodies) {
-        require(bodies.size == 1) { "Wrong number of language responses" }
+    fun parseLanguages(provider: TextTranslationProvider, bodies: List<String>): CloudTranslationLanguages = parse(provider, bodies.singleOrNull()) { json ->
         fun list(array: JSONArray, key: String): List<String> {
             require(array.length() in 1..1000) { "Empty or oversized language list" }
             return (0 until array.length()).map { array.getJSONObject(it).strictString(key) }
         }
         when (provider) {
             TextTranslationProvider.GOOGLE -> {
-                val rawCodes = list(JSONObject(bodies.single()).getJSONObject("data").getJSONArray("languages"), "language")
+                val rawCodes = list((json as JSONObject).getJSONObject("data").getJSONArray("languages"), "language")
                 val map = codes(provider, rawCodes, false)
                 CloudTranslationLanguages(map, codes(provider, rawCodes, true))
             }
             TextTranslationProvider.AZURE -> {
-                val languages = JSONObject(bodies.single()).getJSONObject("translation")
+                val languages = (json as JSONObject).getJSONObject("translation")
                 require(languages.length() in 1..1000)
                 val raw = languages.keys().asSequence().toList()
                 // A translation scope key is explicitly documented as both a source and a target.
@@ -176,7 +176,7 @@ object CloudTranslationProtocol {
                 CloudTranslationLanguages(codes(provider, raw, false), codes(provider, raw, true))
             }
             TextTranslationProvider.DEEPL -> {
-                val array = JSONArray(bodies.single())
+                val array = json as JSONArray
                 require(array.length() in 1..1000) { "Empty or oversized language list" }
                 val sources = mutableListOf<String>()
                 val targets = mutableListOf<String>()
@@ -198,7 +198,7 @@ object CloudTranslationProtocol {
                 CloudTranslationLanguages(codes(provider, sources, false), codes(provider, targets, true))
             }
             TextTranslationProvider.LIBRETRANSLATE -> {
-                val array = JSONArray(bodies.single())
+                val array = json as JSONArray
                 val rawSources = list(array, "code")
                 require(rawSources.distinct().size == rawSources.size) { "Duplicate LibreTranslate source language" }
                 val sourceMap = codes(provider, rawSources, false)
@@ -291,22 +291,23 @@ object CloudTranslationProtocol {
     }
     private fun JSONObject.strictString(key: String): String = get(key) as? String ?: error("Invalid $key")
     private fun JSONObject.strictBoolean(key: String): Boolean = get(key) as? Boolean ?: error("Invalid $key")
-    private inline fun <T> parse(provider: TextTranslationProvider, bodies: List<String>, action: () -> T): T {
-        try {
-            require(bodies.isNotEmpty() && bodies.all { it.isNotBlank() && it.length <= 1024 * 1024 }) { "Empty or oversized response" }
-            bodies.forEach { body ->
-                val tokens = JSONTokener(body)
-                val parsed = tokens.nextValue()
-                require(tokens.nextClean() == '\u0000' && (parsed is JSONObject || parsed is JSONArray)) { "Invalid JSON response" }
-                if (parsed is JSONObject) {
-                    val objectValue = parsed
-                    require(!objectValue.has("error") && !objectValue.has("message")) { "Provider error" }
-                }
-            }
-            return action()
-        } catch (e: Exception) {
-            // Preserve actual provider body even when status was 200 but its JSON was a failure.
-            throw IllegalStateException("${provider.label} response: ${bodies.joinToString("\n")}", e)
+    private fun <T> parse(provider: TextTranslationProvider, body: String?, action: (Any) -> T): T {
+        checkNotNull(body) { "${provider.label} returned the wrong number of responses" }
+        check(body.isNotBlank() && body.length <= 1024 * 1024) { "${provider.label} returned an empty or oversized response" }
+        // Parse once. Conversation history retains errors, so never attach raw bodies or parser exceptions.
+        val json = try {
+            val tokens = JSONTokener(body)
+            val value = checkNotNull(tokens.nextValue())
+            require(tokens.nextClean() == '\u0000' && (value is JSONObject || value is JSONArray))
+            value
+        } catch (_: Exception) {
+            error("${provider.label} returned invalid JSON")
         }
+        if (json is JSONObject && (json.has("error") || json.has("message"))) {
+            val code = json.optJSONObject("error")?.optInt("code", -1)?.takeIf { it > 0 }
+            error("${provider.label} reported an error" + (code?.let { " ($it)" } ?: ""))
+        }
+        return try { action(json) }
+        catch (_: Exception) { error("${provider.label} returned an invalid or incomplete response") }
     }
 }

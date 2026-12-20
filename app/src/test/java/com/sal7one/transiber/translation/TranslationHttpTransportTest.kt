@@ -18,12 +18,13 @@ class TranslationHttpTransportTest {
             }
         }
     }
-    @Test fun actualHttpErrorRetainsStatusAndBodyButRedactsKey() = runBlocking {
+    @Test fun httpErrorRetainsStatusWithoutEchoingRequestOrKey() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(429).setBody("{\"error\":\"quota exhausted key=private-key\"}"))
             TranslationHttpTransport(enabled = true).use { transport ->
                 val failure = runCatching { transport.execute(Request.Builder().url(server.url("/")).build(), "private-key") }.exceptionOrNull()
-                assertEquals("HTTP 429: {\"error\":\"quota exhausted key=[redacted key]\"}", failure?.message)
+                assertEquals("HTTP 429 rate limit or quota exceeded", failure?.message)
+                assertNull(failure?.cause)
             }
         }
     }

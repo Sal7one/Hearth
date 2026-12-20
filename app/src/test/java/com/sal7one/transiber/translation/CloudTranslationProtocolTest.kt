@@ -113,12 +113,16 @@ class CloudTranslationProtocolTest {
         )
         badBodies.forEach { raw ->
             try { CloudTranslationProtocol.parseLanguages(TextTranslationProvider.DEEPL, listOf(raw)); fail("Expected discovery failure") }
-            catch (e: IllegalStateException) { assertTrue(e.message!!.contains(raw)) }
+            catch (e: IllegalStateException) {
+                assertTrue(e.message!!.contains("DeepL"))
+                assertFalse(e.message!!.contains(raw))
+                assertNull(e.cause)
+            }
         }
         try {
             CloudTranslationProtocol.parseLanguages(TextTranslationProvider.DEEPL, listOf(JSONArray().put(valid).toString(), JSONArray().put(valid).toString()))
             fail("Expected one v3 discovery response")
-        } catch (e: IllegalStateException) { assertTrue(e.cause?.message.orEmpty().contains("Wrong number")) }
+        } catch (e: IllegalStateException) { assertTrue(e.message.orEmpty().contains("wrong number")) }
     }
     @Test fun librePreservesDirectedEdgesAndOptionalKeyWithoutCreatingAllPairs() {
         val caps = CloudTranslationProtocol.parseLanguages(TextTranslationProvider.LIBRETRANSLATE, listOf(
@@ -186,7 +190,7 @@ class CloudTranslationProtocolTest {
             CloudTranslationProtocol.translateTextRequest(connection(TextTranslationProvider.LIBRETRANSLATE), texts, "en", "ar")
         }
     }
-    @Test fun preservesVerbatimBodiesForProviderErrorsMalformedMissingAndBlankResults() {
+    @Test fun reportsProviderAndCodeWithoutCopyingPrivateResponsesIntoHistory() {
         val cases = listOf(
             TextTranslationProvider.GOOGLE to """{"error":{"code":403,"message":"API key not valid."}}""",
             TextTranslationProvider.AZURE to """{"error":{"code":401000,"message":"The request is not authorized."}}""",
@@ -200,11 +204,16 @@ class CloudTranslationProtocolTest {
         )
         cases.forEach { (provider, raw) ->
             try { CloudTranslationProtocol.parseTranslation(provider, raw); fail("Expected failure") }
-            catch (e: IllegalStateException) { assertTrue(e.message!!.contains(raw)) }
+            catch (e: IllegalStateException) {
+                assertTrue(e.message!!.contains(provider.label))
+                assertFalse(e.message!!.contains(raw))
+                assertNull(e.cause)
+                if ("401000" in raw) assertTrue(e.message!!.contains("401000"))
+            }
         }
         val badLanguages = """[{"code":"en"}]"""
         try { CloudTranslationProtocol.parseLanguages(TextTranslationProvider.LIBRETRANSLATE, listOf(badLanguages)); fail() }
-        catch (e: IllegalStateException) { assertTrue(e.message!!.contains(badLanguages)) }
+        catch (e: IllegalStateException) { assertFalse(e.message!!.contains(badLanguages)) }
     }
     @Test fun rejectsUnsafeEndpointsCredentialsAndInvalidPairsBeforeRequest() {
         listOf("http://host.example", "https://user:pass@host.example", "https://host.example?key=secret", "https://host.example#fragment",

@@ -1,8 +1,8 @@
 package com.sal7one.transiber.translation
 
 import com.sal7one.common_jni.speech.TranslationDirection
-import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.common_jni.translation.EmptyTranslationOutputException
+import com.sal7one.common_jni.translation.NetworkCaptionTranslator
 import com.sal7one.transiber.byok.ByokPolicy
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
@@ -34,31 +34,30 @@ internal class TranslationHttpTransport(
             override fun onResponse(call: Call, response: Response) {
                 try {
                     val value = response.use {
+                        // Provider error bodies can echo the original conversation and credentials.
+                        check(it.isSuccessful) { httpFailure(it.code) }
                         val body = it.body ?: error("HTTP ${it.code}: empty response body")
-                        val bytes = body.byteStream().use { stream ->
-                            val out = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                val count = stream.read(buffer)
-                                if (count < 0) break
-                                check(out.size() + count <= 2 * 1024 * 1024) { "Cloud translation response exceeds 2 MiB" }
-                                out.write(buffer, 0, count)
-                            }
-                            out.toByteArray()
-                        }
-                        val text = bytes.toString(Charsets.UTF_8)
-                        check(it.isSuccessful) { "HTTP ${it.code}: ${redact(text, secret)}" }
-                        redact(text, secret)
+                        val source = body.source()
+                        check(!source.request(2L * 1024 * 1024 + 1)) { "Cloud translation response exceeds 2 MiB" }
+                        redact(source.readUtf8(), secret)
                     }
                     if (continuation.isActive) continuation.resume(value)
                 } catch (e: Exception) {
-                    if (continuation.isActive) continuation.resumeWithException(IllegalStateException(redact(e.message ?: e.toString(), secret), e))
+                    if (continuation.isActive) continuation.resumeWithException(IllegalStateException(redact(e.message ?: e.toString(), secret)))
                 } finally { synchronized(calls) { calls -= call } }
             }
         })
     }
     override fun close() { synchronized(calls) { closed = true; calls.forEach { it.cancel() }; calls.clear() } }
     companion object {
+        private fun httpFailure(code: Int) = when (code) {
+            in 300..399 -> "HTTP $code redirect refused"
+            401, 403 -> "HTTP $code authorization failed"
+            404 -> "HTTP $code translation endpoint not found"
+            413 -> "HTTP $code request too large"
+            429 -> "HTTP $code rate limit or quota exceeded"
+            else -> "HTTP $code translation request failed"
+        }
         private val sharedClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
             .callTimeout(30, TimeUnit.SECONDS).build()
@@ -70,12 +69,27 @@ internal class CloudTextTranslator(
     private val connection: CloudTranslationConnection,
     private val languages: CloudTranslationLanguages,
     private val transport: TranslationHttpTransport = TranslationHttpTransport(),
-) : CancellableTextTranslator {
+) : NetworkCaptionTranslator {
     init { check(ByokPolicy.FEATURE_BYOK) { "Cloud translation is unavailable in the offline build." } }
     override val id: String get() = connection.provider.label
-    override val directions: Set<TranslationDirection> = languages.sourceLanguages.flatMap { from ->
-        languages.targetLanguages.filter { to -> languages.supports(from, to) && from != to }.map { TranslationDirection(from, it) }
-    }.toSet()
+    // Typed translation checks one pair. Captions and OCR need only sources for one target.
+    override val directions: Set<TranslationDirection> = object : AbstractSet<TranslationDirection>() {
+        override fun contains(element: TranslationDirection) = languages.hasPair(element.source, element.target)
+        override val size: Int by lazy {
+            languages.sourceLanguages.sumOf { source ->
+                languages.targetLanguages.count { target -> languages.hasPair(source, target) }
+            }
+        }
+        override fun iterator() = sequence {
+            for (source in languages.sourceLanguages) for (target in languages.targetLanguages) {
+                if (languages.hasPair(source, target)) yield(TranslationDirection(source, target))
+            }
+        }.iterator()
+    }
+    override fun captionDirections(target: String): Set<TranslationDirection> =
+        languages.sourceLanguages.mapNotNullTo(mutableSetOf()) { source ->
+            if (languages.hasPair(source, target)) TranslationDirection(source, target) else null
+        }
     override suspend fun translate(text: String, direction: TranslationDirection): String {
         return translateTexts(listOf(text), direction).single().also {
             if (it.isBlank()) throw EmptyTranslationOutputException("${connection.provider.label} returned empty translation")

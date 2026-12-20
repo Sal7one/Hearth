@@ -11,6 +11,11 @@ data class TranslationTiming(val preparationMs: Long, val queueMs: Long, val inf
     val totalMs: Long get() = preparationMs + queueMs + inferenceMs
 }
 
+/** Cancelling one translation coroutine must abort its request and leave the connection reusable. */
+interface NetworkCaptionTranslator : CancellableTextTranslator
+
+private const val NETWORK_CAPTION_BUDGET_MS = 4_000L
+
 /** Bounded, final-only second stage. It never blocks ASR, guesses a missing language, or publishes stale work. */
 class CaptionTranslationBridge(
     scope: CoroutineScope,
@@ -31,6 +36,7 @@ class CaptionTranslationBridge(
         val deliver: (Long, String, TranslationTiming) -> Unit,
     )
     private val lock = Any()
+    private var networkRequest: Job? = null
     private var generation = 0L
     private var pending = 0
     /** Current timeline's queued and in-flight work, including requests waiting for model load. */
@@ -56,12 +62,16 @@ class CaptionTranslationBridge(
             catch (e: LinkageError) { if (!closed.get()) notice(e.toString()); return@launch }
             catch (e: Exception) { if (!closed.get()) notice(e.message ?: e.toString()); return@launch }
             val preparedAt = clock()
+            val network = active is NetworkCaptionTranslator
+            val budgetMs = if (network) minOf(maxAgeMs, NETWORK_CAPTION_BUDGET_MS) else maxAgeMs
             for (request in queue) {
                 if (closed.get()) break
                 var completed = false
                 try {
                     if (!isCurrent(request)) continue
-                    check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation queue is behind; this line stays CC only" }
+                    // Only a local model gets a separate startup allowance.
+                    val since = if (network) request.at else maxOf(request.at, preparedAt)
+                    check(clock() - since < budgetMs) { "Translation queue is behind. This line stays CC only." }
                     val source = TranslationSourceEvidence.resolve(request.source, request.text, to, directions)
                     check(source != null) {
                         "Source language is unknown or mixed. Choose the spoken language to enable local translation; CC continues"
@@ -82,9 +92,11 @@ class CaptionTranslationBridge(
                     }
                     if (!isCurrent(request)) continue
                     if (cached == null) publish(request) { progress("Translating ${source} → $to · CC continues") }
-                    val text = cached ?: active.translate(request.text, direction)
+                    val text = cached ?: if (network) {
+                        translateNetwork(active, request, direction, budgetMs - (clock() - since))
+                    } else active.translate(request.text, direction)
                     check(text.isNotBlank()) { "${active.id} returned empty translation" }
-                    check(clock() - maxOf(request.at, preparedAt) < maxAgeMs) { "Translation arrived too late; this line stays CC only" }
+                    check(clock() - since < budgetMs) { "Translation arrived too late. This line stays CC only." }
                     if (isActive) publish(request) {
                         val stages = TranslationTiming(
                             preparationMs = (preparedAt - request.at).coerceAtLeast(0),
@@ -96,7 +108,11 @@ class CaptionTranslationBridge(
                         notice(null)
                         completed = true
                     }
-                } catch (e: CancellationException) { throw e }
+                } catch (e: CancellationException) {
+                    if (!network) throw e
+                    ensureActive()
+                    publish(request) { notice("${active.id} translation cancelled. This line stays CC only.") }
+                }
                 catch (e: LinkageError) { publish(request) { notice(e.toString()) } }
                 catch (e: Exception) { publish(request) { notice(e.message ?: e.toString()) } }
                 finally {
@@ -111,6 +127,22 @@ class CaptionTranslationBridge(
             withContext(NonCancellable) { translator?.close(); translator = null }
         }
     }
+    private suspend fun translateNetwork(
+        active: CancellableTextTranslator, request: Request, direction: TranslationDirection, remainingMs: Long,
+    ): String = withTimeoutOrNull(remainingMs) {
+        // The timeout owns a child job. Register it before starting HTTP so reset cannot miss it.
+        synchronized(lock) {
+            if (!isCurrent(request)) return@withTimeoutOrNull null
+            networkRequest = coroutineContext.job
+        }
+        try {
+            ensureActive()
+            active.translate(request.text, direction)
+        } finally {
+            synchronized(lock) { networkRequest = null }
+        }
+    } ?: error("${active.id} translation timed out. This line stays CC only.")
+
     fun offer(id: Long, text: String, source: String?): Boolean = offer(id, text, source, { true }, result)
 
     // A superseded fragment must not consume a queued decode or overwrite the completed sentence.
@@ -123,7 +155,7 @@ class CaptionTranslationBridge(
         if (text.length > 2000) { notice("Caption exceeds 2000 characters; this line stays CC only"); return false }
         queue.trySend(Request(id, text, source, clock(), generation, valid, deliver)).isSuccess.also {
             if (it) pending++
-            else if (!closed.get()) notice("Local translation queue is full; this line stays CC only")
+            else if (!closed.get()) notice("Translation queue is full. This line stays CC only.")
         }
     }
 
@@ -132,13 +164,17 @@ class CaptionTranslationBridge(
      * native call may finish, but its result and notices are discarded. cancel() permanently
      * retires the current native session, so it is reserved for close().
      */
-    fun reset() = synchronized(lock) {
-        if (closed.get()) return
-        generation++
-        recent?.clear()
-        while (queue.tryReceive().isSuccess) { }
-        pending = 0
-        notice(null)
+    fun reset() {
+        val obsolete = synchronized(lock) {
+            if (closed.get()) return
+            generation++
+            recent?.clear()
+            while (queue.tryReceive().isSuccess) { }
+            pending = 0
+            notice(null)
+            networkRequest
+        }
+        obsolete?.cancel()
     }
 
     private fun isCurrent(request: Request) = synchronized(lock) {

@@ -50,6 +50,60 @@ class CaptionTranslationBridgeTest {
         override fun cancel() { cancelled = true }
         override fun close() { closed = true }
     }
+
+    private class SlowNetwork : NetworkCaptionTranslator {
+        override val id = "network"
+        override val directions = setOf(TranslationDirection("ru", "ar"))
+        val started = CompletableDeferred<Unit>()
+        val interrupted = CompletableDeferred<Unit>()
+        var retired = false
+        override suspend fun translate(text: String, direction: TranslationDirection): String {
+            check(!retired)
+            if (text == "slow") {
+                started.complete(Unit)
+                try { awaitCancellation() } finally { interrupted.complete(Unit) }
+            }
+            return text
+        }
+        override fun cancel() { retired = true }
+        override fun close() { retired = true }
+    }
+
+    @Test fun networkResetCancelsOnlyTheObsoleteCall() = runBlocking {
+        val remote = SlowNetwork()
+        val events = Channel<String>(3)
+        val bridge = CaptionTranslationBridge(this, "ar", { remote },
+            { _, value, _ -> events.trySend(value) }, { if (it != null) events.trySend(it) })
+        try {
+            assertTrue(bridge.offer(1, "slow", "ru"))
+            withTimeout(3000) { remote.started.await() }
+            bridge.reset()
+            assertTrue(bridge.offer(2, "current", "ru"))
+            withTimeout(3000) {
+                remote.interrupted.await()
+                assertEquals("current", events.receive())
+            }
+            assertFalse(remote.retired)
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun networkDeadlineAbortsOneCallAndKeepsTranslating() = runBlocking {
+        val remote = SlowNetwork()
+        val events = Channel<String>(3)
+        val bridge = CaptionTranslationBridge(this, "ar", { remote },
+            { _, value, _ -> events.trySend(value) }, { if (it != null) events.trySend(it) },
+            clock = { 0L }, maxAgeMs = 100L)
+        try {
+            assertTrue(bridge.offer(1, "slow", "ru"))
+            withTimeout(3000) {
+                remote.interrupted.await()
+                assertTrue(events.receive().contains("timed out"))
+                assertTrue(bridge.offer(2, "current", "ru"))
+                assertEquals("current", events.receive())
+            }
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     @Test fun bridgePreparesOnlyTheSelectedTargetOnceBeforeAnyFinal() = runBlocking {
         val prepared = CompletableDeferred<String>()
         var requests = 0
