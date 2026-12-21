@@ -1,3 +1,5 @@
 # Reviewed false positive in prose describing validation of resource identifiers.
 # This exact historical finding contains no credential. No rule or path is disabled.
 30c277f36b77f0e4ad55969b53a8633f7ebd7537:docs/validation-v42.md:generic-api-key:29
+# The sample job record uses the hexadecimal digits in order twice as a fake job ID.
+bab9de4498e5a5bce17773c6be3ab730f9fcc787:docs/service-api.md:generic-api-key:202

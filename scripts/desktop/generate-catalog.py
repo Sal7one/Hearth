@@ -149,6 +149,54 @@ def vosk_models(models):
                 url=f"https://alphacephei.com/vosk/models/{pin['checkpoint']}.zip")],
             archive=dict(format='zip', root=pin['checkpoint'], expandedBytes=pin['expanded_bytes'], treeSha256=pin['tree_sha256'])))
 
+def cohere_models(models):
+    """Match Android downloads to the GGUF files the Apple silicon runtime accepts."""
+    android = ROOT / 'app/src/main/java/com/sal7one/transiber/models'
+    downloads = (android / 'SpeechDownloads.kt').read_text(encoding='utf-8')
+    components = (android / 'SpeechComponents.kt').read_text(encoding='utf-8')
+    engine = (ROOT / 'desktop-runtime/src/main/kotlin/com/sal7one/hearth/desktop/runtime/DesktopCohere.kt').read_text(encoding='utf-8')
+    ids = dict(re.findall(r'const val (\w+) = "([^"]+)"', engine))
+    languages = re.search(r'val languages = "([^"]+)"', engine).group(1).split()
+    weights = dict(re.findall(r'private val (\w+) = Weight\(([^)]+)\)', engine))
+
+    def artifact(key, url, size, digest):
+        filename = url.rsplit('/', 1)[-1]
+        assert re.fullmatch(r'https://huggingface\.co/[^/]+/[^/]+/resolve/[a-f0-9]{40}/[^/]+\.gguf', url), url
+        assert re.fullmatch(r'[a-f0-9]{64}', digest), key
+        name, length, checksum = split_kotlin_args(weights[key])
+        if (filename, size, digest) != (kotlin_string(name), length, kotlin_string(checksum)):
+            raise ValueError(f'Cohere {key} pins differ between Android and DesktopCohere.kt')
+        return dict(filename=filename, bytes=int(size.removesuffix('L')), sha256=digest, url=url)
+
+    def recognizer(key, profile):
+        args, = (split_kotlin_args(call) for call in kotlin_calls(downloads, 'SpeechDownload')
+                 if call.strip().startswith(f'SpeechProfile.{profile},'))
+        return artifact(key, kotlin_string(args[1]), args[2], kotlin_string(args[3]))
+
+    nano = recognizer('nano', 'COHERE_TRANSCRIBE_2_NANO')
+    full = recognizer('full', 'COHERE_TRANSCRIBE_2')
+    speaker = components.split('private fun speakerGroup()', 1)[1].split('\n    }', 1)[0]
+    revision = re.search(r'val diarRevision = "([a-f0-9]{40})"', speaker).group(1)
+    filename = re.search(r'val file = "([^"]+)"', speaker).group(1)
+    encoder, = (split_kotlin_args(call) for call in kotlin_calls(speaker, 'SpeechComponent')
+                if '"encoder"' in call)
+    url = kotlin_string(encoder[3]).replace('$diarRevision', revision).replace('$file', filename)
+    diarizer = artifact('diarizer', url, encoder[4], kotlin_string(encoder[5]))
+
+    for key, name, artifacts in (
+        ('NANO', 'Cohere Transcribe 2 Nano', [nano]),
+        ('FULL', 'Cohere Transcribe 2', [full]),
+        ('SPEAKERS', 'Cohere Nano + Nemotron 3 Diarization', [nano, diarizer]),
+    ):
+        note = 'Select the spoken language. Runs locally on Apple silicon.'
+        if key == 'SPEAKERS':
+            note += ' Labels up to eight speakers per session. Overlapping speech keeps one label.'
+        models.append(dict(id=ids[key], name=name, family='Cohere Transcribe 2', stage='STT',
+            engineId=ids['ENGINE_ID'], languages=languages, source=artifacts[0]['url'].split('/resolve/')[0],
+            license='Apache-2.0 + OpenMDW-1.1' if key == 'SPEAKERS' else 'Apache-2.0',
+            note=note, options={}, platforms=['macos-arm64'], artifacts=artifacts))
+
+
 def moonshine_variants():
     """Read the engine-owned Moonshine component pins so cards and engine cannot drift."""
     text = (ROOT / 'desktop-runtime/src/main/kotlin/com/sal7one/hearth/desktop/runtime/MoonshineSpeechModel.kt').read_text(encoding='utf-8')
@@ -388,6 +436,7 @@ def generate():
         artifacts=[{key: phonon25['archive'][key] for key in ('filename', 'url', 'bytes', 'sha256')}],
         archive=dict(format='tar.bz2', root=phonon25['archive']['root'],
             expandedBytes=phonon25['installedBytes'], files=phonon25['files'])))
+    cohere_models(models)
     transcribepsy = next(a for a in audit['artifacts'] if a['id'] == 'transcribepsy-250m-eu-sub-q8')
     models.append(dict(id='transcribepsy-250m-eu-sub-q8', name='TranscribePsy 250M · EU (q8)', family='TranscribePsy',
         stage='STT', engineId='transcribepsy-local',
@@ -407,7 +456,7 @@ def generate():
         artifacts=[dict(filename=nemotron['url'].rsplit('/', 1)[-1], bytes=nemotron['bytes'], sha256=nemotron['sha256'], url=nemotron['url'])]))
     vosk_models(models)
     ming_models(models)
-    assert len(models) == 77, len(models)
+    assert len(models) == 80, len(models)
     return json.dumps({'schemaVersion':1,'provenance':'Generated from existing Android pins, the audited Qwen3-ASR release archive, reviewed CT2 catalog pins and reviewed desktop engine pins; run scripts/desktop/generate-catalog.py --check','models':models},ensure_ascii=False,indent=2)+'\n'
 
 

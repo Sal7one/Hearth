@@ -25,6 +25,10 @@ jobs:
           java-version: |
             17
             21
+      - name: Install aria2 host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake autopoint gettext libtool make perl pkg-config
       - name: Install Python host test dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/hearth-host-tests"
