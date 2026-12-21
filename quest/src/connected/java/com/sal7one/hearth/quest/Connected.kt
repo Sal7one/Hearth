@@ -1,5 +1,8 @@
 package com.sal7one.hearth.quest
 
+import com.sal7one.hearth.core.EngineDescriptor
+import com.sal7one.hearth.core.EngineKind
+import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.transiber.translation.CloudTranslationConnection
 import com.sal7one.transiber.translation.CloudTranslationProtocol
 import com.sal7one.transiber.translation.TextTranslationProvider
@@ -19,6 +22,16 @@ internal val services: ServiceFactory? = ConnectedServices()
 
 /** Only installed in the connected app. Neither keys nor history have a disk cache. */
 internal class ConnectedServices(private val post: suspend (Request) -> String = ::postText) : ServiceFactory {
+    override val translations = TextTranslationProvider.entries.sortedBy { it != TextTranslationProvider.LIBRETRANSLATE }.map {
+        val title = when (it) {
+            TextTranslationProvider.GOOGLE -> "Google"
+            TextTranslationProvider.AZURE -> "Azure"
+            else -> it.label
+        }
+        TranslationOption(it.id, it.label, title, it.defaultEndpoint, hasRegion = it == TextTranslationProvider.AZURE,
+            optionalKey = it == TextTranslationProvider.LIBRETRANSLATE)
+    }
+
     override fun speech(provider: SpeechProvider, model: String, key: String): SpeechConnection {
         if (provider == SpeechProvider.ElevenLabs) {
             com.sal7one.transiber.byok.ScribeStream.validate(key, model)
@@ -28,18 +41,25 @@ internal class ConnectedServices(private val post: suspend (Request) -> String =
         return SpeechConnection(model) { context -> CloudMic(context, client::transcribe) }
     }
 
-    override fun labels(endpoint: String, key: String): LabelTranslator {
-        val provider = TextTranslationProvider.LIBRETRANSLATE
-        val connection = CloudTranslationConnection(provider, endpoint, key)
+    override fun labels(endpoint: String, key: String, option: TranslationOption, region: String): LabelTranslator {
+        val provider = TextTranslationProvider.fromId(option.id)
+        val connection = CloudTranslationConnection(provider, endpoint, key, region)
         // Build but never dispatch a validation request. Credentials are bound to this URL.
         CloudTranslationProtocol.translateRequest(connection, "check", "en", "es")
-        return LabelTranslator { english, language ->
-            require(language in RoomWords.languages && english.length in 1..3000)
-            val response = post(CloudTranslationProtocol.translateRequest(connection, english, "en", language))
-            try {
-                CloudTranslationProtocol.parseTranslation(provider, response)
-            } catch (_: Exception) {
-                throw ServiceFailure("LibreTranslate returned an invalid translation.")
+        return object : LabelTranslator {
+            override val descriptor = EngineDescriptor(provider.id, option.title, PipelineStage.TRANSLATION, EngineKind.CLOUD)
+            override suspend fun translate(english: String, language: String): String {
+                require(language in RoomWords.languages && english.length in 1..3000)
+                val response = post(CloudTranslationProtocol.translateRequest(connection, english, "en", language))
+                return try {
+                    val text = CloudTranslationProtocol.parseTranslation(provider, response)
+                    if (provider == TextTranslationProvider.GOOGLE) {
+                        android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                            .also { require(it.isNotEmpty()) }
+                    } else text
+                } catch (_: Exception) {
+                    throw ServiceFailure("$providerLabel returned an invalid translation.")
+                }
             }
         }
     }

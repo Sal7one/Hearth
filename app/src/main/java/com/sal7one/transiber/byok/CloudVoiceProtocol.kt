@@ -1,5 +1,7 @@
 package com.sal7one.transiber.byok
 
+import com.sal7one.hearth.core.providers.CloudProvider
+import com.sal7one.hearth.core.providers.SpeechWire
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,10 +41,18 @@ internal object CloudVoiceProtocol {
                         .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig",
                             JSONObject().put("voiceName", c.voice))))).toString())
             }
-            CloudVoiceProvider.ELEVENLABS -> ElevenLabsVoice.speech(c.model, c.voice, text, languageTag, c.speed)
-                .let { Request(it.url, it.header, it.body) }
-            else -> {
-                val format = if (usesOpenRouterGeminiPcm(c)) "pcm" else "mp3"
+            CloudVoiceProvider.OPENAI, CloudVoiceProvider.OPENROUTER, CloudVoiceProvider.ELEVENLABS -> {
+                val provider = requireNotNull(c.provider.cloud)
+                val format = when {
+                    provider == CloudProvider.ELEVENLABS -> "mp3_44100_128"
+                    usesOpenRouterGeminiPcm(c) -> "pcm"
+                    else -> "mp3"
+                }
+                Request(provider.synthesisUrl(c.voice, format), provider.authHeader,
+                    SpeechWire.voiceJson(provider, c.model, c.voice, text, languageTag, format, c.speed, c.instructions))
+            }
+            CloudVoiceProvider.CUSTOM -> {
+                val format = "mp3"
                 val body = JSONObject().put("model", c.model).put("input", text).put("response_format", format)
                 if (c.voice.isNotBlank()) body.put("voice", c.voice)
                 if (c.supportsSpeed()) body.put("speed", c.speed.toString().toDouble())
@@ -77,7 +87,7 @@ internal object CloudVoiceProtocol {
             return Audio(raw, if (raw.take(4).toByteArray().contentEquals("RIFF".toByteArray())) "wav" else "mp3")
         }
         val root = JSONObject(raw.toString(Charsets.UTF_8))
-        root.optJSONObject("error")?.let { error("TTS provider error: ${it.optString("message", it.toString()).take(400)}") }
+        if (root.has("error")) error("TTS provider reported an error. Check the key, voice and model.")
         val block = if (config.provider == CloudVoiceProvider.GEMINI) {
             if (config.usesInteractions()) {
                 // output_audio is an SDK convenience property; REST returns steps[].content[].
@@ -136,7 +146,7 @@ internal object CloudVoiceProtocol {
             } else model.optBoolean("can_do_text_to_speech")
             if (!speech) null else {
                 val id = model.getString(if (provider == CloudVoiceProvider.OPENROUTER) "id" else "model_id")
-                if (provider == CloudVoiceProvider.ELEVENLABS && !ElevenLabsVoice.supportsRest(id)) return@mapNotNull null
+                if (provider == CloudVoiceProvider.ELEVENLABS && !CloudProvider.ELEVENLABS.supportsRest(id)) return@mapNotNull null
                 require(id.isNotBlank() && id.length <= 200 && !id.any(Char::isISOControl)) { "Invalid catalog model ID" }
                 id to model.optString("name", id).take(200)
             }

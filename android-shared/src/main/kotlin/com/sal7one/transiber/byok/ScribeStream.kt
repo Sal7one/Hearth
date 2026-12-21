@@ -1,5 +1,8 @@
 package com.sal7one.transiber.byok
 
+import com.sal7one.hearth.core.providers.CloudProvider
+import com.sal7one.hearth.core.providers.SCRIBE_LIVE
+import com.sal7one.hearth.core.providers.SCRIBE_REALTIME
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,8 +25,8 @@ internal class ScribeStream(
     private val factory: WebSocket.Factory = http,
 ) : StreamingSttClient {
     companion object {
-        const val V3 = "scribe_v3_live"
-        const val V2 = "scribe_v2_realtime"
+        const val V3 = SCRIBE_LIVE
+        const val V2 = SCRIBE_REALTIME
         val models = mapOf(V3 to "Scribe v3 Live", V2 to "Scribe v2 Realtime")
         private val http by lazy {
             OkHttpClient.Builder()
@@ -33,9 +36,7 @@ internal class ScribeStream(
 
         fun validate(key: String, model: String) {
             require(model in models) { "Choose a supported Scribe model." }
-            require(key.length in 1..1024 && key.all { it.code in 33..126 } && !key.startsWith("sk-")) {
-                "Enter your ElevenLabs key."
-            }
+            CloudProvider.ELEVENLABS.validateKey(key)
         }
     }
 
@@ -52,7 +53,7 @@ internal class ScribeStream(
         check(networkAllowed) { "Network disabled in offline app" }
         check(socket == null && !closed.get()) { "Scribe session already used." }
         validate(key, model)
-        val url = "https://api.elevenlabs.io/v1/speech-to-text/realtime".toHttpUrl().newBuilder()
+        val url = "${CloudProvider.ELEVENLABS.transcriptionUrl()}/realtime".toHttpUrl().newBuilder()
             .addQueryParameter("model_id", model)
             .addQueryParameter("audio_format", "pcm_16000")
             .addQueryParameter("include_timestamps", "false")
@@ -60,7 +61,7 @@ internal class ScribeStream(
         if (model == V3) url.addQueryParameter("commit_strategy", "turn_prediction")
         else url.addQueryParameter("commit_strategy", "vad").addQueryParameter("vad_silence_threshold_secs", "0.5")
         if (language != "auto") url.addQueryParameter("language_code", language)
-        val request = Request.Builder().url(url.build()).header("xi-api-key", key).build()
+        val request = Request.Builder().url(url.build()).header(CloudProvider.ELEVENLABS.authHeader, key).build()
         val opened = factory.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 if (closed.get()) return

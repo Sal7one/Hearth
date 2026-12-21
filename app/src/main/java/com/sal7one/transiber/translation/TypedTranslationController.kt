@@ -1,9 +1,13 @@
 package com.sal7one.transiber.translation
 
 import android.content.Context
-import com.sal7one.common_jni.speech.TranslationDirection
 import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.common_jni.translation.TranslationAcceleration
+import com.sal7one.common_jni.translation.includeTranslator
+import com.sal7one.hearth.core.EngineSelection
+import com.sal7one.hearth.core.PipelineEngines
+import com.sal7one.hearth.core.engineRegistry
+import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.runtime.LocalWorkGate
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -28,6 +32,7 @@ internal class TypedTranslationController(
     private var revision=0L
     private var debounce: Job?=null
     @Volatile private var translator: CancellableTextTranslator?=null
+    private var stages: PipelineEngines? = null
     private var route: ConversationTranslatorSnapshot?=null
     private var lease: AutoCloseable?=null
     private var reset=false
@@ -44,12 +49,17 @@ internal class TypedTranslationController(
                         release()
                         if(requestedRoute.cloud==null)lease=acquire()
                         withContext(io+NonCancellable){translator=open(requestedRoute)}
-                        ensureActive();route=requestedRoute
+                        ensureActive()
+                        stages = engineRegistry(allowCloud = requestedRoute.cloud != null && ByokPolicy.FEATURE_BYOK) {
+                            includeTranslator(checkNotNull(translator), requestedRoute.label)
+                        }
+                        route=requestedRoute
                         if(request.revision!=revision)continue
                     }
-                    val engine=checkNotNull(translator);val direction=TranslationDirection(request.source,request.target)
-                    check(direction in engine.directions){"${requestedRoute.label} does not support ${request.source} → ${request.target}"}
-                    val translated=withContext(io){engine.translate(request.text,direction)}
+                    val engine = checkNotNull(translator)
+                    val translated = withContext(io) {
+                        checkNotNull(stages).translate(request.text, EngineSelection(engine.id), request.source, request.target)
+                    }
                     if(request.revision==revision)mutable.value=TypedTranslationState(translated, executionInfo=engine.executionInfo)
                 }catch(e: CancellationException){if(!scope.isActive)throw e;release()}
                 catch(e: Exception){if(request.revision==revision)mutable.value=TypedTranslationState(error=e.message ?: e.toString(),
@@ -74,6 +84,7 @@ internal class TypedTranslationController(
         queue.trySend(Request("","","",null,revision))
     }
     private suspend fun release()=withContext(io+NonCancellable) {
+        stages = null
         try {translator?.close()}finally {translator=null;route=null;lease?.close();lease=null}
     }
     override fun close(){debounce?.cancel();translator?.cancel();queue.cancel();scope.cancel()}

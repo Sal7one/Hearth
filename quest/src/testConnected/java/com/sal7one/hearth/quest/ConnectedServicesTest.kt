@@ -46,6 +46,47 @@ class ConnectedServicesTest {
         assertFalse(messages.toString().contains("test-words"))
     }
 
+    @Test fun providerChoicesSharePhoneWireRulesAndKeepKeysSeparate() = runBlocking<Unit> {
+        val sent = mutableListOf<Request>()
+        val factory = ConnectedServices { request ->
+            sent += request
+            when (request.url.host) {
+                "translation.googleapis.com" -> """{"data":{"translations":[{"translatedText":"A &amp; B"}]}}"""
+                "api.cognitive.microsofttranslator.com" -> """[{"translations":[{"text":"杯子"}]}]"""
+                "api-free.deepl.com" -> """{"translations":[{"text":"杯子"}]}"""
+                else -> error("Unexpected host")
+            }
+        }
+        val choices = factory.translations.associateBy { it.title }
+        assertEquals("LibreTranslate", factory.translations.first().title)
+        for (choice in choices.values) {
+            assertThrows(IllegalArgumentException::class.java) { factory.labels(choice.endpoint, "", choice) }
+        }
+        val azure = choices.getValue("Azure")
+        assertThrows(IllegalArgumentException::class.java) { factory.labels(azure.endpoint, "azure", azure, "x y") }
+        fun service(title: String, region: String = "") = choices.getValue(title).let {
+            factory.labels(it.endpoint, "fixture-$title", it, region)
+        }
+        val g = service("Google")
+        val a = service("Azure", "eastus")
+        val d = service("DeepL")
+        assertTrue(sent.isEmpty())
+        assertEquals("A & B", g.translate("A and B", "zh"))
+        assertEquals("杯子", a.translate("cup", "zh"))
+        assertEquals("杯子", d.translate("cup", "zh"))
+        assertEquals("fixture-Google", sent[0].header("X-goog-api-key"))
+        assertEquals("zh-CN", body(sent[0]).getString("target"))
+        assertEquals("fixture-Azure", sent[1].header("Ocp-Apim-Subscription-Key"))
+        assertEquals("eastus", sent[1].header("Ocp-Apim-Subscription-Region"))
+        assertEquals("zh-Hans", sent[1].url.queryParameter("to"))
+        assertEquals("DeepL-Auth-Key fixture-DeepL", sent[2].header("Authorization"))
+        assertEquals("ZH-HANS", body(sent[2]).getString("target_lang"))
+        sent.forEach { request ->
+            assertEquals(1, request.headers.count { it.second.contains("fixture-") })
+            assertFalse(request.url.toString().contains("fixture-"))
+        }
+    }
+
     @Test fun rejectUnsafeConfigurationAndBadReplies() {
         val factory = ConnectedServices { "invalid reply with private details" }
         for (endpoint in listOf("http://tutor.invalid", "https://user:pw@tutor.invalid", "https://tutor.invalid/?key=x")) {

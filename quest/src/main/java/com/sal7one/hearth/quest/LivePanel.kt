@@ -95,10 +95,17 @@ import kotlinx.coroutines.delay
     val service = if (live.useService) desk.translator else null
     val provider = live.provider
     val cloud = provider?.let { desk.speech[it] }
-    val ready = (local || service != null) && if (provider == null) (speech || live.useMeta) else cloud != null
+    val missing = when {
+        live.useService && service == null -> "Connect a translator in Plugins or choose SMaLL-100."
+        !live.useService && !local -> if (services == null) "Install the Live APK with SMaLL-100 for offline translation."
+            else "Choose a text service or install the Live APK with SMaLL-100."
+        provider != null && cloud == null -> "Select $provider to connect your speech key."
+        provider == null && !live.useMeta && !speech -> "Choose Meta or install the Live APK with Vosk for offline speech."
+        else -> null
+    }
     val route = when {
         provider != null -> "Audio to ${provider.name}   ·   ${cloud?.model.orEmpty()}"
-        service != null -> "Text sent to LibreTranslate"
+        service != null -> "Text sent to ${service.providerLabel}"
         else -> "On this headset"
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
@@ -112,7 +119,7 @@ import kotlinx.coroutines.delay
                     fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Action("Head aim", Icons.Rounded.CenterFocusStrong, selected = desk.headAim) { desk.toggleHeadAim() }
-            LiveButton(desk, stop = false, enabled = ready) {
+            LiveButton(desk, stop = false, enabled = missing == null) {
                 desk.status = ""
                 if (desk.room.authorizeLive(live.follow)) {
                     desk.voice.stop()
@@ -145,9 +152,9 @@ import kotlinx.coroutines.delay
             }
             Bar {
                 Text("Translation", color = BlueGrey, fontSize = 20.sp, modifier = Modifier.width(132.dp))
-                Action("SMaLL-100", selected = service == null, enabled = local) { live.useService = false }
+                Action("SMaLL-100", selected = !live.useService, enabled = local) { live.useService = false }
                 if (services != null) {
-                    Action("LibreTranslate", selected = service != null, tint = Apricot) {
+                    Action(desk.translator?.providerLabel ?: "Text service", selected = service != null, tint = Apricot) {
                         if (desk.translator == null) desk.show(Overlay.Services) else live.useService = true
                     }
                 } else {
@@ -158,11 +165,11 @@ import kotlinx.coroutines.delay
             }
         }
         val help = when {
-            !ready -> "Use the Live APK with models or configure available engines."
+            missing != null -> missing
             provider != null -> "Ask everyone first. " +
                 (if (provider == SpeechProvider.ElevenLabs) "All microphone audio streams to ElevenLabs. "
                 else "Nearby audio goes to ${provider.name}. ") +
-                (if (service != null) "Final text goes to LibreTranslate. " else "Translation stays local. ") + "Charges may apply."
+                (if (service != null) "Final text goes to ${service.providerLabel}. " else "Translation stays local. ") + "Charges may apply."
             service != null -> "With everyone’s consent, send each final English line to your service. Audio and camera stay local."
             live.follow -> "Ask first. The mic hears everyone nearby. The camera follows one visible face. Look down to stop."
             else -> "Ask first. The mic hears everyone nearby. Captions stay on the panel with the camera off."
@@ -220,7 +227,7 @@ import kotlinx.coroutines.delay
         }
         Bar {
             val route = if (live.provider != null) "Audio to ${live.sourceLabel}" else "Local audio"
-            Tag(route + (if (live.useService) " · Text to LibreTranslate" else " · SMaLL-100"), Mint)
+            Tag(route + (if (live.useService) " · Text to ${desk.translator?.providerLabel.orEmpty()}" else " · SMaLL-100"), Mint)
             Space()
             Text(reading.notice ?: if (reading.pending) "Translating…" else if (line == null) "" else live.status,
                 color = if (reading.notice != null) Apricot else BlueGrey, fontSize = 18.sp,

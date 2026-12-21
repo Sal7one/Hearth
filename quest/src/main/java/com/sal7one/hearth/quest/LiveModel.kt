@@ -9,6 +9,9 @@ import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.Ct2ModelSpec
 import com.sal7one.common_jni.translation.Ct2TranslationSession
+import com.sal7one.hearth.core.EngineDescriptor
+import com.sal7one.hearth.core.EngineKind
+import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.core.TranslationContentLimitException
 import com.sal7one.hearth.core.live.LiveTranslationFailure
 import java.io.File
@@ -27,10 +30,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** One warm native translator per Live session. No network or model download at runtime. */
-internal class LiveModel private constructor(engine: CancellableTextTranslator) : AutoCloseable {
+internal class LiveModel private constructor(engine: CancellableTextTranslator) : AutoCloseable, LabelTranslator {
+    override val descriptor = EngineDescriptor(ID, "SMaLL-100", PipelineStage.TRANSLATION, EngineKind.LOCAL)
     private val current = AtomicReference<CancellableTextTranslator?>(engine)
 
-    suspend fun translate(english: String, language: String): String {
+    override suspend fun translate(english: String, language: String): String {
         val engine = current.get() ?: throw CancellationException("Live stopped")
         return try {
             // Ct2TranslationSession performs both KMP chunking and native inference on Dispatchers.IO.

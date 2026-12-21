@@ -1,6 +1,7 @@
 package com.sal7one.transiber.byok
 
 import com.sal7one.transiber.voice.VoiceGender
+import com.sal7one.hearth.core.providers.CloudProvider
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -129,7 +130,7 @@ class CloudVoiceProtocolTest {
         for (voice in listOf("", "../models", "a?redirect=x", "A B")) {
             assertThrows(IllegalArgumentException::class.java) { CloudVoiceProtocol.speech(c.copy(voice = voice), "hi") }
         }
-        for (voice in ElevenLabsVoice.INFINITY_VOICES.values) {
+        for (voice in CloudProvider.ELEVENLABS.voiceOptions(CloudProvider.ELEVENLABS.ttsModels.first()).values) {
             assertTrue(CloudVoiceProtocol.speech(c.copy(voice = voice), "hi").url.contains("/$voice?"))
         }
     }

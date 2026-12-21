@@ -73,10 +73,10 @@ internal class CaptionFragment(
             "bring", "brought", "offer", "teach", "ask", "buy", "pass", "hand", "lend", "get", "make")
 
         fun unfinished(text: String, language: String): Boolean {
-            if (text.length !in 3..MAX_CHARS || ' ' !in text || !sameScript(text, language)) return false
+            if (text.length !in 3..MAX_CHARS || !sameScript(text, language)) return false
             val last = text.last()
             if (last == ',' || last == '،') return true
-            if (!last.isLetter()) return false
+            if (' ' !in text || !last.isLetter()) return false
             return if (language == "en") {
                 val lower = text.lowercase().replace('’', '\'')
                 val word = lower.substringAfterLast(' ')

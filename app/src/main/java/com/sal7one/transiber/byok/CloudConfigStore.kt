@@ -1,5 +1,6 @@
 package com.sal7one.transiber.byok
 
+import com.sal7one.hearth.core.providers.CloudProvider
 import android.content.Context
 
 /**
@@ -45,14 +46,15 @@ object CloudConfigStore {
     }
 
     enum class Provider(val label: String, val baseUrl: String, val sttModel: String, val ttsModel: String, val ttsVoice: String) {
-        OPENAI("OpenAI", "https://api.openai.com/v1", OpenAiAudioClient.DEFAULT_TRANSCRIPTION_MODEL, "tts-1", "alloy"),
+        OPENAI(CloudProvider.OPENAI.label, CloudProvider.OPENAI.root, OpenAiAudioClient.DEFAULT_TRANSCRIPTION_MODEL,
+            CloudProvider.OPENAI.ttsModels.first(), CloudProvider.OPENAI.defaultVoice),
         OPENROUTER(
-            "OpenRouter",
-            "https://openrouter.ai/api/v1",
+            CloudProvider.OPENROUTER.label,
+            CloudProvider.OPENROUTER.root,
             // This preset uses the batch transcription API.
             "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
-            "google/gemini-3.1-flash-tts-preview",
-            "alloy",
+            CloudProvider.OPENROUTER.ttsModels.first(),
+            CloudProvider.OPENROUTER.defaultVoice,
         ),
         CUSTOM("Custom", "", "", "", "alloy"),
     }

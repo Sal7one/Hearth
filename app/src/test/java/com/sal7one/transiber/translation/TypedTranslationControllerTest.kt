@@ -1,5 +1,6 @@
 package com.sal7one.transiber.translation
 import com.sal7one.common_jni.translation.CancellableTextTranslator
+import com.sal7one.common_jni.translation.NetworkCaptionTranslator
 import com.sal7one.common_jni.translation.TranslationAcceleration
 import com.sal7one.common_jni.speech.TranslationDirection
 import kotlinx.coroutines.*
@@ -17,6 +18,19 @@ class TypedTranslationControllerTest {
         override suspend fun translate(text:String,direction:TranslationDirection):String {inputs+=text;return CompletableDeferred<String>().also {pending+=it}.await()}
         override fun cancel(){cancelled++}
         override fun close(){closed++}
+    }
+    @Test fun aLocalSelectionCannotDispatchToANetworkAdapter() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val engine = Engine()
+        val remote = object : NetworkCaptionTranslator, CancellableTextTranslator by engine {}
+        val controller = TypedTranslationController({ remote }, { AutoCloseable {} }, dispatcher, dispatcher)
+        controller.update("private", "en", "ar", ConversationTranslatorSnapshot("test"), true)
+        runCurrent()
+        assertTrue(controller.state.value.error.orEmpty().contains("network"))
+        assertTrue(engine.inputs.isEmpty())
+        assertEquals(1, engine.closed)
+        controller.close()
+        runCurrent()
     }
     @Test fun debouncesCoalescesAndNeverPublishesAnOldRevision()=runTest {
         val dispatcher=StandardTestDispatcher(testScheduler);val engine=Engine();var released=0

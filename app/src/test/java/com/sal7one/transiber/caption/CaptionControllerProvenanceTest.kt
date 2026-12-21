@@ -63,7 +63,7 @@ class CaptionControllerProvenanceTest {
             Triple(CaptionTranslationRoute.UNSUPPORTED, false, CaptionTextRole.SOURCE),
         )
         for ((route, engineTarget, role) in routes) withController(route, engineTarget) { controller ->
-            call(controller, "promoteFinal", "settled text", null, null)
+            call(controller, "promoteFinal", "settled text", null, null, 0L)
             controller.state.value.history.last().let {
                 assertEquals("settled text", it.original)
                 assertNull(it.translation)
@@ -99,12 +99,12 @@ class CaptionControllerProvenanceTest {
         for ((route, role) in listOf(CaptionTranslationRoute.ENGLISH_TASK to CaptionTextRole.TARGET,
             CaptionTranslationRoute.ENGLISH_PIVOT to CaptionTextRole.INTERMEDIATE)) {
             withController(route) { controller ->
-                call(controller, "promoteFinal", "English engine output", null, null)
+                call(controller, "promoteFinal", "English engine output", null, null, 0L)
                 val published = controller.state.value.history.single()
                 ReflectionHelpers.setField(controller, "activeRoute", CaptionTranslationRoute.ORIGINAL)
                 assertEquals(role, published.primaryRole)
                 assertEquals(role, controller.state.value.history.single().primaryRole)
-                call(controller, "promoteFinal", "new source text", null, null)
+                call(controller, "promoteFinal", "new source text", null, null, 0L)
                 assertEquals(CaptionTextRole.SOURCE, controller.state.value.history.last().primaryRole)
             }
         }
@@ -128,7 +128,7 @@ class CaptionControllerProvenanceTest {
 
     @Test fun speakerCaptionPreservesItsSourceRole() {
         withController(CaptionTranslationRoute.ORIGINAL) { controller ->
-            call(controller, "promoteFinal", " hello ", "en", 8)
+            call(controller, "promoteFinal", " hello ", "en", 8, 0L)
             val line = controller.state.value.history.single()
             assertEquals("hello", line.original)
             assertEquals(8, line.speaker)
@@ -152,13 +152,13 @@ class CaptionControllerProvenanceTest {
                 override fun close() = Unit
             }
             controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = true))
-            call(controller, "promoteFinal", "My name is Alex.", "en", 8)
+            call(controller, "promoteFinal", "My name is Alex.", "en", 8, 0L)
             runBlocking {
                 val bridge = CaptionTranslationBridge(this, "ar", { translator }, { _, _, _ -> },
                     { error -> if (error != null) seen.completeExceptionally(AssertionError(error)) })
                 ReflectionHelpers.setField(controller, "localTranslationBridge", bridge)
                 try {
-                    call(controller, "promoteFinal", " Ready ", "en", 8)
+                    call(controller, "promoteFinal", " Ready ", "en", 8, 0L)
                     assertEquals("Ready", withTimeout(5000) { seen.await() })
                     val line = controller.state.value.history.last()
                     assertEquals("Alex", line.speakerName)
@@ -166,7 +166,7 @@ class CaptionControllerProvenanceTest {
                     controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = false))
                     assertTrue(controller.state.value.history.all { it.speakerName == null })
                     controller.updateRuntimeConfig(controller.currentConfig.copy(inferSpeakerNames = true))
-                    call(controller, "promoteFinal", "Again", "en", 8)
+                    call(controller, "promoteFinal", "Again", "en", 8, 0L)
                     assertNull(controller.state.value.history.last().speakerName)
                 } finally {
                     bridge.close()

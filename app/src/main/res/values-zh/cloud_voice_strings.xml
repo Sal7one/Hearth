@@ -3,7 +3,7 @@
     <string name="cloud_voice_providers">服务商</string>
     <string name="cloud_voice_self_hosted">自托管</string>
     <string name="cloud_voice_offline">云端语音需要 Play 版本。仍可使用本地和设备语音。</string>
-    <string name="cloud_voice_openai_info">快速设置 · 富有表现力的朗读 · 可调风格</string>
+    <string name="cloud_voice_openai_info">OpenAI 将于 2027 年 1 月 6 日停止支持这些语音模型。届时请选择其他服务商或本地语音。</string>
     <string name="cloud_voice_router_info">多个语音服务商 · 加载实时 TTS 目录 · 服务商语音 ID</string>
     <string name="cloud_voice_google_info">多语言语音 · 阿拉伯语、英语和中文 · 3.8 支持风格控制</string>
     <string name="cloud_voice_eleven_info">如需快速响应，可选择 Flash v2.5。如需更丰富的语气，可选择 Eleven v4。请选择账户可用的 ∞ Infinity 音色或加载自己的音色。旧版默认音色将于 2026 年 12 月 31 日到期。</string>

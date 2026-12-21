@@ -4,15 +4,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Reuse only the phone's protocols and streaming client. Exclude all from the offline edition.
-val questTranslation by tasks.registering(Sync::class) {
-    from(rootProject.file("app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt"))
-    from(rootProject.file("app/src/main/java/com/sal7one/transiber/byok")) {
-        include("ElevenLabsVoice.kt", "StreamingSttClient.kt", "ScribeEvent.kt", "ScribeStream.kt")
-    }
-    into(layout.buildDirectory.dir("generated/questTranslation"))
-}
-
 android {
     namespace = "com.sal7one.hearth.quest"
     compileSdk = 36
@@ -20,8 +11,8 @@ android {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "services"
@@ -32,7 +23,7 @@ android {
             applicationIdSuffix = ".connected"
         }
     }
-    sourceSets["connected"].java.srcDir(layout.buildDirectory.dir("generated/questTranslation"))
+    sourceSets["connected"].java.srcDir(rootProject.file("android-shared/src/main/kotlin"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -83,8 +74,6 @@ if (providers.gradleProperty("questLiveModels").orNull == "true") {
     tasks.named("preBuild") { dependsOn(liveAssets) }
 }
 tasks.named("preBuild") { dependsOn(demoAssets) }
-tasks.matching { it.name.startsWith("preConnected") && it.name.endsWith("Build") }
-    .configureEach { dependsOn(questTranslation) }
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)

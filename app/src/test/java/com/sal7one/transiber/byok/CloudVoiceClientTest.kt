@@ -82,6 +82,22 @@ class CloudVoiceClientTest {
             }
         }
     }
+    @Test fun mismatchedKeysStopBeforeConnectingAndResponsesCannotEchoSpeech() {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        val blocked = CloudVoiceClient { error("Unexpected connection") }
+        assertThrows(IllegalArgumentException::class.java) { blocked.speak(CloudVoiceConfig(), "sk-or-test", "private") }
+        assertThrows(IllegalArgumentException::class.java) {
+            blocked.speak(CloudVoiceConfig(CloudVoiceProvider.OPENROUTER), "sk-test", "private")
+        }
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(429).setBody("private"))
+            val failure = assertThrows(ByokHttpException::class.java) {
+                fixture(server).speak(CloudVoiceConfig(), "fixture-key", "private")
+            }
+            assertTrue(failure.message.orEmpty().contains("429"))
+            assertFalse(failure.message.orEmpty().contains("private"))
+        }
+    }
     @Test fun fossCannotEvenOpenAConnection() {
         if (ByokPolicy.FEATURE_BYOK) return
         val client=CloudVoiceClient { error("FOSS opened a connection") }

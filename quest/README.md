@@ -1,4 +1,4 @@
-# Hearth Quest 0.4.1
+# Hearth Quest 0.5.0
 
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
@@ -79,28 +79,29 @@ and clear when the headset comes off. Choose network speech explicitly for
 each session.
 
 Translation is independent. Use the included SMaLL-100 model even with
-cloud speech. In Quest +, choose **LibreTranslate** to configure a server,
-then choose it for Live to send each completed English line for translation.
+cloud speech. In Quest +, choose **Text service** and configure LibreTranslate,
+Google Cloud Translation, Azure Translator or DeepL. Return to Listen and
+select the enabled service to send each completed English line for translation.
+Reconnecting leaves Live sharing off until you select the service again.
 Hearth's [KMP conversation](../hearth-core/src/commonMain/kotlin/com/sal7one/hearth/core/live/LiveConversation.kt)
 keeps drafts separate from confirmed text, bounds recent history, and
 applies a four-second translation deadline including queue time. Late text
 cannot overwrite another turn. Translations can be wrong.
 
-### ElevenLabs pronunciation and Pip
+### Pronunciation and Pip
 
-In Quest +, open **Settings → Plugins → ElevenLabs voice**. Choose Flash 2.5,
-Eleven v4, Multilingual v2 or Eleven v3. Pick an
-[Infinity voice](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices)
-available to your account or paste your own voice ID. Enter a key with
-speech synthesis access and select **Enable voice**. This does not connect
-Scribe. Neither option automatically uses a key entered for the other.
+In Quest +, open **Settings → Plugins → Reading voice**. Choose OpenAI,
+OpenRouter (Gemini voices) or ElevenLabs. Select a model and voice, enter a
+synthesis key and enable it. ElevenLabs also accepts a voice ID from your account.
+Changing voices within one provider reuses its session. Speech recognition
+has a separate key. [OpenAI retires these REST models on January 6, 2027](https://developers.openai.com/api/docs/deprecations).
 
-The speaker buttons and **Hear Pip** send the displayed phrase to the
-[speech synthesis service](https://elevenlabs.io/docs/api-reference/text-to-speech/convert).
+**Read aloud** and **Hear Pip** send the phrase to the chosen provider.
 **Auto voice** sends each new tutor reply while enabled. Charges may apply.
 Audio plays from memory. **Silence** cancels playback and pending audio
-requests. Live subtitles are silent. Select **Use local voice** to
-disconnect or remove the headset to clear both ElevenLabs connections.
+requests. Live subtitles stay silent. Select **Use local voice** to return
+to an installed voice or remove the headset to clear session credentials.
+See [platform coverage and extension points](../docs/engine-coverage.md).
 
 ### USB testing on Windows
 
@@ -122,7 +123,7 @@ app data, and leaves camera and microphone consent to the wearer.
 .\quest\tools\quest-live.ps1 -Install -Edition connected
 ```
 
-The helper expects the prepared APK and SHA256SUMS in `build/quest-0.4.1`.
+The helper expects the prepared APK and SHA256SUMS in `build/quest-0.5.0`.
 For a fresh Gradle checkout, use `adb devices -l` and install the build
 output with `adb -s SERIAL install -r PATH_TO_APK` instead. Disconnect the
 cable after setup. Local translation and speech run on the headset.
@@ -168,7 +169,7 @@ cable after setup. Local translation and speech run on the headset.
    **New word or area** to mark a place like “reading corner”. Save an example
    and optional Mandarin reading. **Review** lets you recall and grade saved
    words. The speaker button uses an installed local voice unless you
-   explicitly enable ElevenLabs pronunciation in Quest +.
+   explicitly enable a cloud reading voice in Quest +.
 4. **Tutor** opens Pip’s café. Order a drink or plan a day trip. Choose a
    reply, type it, or use **Speak** and check the draft before **Send**.
    The lessons accept unaccented input and pinyin. Tap the speaker on an
@@ -210,10 +211,11 @@ editions do not share decks or progress.
   `/chat/completions`, a model ID and an optional key. Use a model able to
   return the requested JSON. **Tutor → Free chat → Send** shares the new
   message and up to ten recent chat messages with that endpoint.
-- **LibreTranslate** accepts an HTTPS root and a separate optional key.
+- **Text service** accepts an HTTPS API root and its own key. Azure also
+  accepts a region. A private LibreTranslate server can omit its key.
   **Translate** in the label editor or on an unmatched phrase sends the
   English text to that service. It uses the
-  [same protocol code as the phone](../app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt).
+  [same protocol code as the phone](../android-shared/src/main/kotlin/com/sal7one/transiber/translation/CloudTranslationProtocol.kt).
   Services can be self-hosted. They may charge for use or retain submitted
   text. Keys stay in session memory. No redirects are followed and no
   discovery or validation calls run on enable.

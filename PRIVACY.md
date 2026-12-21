@@ -73,7 +73,7 @@ See [ML Kit data disclosure](https://developers.google.com/ml-kit/terms).
 Soniox and ElevenLabs are optional cloud providers subject to their own policies;
 Soniox integrated translation sends audio through the selected cloud connection.
 
-### ElevenLabs on phone, Quest and desktop
+### Optional providers on phone, Quest and desktop
 
 Selecting Scribe on the phone or in Hearth Quest + streams microphone or
 selected phone capture audio to ElevenLabs, including silence and bystanders.
@@ -86,9 +86,15 @@ Quest + starts with local speech and translation. Its optional **Head aim**
 setting uses headset direction to operate Start and Stop. Enabling the setting
 does not start a recording. Face follow processes camera frames locally and
 discards them. It estimates placement without identifying people. Quest +
-keeps speech and pronunciation credentials in memory separately and clears them
-when you remove the headset. Enabling ElevenLabs voice sends selected text for
-pronunciation, including new tutor replies if Auto voice is on. The offline
+keeps provider credentials in memory separately and clears them when you
+remove the headset. OpenAI and OpenRouter recognition send short audio
+clips. Choosing a text service sends English text to Google, Azure, DeepL
+or your LibreTranslate server. Live sends completed lines only when that
+service is selected. OpenAI, OpenRouter and ElevenLabs reading voices
+receive the text to speak, including new tutor replies if Auto voice is on.
+Desktop OpenRouter recognition, translation and reading voice each have a
+separate connection. They send audio, translation input or text to speak,
+respectively. OpenRouter may route requests to a model provider. The offline
 Quest build has no Internet permission. See the [Quest guide](quest/README.md)
 and [desktop setup](desktopApp/README.md#elevenlabs-speech-and-voices).
 

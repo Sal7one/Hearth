@@ -1,5 +1,6 @@
 package com.sal7one.hearth.quest
 
+import com.sal7one.hearth.core.providers.SCRIBE_REALTIME
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -46,7 +47,7 @@ import androidx.compose.ui.unit.sp
             }
             if (scribe) Bar {
                 Action("Scribe v3 Live", selected = model == provider.defaultModel) { model = provider.defaultModel }
-                Action("Scribe v2 Realtime", selected = model == "scribe_v2_realtime") { model = "scribe_v2_realtime" }
+                Action("Scribe v2 Realtime", selected = model == SCRIBE_REALTIME) { model = SCRIBE_REALTIME }
             }
         } else {
             Tag("Model   ·   ${saved.model}", Mint)

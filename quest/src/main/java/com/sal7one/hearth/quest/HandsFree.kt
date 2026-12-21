@@ -4,6 +4,8 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.sal7one.hearth.core.EngineSelection
+import com.sal7one.hearth.core.engineRegistry
 import com.sal7one.hearth.core.live.LiveConversation
 import com.sal7one.hearth.core.live.LivePresentation
 import com.sal7one.hearth.core.live.LiveTranslationFailure
@@ -121,15 +123,14 @@ internal class HandsFree(
             try {
                 if (service == null) model = openLocal()
                 ensureActive()
-                val local = model
+                val engine = service ?: checkNotNull(model)
+                val selection = EngineSelection(engine.descriptor.id)
+                val stages = engineRegistry(allowCloud = service != null) {
+                    translate(engine.descriptor, engine)
+                }
+                val normalize = service == null && input is HearthMic
                 val conversation = LiveConversation(this, target, clock) { text ->
-                    if (local != null) local.translate(if (input is HearthMic) forTranslation(text) else text, target)
-                    else try {
-                        if (text.length > 3000) throw LiveTranslationFailure("Try a shorter sentence.")
-                        checkNotNull(service).translate(text, target)
-                    } catch (error: ServiceFailure) {
-                        throw LiveTranslationFailure(error.message ?: "Translation service unavailable.")
-                    }
+                    stages.translate(if (normalize) forTranslation(text) else text, selection, "en", target)
                 }
                 stream = conversation
                 source = input

@@ -180,7 +180,8 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                     val connected = desk.conversation != null || desk.translator != null || desk.speech.isNotEmpty() || desk.voice.network != null
                     val tint = if (connected) Apricot else Mint
                     Box(Modifier.size(10.dp).background(tint, CircleShape))
-                    Tag(if (desk.voice.network != null) "ElevenLabs voice" else if (connected) "Services ready" else "Offline", tint)
+                    Tag(desk.voice.network?.let { "AI voice  ·  ${it.provider.label}" }
+                        ?: if (connected) "Services ready" else "Offline", tint)
                     val message = desk.status.ifBlank {
                         when {
                             listen && desk.phraseMode && seats -> when {

@@ -27,7 +27,7 @@ class LegacyCloudBoundaryTest {
         MockWebServer().use { source ->
             MockWebServer().use { destination ->
                 source.start(); destination.start()
-                val url = source.url("/v1").toString()
+                val url = source.loopbackUrl("/v1").toString()
                 val attempts = listOf<() -> Unit>(
                     { OpenAiAudioClient("synthetic fixture", baseUrl = url).transcribe(byteArrayOf()) },
                     { OpenAiSpeechClient("synthetic fixture", baseUrl = url).speak("synthetic text") },

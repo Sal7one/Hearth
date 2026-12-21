@@ -3,7 +3,7 @@
     <string name="cloud_voice_providers">مزودو الخدمة</string>
     <string name="cloud_voice_self_hosted">خادمك الخاص</string>
     <string name="cloud_voice_offline">الأصوات السحابية تتطلب نسخة Play. الأصوات المحلية وأصوات الجهاز متاحة.</string>
-    <string name="cloud_voice_openai_info">إعداد سريع للصوت · قراءة معبرة · أسلوب قابل للتعديل</string>
+    <string name="cloud_voice_openai_info">ستوقف OpenAI دعم نماذج الصوت هذه في 6 يناير 2027. بعد ذلك اختر مزوّدًا آخر أو صوتًا محليًا.</string>
     <string name="cloud_voice_router_info">مزودون متعددون · تحميل قائمة تحويل النص إلى كلام الحالية · معرّفات أصوات المزود</string>
     <string name="cloud_voice_google_info">أصوات متعددة اللغات · العربية والإنجليزية والصينية · ضبط الأسلوب في 3.8</string>
     <string name="cloud_voice_eleven_info">جرّب Flash v2.5 للسرعة أو Eleven v4 لأداء أكثر تعبيرًا. اختر صوتًا من ∞ Infinity متاحًا لحسابك أو حمّل أصواتك. تنتهي صلاحية الأصوات الافتراضية القديمة في 31 ديسمبر 2026.</string>

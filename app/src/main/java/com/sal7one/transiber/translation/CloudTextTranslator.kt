@@ -16,6 +16,7 @@ internal class TranslationHttpTransport(
     private val enabled: Boolean = ByokPolicy.FEATURE_BYOK,
     private val client: OkHttpClient = sharedClient,
 ) : AutoCloseable {
+    private class HttpFailure(val status: Int) : IllegalStateException(httpFailure(status))
     private val calls = mutableSetOf<Call>()
     private var closed = false
     suspend fun execute(request: Request, secret: String = ""): String = suspendCancellableCoroutine { continuation ->
@@ -35,13 +36,15 @@ internal class TranslationHttpTransport(
                 try {
                     val value = response.use {
                         // Provider error bodies can echo the original conversation and credentials.
-                        check(it.isSuccessful) { httpFailure(it.code) }
+                        if (!it.isSuccessful) throw HttpFailure(it.code)
                         val body = it.body ?: error("HTTP ${it.code}: empty response body")
                         val source = body.source()
                         check(!source.request(2L * 1024 * 1024 + 1)) { "Cloud translation response exceeds 2 MiB" }
                         redact(source.readUtf8(), secret)
                     }
                     if (continuation.isActive) continuation.resume(value)
+                } catch (e: HttpFailure) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
                 } catch (e: Exception) {
                     if (continuation.isActive) continuation.resumeWithException(IllegalStateException(redact(e.message ?: e.toString(), secret)))
                 } finally { synchronized(calls) { calls -= call } }

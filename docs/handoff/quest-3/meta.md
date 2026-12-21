@@ -1,9 +1,9 @@
 # Quest 3 interaction brief
 
-The [Quest 0.4.1 development build](../../../quest/README.md) includes continuous
+The [Quest 0.5.0 development build](../../../quest/README.md) includes continuous
 English subtitles with local translation, single-face placement and optional
 hands-free Start and Stop. Quest + adds OpenAI, OpenRouter and ElevenLabs
-speech recognition, plus ElevenLabs pronunciation and tutor voices. Both
+speech recognition and reading voices. Four optional text translators share the Android protocols. Both
 editions include Space Setup, an MRUK room map, movable name tags, an experimental speaker estimate
 and independent panel sizing. The [browser simulator](../../../quest/showcase/README.md)
 has a synthetic 3D café, a local media mode and a gallery of host-rendered

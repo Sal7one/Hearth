@@ -185,7 +185,7 @@ VoiceStudio sources: [translation registry](https://github.com/debpalash/VoiceSt
 Hearth sources: [translation model catalog](../common-jni/src/main/java/com/sal7one/common_jni/translation/TranslationCatalog.kt),
 [shared options](../app/src/main/java/com/sal7one/transiber/translation/TranslationOptions.kt),
 [Marian cascade](../app/src/main/java/com/sal7one/transiber/translation/MarianCascade.kt),
-[cloud protocol and language graph](../app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt),
+[cloud protocol and language graph](../android-shared/src/main/kotlin/com/sal7one/transiber/translation/CloudTranslationProtocol.kt),
 [shared translation hub](../app/src/main/java/com/sal7one/transiber/translation/TranslationHub.kt),
 [caption translator selection](../app/src/main/java/com/sal7one/transiber/translation/CaptionTranslatorChoice.kt).
 

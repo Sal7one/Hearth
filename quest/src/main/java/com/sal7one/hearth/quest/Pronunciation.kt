@@ -9,6 +9,7 @@ import android.speech.tts.Voice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.sal7one.hearth.core.providers.CloudProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -21,13 +22,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal class VoiceConnection(val model: String, val voice: String, val play: suspend (Context, String, String) -> Unit)
+internal class VoiceConnection(
+    val provider: CloudProvider,
+    val model: String,
+    val voice: String,
+    val reselect: (model: String, voice: String) -> VoiceConnection,
+    val play: suspend (Context, String, String) -> Unit,
+)
 
-internal interface NetworkVoiceFactory {
-    val models: List<String>
-    val choices: Map<String, String>
-    val defaultModel: String
-    fun connect(model: String, voice: String, key: String): VoiceConnection
+internal fun interface NetworkVoiceFactory {
+    fun connect(provider: CloudProvider, model: String, voice: String, key: String): VoiceConnection
 }
 
 /** One pronunciation at a time, local unless a network voice was explicitly enabled. */
@@ -88,7 +92,7 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
         main.postDelayed(timeout, 60_000)
         val connection = network
         if (connection != null) {
-            onStatus("Preparing ElevenLabs pronunciation…")
+            onStatus("Preparing AI speech with ${connection.provider.label}…")
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 val result = try {
                     connection.play(app, text, language)
@@ -96,7 +100,7 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    (error as? ServiceFailure)?.message ?: "ElevenLabs playback failed."
+                    (error as? ServiceFailure)?.message ?: "${connection.provider.label} playback failed."
                 }
                 if (current == id) {
                     remote = null

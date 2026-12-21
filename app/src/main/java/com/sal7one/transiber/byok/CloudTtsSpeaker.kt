@@ -13,6 +13,12 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import java.io.File
 
+private fun compatibleVoice(endpoint: String, model: String, voice: String): CloudVoiceConfig {
+    val provider = if (endpoint.trimEnd('/') == CloudVoiceProvider.OPENAI.endpoint)
+        CloudVoiceProvider.OPENAI else CloudVoiceProvider.CUSTOM
+    return CloudVoiceConfig(provider, endpoint, model, voice)
+}
+
 /**
  * OpenAI-compatible /audio/speech client (BYOK TTS).
  *
@@ -20,14 +26,14 @@ import java.io.File
  */
 class OpenAiSpeechClient(
     private val apiKey: String,
-    private val baseUrl: String = "https://api.openai.com/v1",
-    private val model: String = "tts-1",
-    private val voice: String = "alloy",
+    private val baseUrl: String = CloudVoiceProvider.OPENAI.endpoint,
+    private val model: String = CloudVoiceProvider.OPENAI.model,
+    private val voice: String = CloudVoiceProvider.OPENAI.voice,
 ) {
     private val client = CloudVoiceClient()
     fun cancel() = client.cancel()
     fun speak(text: String): ByteArray = client.speak(
-        CloudVoiceConfig(CloudVoiceProvider.CUSTOM, baseUrl, model, voice), apiKey, text).bytes
+        compatibleVoice(baseUrl, model, voice), apiKey, text).bytes
 }
 
 /**
@@ -37,13 +43,13 @@ class OpenAiSpeechClient(
 class CloudTtsSpeaker(
     private val apiKey: String,
     private val baseUrl: String = RemoteWhisperEngine.DEFAULT_BASE_URL,
-    private val model: String = "tts-1",
-    private val voice: String = "alloy",
+    private val model: String = CloudVoiceProvider.OPENAI.model,
+    private val voice: String = CloudVoiceProvider.OPENAI.voice,
     private val onError: (String) -> Unit = {},
     private val cacheDirectory: File? = null,
     private val audioManager: AudioManager? = null,
 ) : CaptionSpeaker {
-    private var configuration: () -> CloudVoiceConfig = { CloudVoiceConfig(CloudVoiceProvider.CUSTOM, baseUrl, model, voice) }
+    private var configuration: () -> CloudVoiceConfig = { compatibleVoice(baseUrl, model, voice) }
     private var credential: (CloudVoiceConfig) -> String = { apiKey }
     private var onActivity: (Boolean) -> Unit = {}
     internal constructor(configuration: () -> CloudVoiceConfig, credential: (CloudVoiceConfig) -> String,

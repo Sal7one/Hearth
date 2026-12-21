@@ -1,13 +1,12 @@
 package com.sal7one.transiber.byok
 
+import com.sal7one.hearth.core.providers.CloudProvider
+import com.sal7one.hearth.core.providers.SpeechWire
+import com.sal7one.hearth.core.providers.OPENAI_TRANSCRIBE
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +23,7 @@ internal val speechHttp by lazy {
 /** OpenAI-compatible batch client. One instance belongs to one speech session. */
 class OpenAiAudioClient(
     private val apiKey: String,
-    private val baseUrl: String = "https://api.openai.com/v1",
+    private val baseUrl: String = CloudProvider.OPENAI.root,
     private val model: String = DEFAULT_TRANSCRIPTION_MODEL,
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 15_000,
@@ -76,17 +75,12 @@ class OpenAiAudioClient(
         check(ByokPolicy.FEATURE_BYOK) { "Cloud services are unavailable in the offline build" }
         val translate = path == "/audio/translations"
         val requestModel = modelFor(translate)
-        // OkHttp writes the original WAV into its sink without building a second full multipart array.
-        val parts = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("file", "utterance.wav", wav.toRequestBody("audio/wav".toMediaType()))
-            .addFormDataPart("model", requestModel)
-        language?.takeIf { it.isNotBlank() && it != "auto" }?.let {
-            parts.addFormDataPart(if (requestModel == DEFAULT_TRANSCRIPTION_MODEL) "languages[]" else "language", it)
+        val request = Request.Builder().url(root + path).post(wavUpload(wav, requestModel, language, prompt))
+        if (apiKey.isNotBlank()) {
+            val provider = CloudProvider.entries.firstOrNull { it.root == root }
+            if (provider == null) request.header("Authorization", "Bearer $apiKey")
+            else request.header(provider.authHeader, provider.authorization(apiKey))
         }
-        prompt?.takeIf { it.isNotBlank() }?.let { parts.addFormDataPart("prompt", it) }
-        parts.addFormDataPart("response_format", "json")
-        val request = Request.Builder().url(root + path).post(parts.build())
-        if (apiKey.isNotBlank()) request.header("Authorization", "Bearer $apiKey")
         val call = http.newCall(request.build())
         synchronized(lock) {
             check(!closed) { "Speech session closed" }
@@ -98,15 +92,11 @@ class OpenAiAudioClient(
                 val source = response.body?.source() ?: throw ByokHttpException("Empty speech response")
                 if (source.request(1_048_577)) throw ByokHttpException("Speech response exceeds 1 MiB")
                 val body = source.readUtf8()
-                val result = try { JSONObject(body) }
-                catch (_: org.json.JSONException) { throw ByokHttpException("Invalid speech provider JSON") }
-                if (result.has("error")) {
-                    val code = result.optJSONObject("error")?.optInt("code", -1)?.takeIf { it > 0 }
-                    throw ByokHttpException("Speech provider reported an error" + (code?.let { " ($it)" } ?: ""))
+                try {
+                    SpeechWire.transcript(body)
+                } catch (e: IllegalArgumentException) {
+                    throw ByokHttpException(e.message ?: "Invalid speech response")
                 }
-                val transcript = result.opt("text")
-                if (transcript !is String) throw ByokHttpException("Provider response is missing a transcription text string")
-                transcript.trim()
             }
         } catch (e: IOException) {
             throw ByokHttpException("Speech request failed (${e.javaClass.simpleName})")
@@ -116,7 +106,7 @@ class OpenAiAudioClient(
     }
 
     companion object {
-        internal const val DEFAULT_TRANSCRIPTION_MODEL = "gpt-transcribe"
+        internal const val DEFAULT_TRANSCRIPTION_MODEL = OPENAI_TRANSCRIBE
     }
 }
 

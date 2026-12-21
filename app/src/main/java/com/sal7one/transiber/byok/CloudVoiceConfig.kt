@@ -1,5 +1,6 @@
 package com.sal7one.transiber.byok
 
+import com.sal7one.hearth.core.providers.CloudProvider
 import com.sal7one.transiber.voice.VoiceGender
 import com.sal7one.transiber.voice.VoiceGenderMapping
 import java.net.URI
@@ -8,16 +9,26 @@ import java.security.MessageDigest
 /** Voice configuration is independent of STT models, endpoints and credentials. */
 internal enum class CloudVoiceProvider(val label: String, val endpoint: String, val model: String,
     val voice: String, val keyUrl: String, val docsUrl: String) {
-    OPENAI("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini-tts", "coral",
+    OPENAI(CloudProvider.OPENAI.label, CloudProvider.OPENAI.root,
+        CloudProvider.OPENAI.ttsModels.first(), CloudProvider.OPENAI.defaultVoice,
         "https://platform.openai.com/api-keys", "https://developers.openai.com/api/docs/guides/text-to-speech"),
-    OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-3.8-flash-lite-tts", "Kore",
+    OPENROUTER(CloudProvider.OPENROUTER.label, CloudProvider.OPENROUTER.root,
+        CloudProvider.OPENROUTER.ttsModels.first(), CloudProvider.OPENROUTER.defaultVoice,
         "https://openrouter.ai/settings/keys", "https://openrouter.ai/docs/guides/overview/multimodal/tts"),
     GEMINI("Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash-lite-tts", "Kore",
         "https://aistudio.google.com/apikey", "https://ai.google.dev/gemini-api/docs/speech-generation"),
-    ELEVENLABS("ElevenLabs", "https://api.elevenlabs.io/v1", ElevenLabsVoice.DEFAULT_MODEL, ElevenLabsVoice.DEFAULT_VOICE,
+    ELEVENLABS(CloudProvider.ELEVENLABS.label, CloudProvider.ELEVENLABS.root,
+        CloudProvider.ELEVENLABS.ttsModels.first(), CloudProvider.ELEVENLABS.defaultVoice,
         "https://elevenlabs.io/app/settings/api-keys", "https://elevenlabs.io/docs/overview/capabilities/text-to-speech"),
     CUSTOM("OpenAI-compatible", "", "", "",
-        "", "https://developers.openai.com/api/docs/guides/text-to-speech"),
+        "", "https://developers.openai.com/api/docs/guides/text-to-speech");
+
+    val cloud: CloudProvider? get() = when (this) {
+        OPENAI -> CloudProvider.OPENAI
+        OPENROUTER -> CloudProvider.OPENROUTER
+        ELEVENLABS -> CloudProvider.ELEVENLABS
+        GEMINI, CUSTOM -> null
+    }
 }
 
 internal data class CloudVoiceConfig(
@@ -56,9 +67,7 @@ internal data class CloudVoiceConfig(
         else -> voice // Never send an OpenAI voice name to an unrelated provider.
     }
 
-    fun supportsSpeed() = provider == CloudVoiceProvider.OPENAI || provider == CloudVoiceProvider.CUSTOM ||
-        provider == CloudVoiceProvider.ELEVENLABS && ElevenLabsVoice.supportsSpeed(model.trim()) ||
-        provider == CloudVoiceProvider.OPENROUTER && model.startsWith("openai/")
+    fun supportsSpeed() = provider.cloud?.supportsSpeed(model.trim()) ?: (provider == CloudVoiceProvider.CUSTOM)
     fun supportsInstructions() = provider == CloudVoiceProvider.GEMINI && usesInteractions() ||
         provider == CloudVoiceProvider.OPENAI && model.startsWith("gpt-4o-mini-tts")
     fun usesInteractions() = provider == CloudVoiceProvider.GEMINI && model.startsWith("gemini-3.8-")
@@ -80,20 +89,15 @@ internal fun canonicalEndpoint(value: String): String {
 }
 
 internal object CloudVoiceCatalog {
-    val openAiVoices = listOf("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar")
-    val geminiVoices = listOf("Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat")
-    fun voices(config: CloudVoiceConfig): List<String> = when {
-        config.provider == CloudVoiceProvider.OPENAI && config.model in setOf("tts-1", "tts-1-hd") ->
-            listOf("alloy", "echo", "fable", "onyx", "nova", "shimmer")
-        config.provider == CloudVoiceProvider.OPENAI || config.provider == CloudVoiceProvider.OPENROUTER && config.model.startsWith("openai/") -> openAiVoices
-        config.provider == CloudVoiceProvider.GEMINI || config.provider == CloudVoiceProvider.OPENROUTER && config.model.startsWith("google/gemini-") -> geminiVoices
-        else -> emptyList()
+    fun voices(config: CloudVoiceConfig): List<String> = when (config.provider) {
+        CloudVoiceProvider.GEMINI -> CloudProvider.OPENROUTER.voiceOptions("google/" + config.model).keys.toList()
+        CloudVoiceProvider.OPENAI, CloudVoiceProvider.OPENROUTER ->
+            config.provider.cloud!!.voiceOptions(config.model).keys.toList()
+        else -> emptyList() // ElevenLabs offers account-specific voice IDs separately.
     }
-    fun models(provider: CloudVoiceProvider): List<String> = when(provider) {
-        CloudVoiceProvider.OPENAI -> listOf("gpt-4o-mini-tts", "tts-1", "tts-1-hd")
+
+    fun models(provider: CloudVoiceProvider): List<String> = provider.cloud?.ttsModels ?: when (provider) {
         CloudVoiceProvider.GEMINI -> listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts")
-        CloudVoiceProvider.ELEVENLABS -> ElevenLabsVoice.models
-        CloudVoiceProvider.OPENROUTER -> listOf(provider.model)
-        CloudVoiceProvider.CUSTOM -> emptyList()
+        else -> emptyList()
     }
 }

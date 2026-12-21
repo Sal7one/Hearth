@@ -1,5 +1,6 @@
 package com.sal7one.transiber.settings
 
+import com.sal7one.hearth.core.providers.CloudProvider
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -124,7 +125,7 @@ internal fun CloudTtsSettingsUi() {
             }
         }) { Text(text(R.string.cloud_voice_load_models)) }
         val suggestions = if (config.provider == CloudVoiceProvider.ELEVENLABS) {
-            ElevenLabsVoice.INFINITY_VOICES.map { (name, id) -> id to "∞ $name" }
+            CloudProvider.ELEVENLABS.voiceOptions(CloudProvider.ELEVENLABS.ttsModels.first()).map { (name, id) -> id to "∞ $name" }
         } else emptyList()
         val voiceOptions = (voices.map { it.id to it.label } + suggestions + CloudVoiceCatalog.voices(config).map { it to it } +
             listOf(config.voice to config.voice)).filter { it.first.isNotBlank() }.distinctBy { it.first }

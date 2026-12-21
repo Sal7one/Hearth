@@ -12,7 +12,7 @@ class OpenAiAudioClientTest {
         MockWebServer().use { server ->
             for ((model, field) in listOf("gpt-transcribe" to "languages[]", "whisper-1" to "language")) {
                 server.enqueue(MockResponse().setBody("""{"text":"مرحبا","languages":[{"code":"ar"}]}"""))
-                val client = OpenAiAudioClient("", server.url("/v1/audio/transcriptions").toString(), model)
+                val client = OpenAiAudioClient("", server.loopbackUrl("/v1/audio/transcriptions").toString(), model)
                 assertEquals("مرحبا", client.transcribe(byteArrayOf(1), "ar"))
                 val request = checkNotNull(server.takeRequest(1, TimeUnit.SECONDS))
                 assertEquals("/v1/audio/transcriptions", request.path)
@@ -27,7 +27,7 @@ class OpenAiAudioClientTest {
     @Test fun providerFailuresCannotBecomeEmptyTranscriptsAndContextPreservesArabic() {
         if (!ByokPolicy.FEATURE_BYOK) return
         MockWebServer().use { server ->
-            val client = OpenAiAudioClient("fixture-key", server.url("/v1").toString(), "inclusionAI/Ming-3.0-asr-tiny")
+            val client = OpenAiAudioClient("fixture-key", server.loopbackUrl("/v1").toString(), "inclusionAI/Ming-3.0-asr-tiny")
             for (body in listOf("{}", "{\"text\":null}", "{\"text\":42}", "{\"error\":\"fixture-key failed\"}")) {
                 server.enqueue(MockResponse().setBody(body))
                 val error = assertThrows(ByokHttpException::class.java) { client.transcribe(byteArrayOf(1)) }
@@ -42,7 +42,7 @@ class OpenAiAudioClientTest {
     @Test fun batchSpeechReusesConnectionsAndSessionCloseIsFinal() {
         if (!ByokPolicy.FEATURE_BYOK) return
         MockWebServer().use { server ->
-            val client = OpenAiAudioClient("", server.url("/v1").toString())
+            val client = OpenAiAudioClient("", server.loopbackUrl("/v1").toString())
             repeat(2) { index ->
                 server.enqueue(MockResponse().setBody("""{"text":"Hello"}"""))
                 assertEquals("Hello", client.transcribe(byteArrayOf(0, 1)))
@@ -57,11 +57,11 @@ class OpenAiAudioClientTest {
     @Test fun optionalServerKeyIsOmittedAndOfflineBuildCannotSendAudio() {
         MockWebServer().use {server->
             if(!ByokPolicy.FEATURE_BYOK) {
-                assertThrows(IllegalStateException::class.java) {OpenAiAudioClient("",server.url("/v1").toString(),"fixture").transcribe(byteArrayOf(1))}
+                assertThrows(IllegalStateException::class.java) {OpenAiAudioClient("",server.loopbackUrl("/v1").toString(),"fixture").transcribe(byteArrayOf(1))}
                 assertEquals(0,server.requestCount)
             } else for(key in listOf("","test-only-key")) {
                 server.enqueue(MockResponse().setBody("{\"text\":\"Recognized fixture\"}"))
-                assertEquals("Recognized fixture",OpenAiAudioClient(key,server.url("/v1").toString(),"fixture").transcribe(byteArrayOf(1,2)))
+                assertEquals("Recognized fixture",OpenAiAudioClient(key,server.loopbackUrl("/v1").toString(),"fixture").transcribe(byteArrayOf(1,2)))
                 val request=checkNotNull(server.takeRequest(1,TimeUnit.SECONDS))
                 assertEquals("/v1/audio/transcriptions",request.path)
                 assertEquals(key.takeIf {it.isNotBlank()}?.let {"Bearer $it"},request.getHeader("Authorization"))

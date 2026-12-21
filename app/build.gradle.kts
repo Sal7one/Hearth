@@ -32,6 +32,7 @@ android {
   create("foss") { dimension = "distribution"; buildConfigField("boolean", "FEATURE_BYOK", "false") }
   create("play") { dimension = "distribution"; buildConfigField("boolean", "FEATURE_BYOK", "true") }
  }
+ sourceSets.getByName("main").java.srcDir(rootProject.file("android-shared/src/main/kotlin"))
  sourceSets.getByName("play") {
   jniLibs.srcDir(files(layout.buildDirectory.dir("generated/aria2/jniLibs")).builtBy(stageAria2Runtime))
   assets.srcDir(files(layout.buildDirectory.dir("generated/aria2/assets")).builtBy(stageAria2Runtime))

@@ -3,7 +3,7 @@
     <string name="cloud_voice_providers">Providers</string>
     <string name="cloud_voice_self_hosted">Self-hosted</string>
     <string name="cloud_voice_offline">Cloud voices need the Play build. Local and device voices remain available.</string>
-    <string name="cloud_voice_openai_info">Quick voice setup · expressive read-aloud · editable style</string>
+    <string name="cloud_voice_openai_info">OpenAI retires these voices on January 6, 2027. Choose another provider or a local voice after that date.</string>
     <string name="cloud_voice_router_info">Many speech providers · load the live TTS catalog · provider voice IDs</string>
     <string name="cloud_voice_google_info">Multilingual voices · Arabic, English and Chinese · style control on 3.8</string>
     <string name="cloud_voice_eleven_info">Try Flash v2.5 for speed or Eleven v4 for expression. Pick an ∞ Infinity voice available to your account or load your own voices. Older default voices expire on December 31, 2026.</string>

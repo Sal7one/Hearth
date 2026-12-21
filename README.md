@@ -4,8 +4,12 @@
 
 **Live captions. Screen translation. Conversations across languages.**
 
-Hearth captions speech, translates text on screen and reads text aloud. Run each
-step on your device or connect your own cloud or self-hosted service.
+Hearth captions speech, translates text on screen and reads text aloud.
+The available engines depend on your platform, edition and installed models.
+
+See [what each build supports and how to add an engine](docs/engine-coverage.md).
+The [native Quest app](quest/README.md) and provider updates on this branch
+are in development. Downloads below refer to earlier releases.
 
 [Download](#download) · [Android 0.30.6](#android-0306) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
