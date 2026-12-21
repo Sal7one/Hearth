@@ -73,6 +73,27 @@ See [ML Kit data disclosure](https://developers.google.com/ml-kit/terms).
 Soniox and ElevenLabs are optional cloud providers subject to their own policies;
 Soniox integrated translation sends audio through the selected cloud connection.
 
+### ElevenLabs on phone, Quest and desktop
+
+Selecting Scribe on the phone or in Hearth Quest + streams microphone or
+selected phone capture audio to ElevenLabs, including silence and bystanders.
+Desktop recognition sends audio clips from the selected input or file. Ask
+everyone nearby before starting. Provider charges and retention policies apply.
+Translation is a separate choice. ElevenLabs read-aloud sends the text to
+synthesize, the selected model, voice and applicable language settings.
+
+Quest + starts with local speech and translation. Its optional **Head aim**
+setting uses headset direction to operate Start and Stop. Enabling the setting
+does not start a recording. Face follow processes camera frames locally and
+discards them. It estimates placement without identifying people. Quest +
+keeps speech and pronunciation credentials in memory separately and clears them
+when you remove the headset. Enabling ElevenLabs voice sends selected text for
+pronunciation, including new tutor replies if Auto voice is on. The offline
+Quest build has no Internet permission. See the [Quest guide](quest/README.md)
+and [desktop setup](desktopApp/README.md#elevenlabs-speech-and-voices).
+
+### Android camera translation
+
 Camera translate processes preview frames and imported photos on-device with PaddleOCR.
 Camera images and recognized text are held in memory, without an app-created photo
 archive or automatic upload. Original imported files remain in the chosen provider.

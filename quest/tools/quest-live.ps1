@@ -30,8 +30,8 @@ if ($LASTEXITCODE -or $model -notmatch '^(Meta )?Quest 3S?$') { throw 'Expected 
 Write-Output "$model is authorized on this PC."
 if (!$Install) { return }
 
-$drop = Join-Path $PSScriptRoot '..\..\build\quest-0.4'
-$name = "hearth-quest-0.4.0-$Edition-debug.apk"
+$drop = Join-Path $PSScriptRoot '..\..\build\quest-0.4.1'
+$name = "hearth-quest-0.4.1-$Edition-debug.apk"
 $apk = Join-Path $drop $name
 $digest = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
 if ((Get-Content -LiteralPath (Join-Path $drop 'SHA256SUMS')) -notcontains "$digest  $name") {
@@ -43,4 +43,4 @@ if ($Edition -eq 'connected') { $package += '.connected' }
 if ($LASTEXITCODE) { throw 'Install failed. Check available storage or the installed signature. Existing data was not cleared.' }
 & $adb -s $serial shell am start -W -n "$package/com.sal7one.hearth.quest.HearthQuestActivity"
 if ($LASTEXITCODE) { throw 'Open Hearth Quest in the headset library.' }
-Write-Output 'Open Listen. Choose the speech and translation engines and select Start live on the headset.'
+Write-Output 'Open Listen. Choose Spanish, Hearth, SMaLL-100 and Face follow. Enable Head aim for hands-free Start and Stop.'

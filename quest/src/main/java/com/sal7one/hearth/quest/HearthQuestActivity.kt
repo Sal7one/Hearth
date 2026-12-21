@@ -36,6 +36,9 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private var scanner: RoomScanner? = null
     private var pendingScan: Boolean? = null
     private var resumed = false
+    private var vrPaused = false
+    private var unmounted = false
+    private val present get() = resumed && !vrPaused && !unmounted
     private var pinRequest: String? = null
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
@@ -58,6 +61,12 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
                 sizes.save(prefs)
             },
             rememberLanguage = { code -> prefs.edit().putString("target", code).apply() },
+            initialHeadAim = prefs.getBoolean("live.headAim", false),
+            rememberHeadAim = { prefs.edit().putBoolean("live.headAim", it).apply() },
+            initialLines = Lines.entries.find { it.name == prefs.getString("caption.lines", null) } ?: Lines.Both,
+            rememberLines = { prefs.edit().putString("caption.lines", it.name).apply() },
+            initialFaceFollow = prefs.getBoolean("live.follow", true),
+            rememberFaceFollow = { prefs.edit().putBoolean("live.follow", it).apply() },
         )
     }
 
@@ -173,8 +182,10 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun liveLayout(enabled: Boolean) { room?.liveLayout(enabled, desk.distance) }
 
+    override fun headAim() = if (present) room?.headAim() else null
+
     override fun authorizeLive(follow: Boolean): Boolean {
-        if (!resumed || room == null) {
+        if (!present || room == null) {
             desk.status = "Wait for headset tracking, then start Live."
             return false
         }
@@ -234,11 +245,11 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         if (requestCode == REQUEST_LIVE && desk.page == Page.Listen) {
             val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val camera = checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED
-            if (!camera) desk.live.follow = false
+            if (!camera && HEADSET_CAMERA in permissions) desk.setLiveFollow(false)
             desk.status = when {
                 !mic -> "Microphone permission is required for Live."
                 !camera && HEADSET_CAMERA in permissions -> "Camera off. Start live to use panel captions."
-                else -> "Access ready. Tap Start live to begin."
+                else -> "Access ready. Select Start live to begin."
             }
         }
         if (requestCode == REQUEST_SCAN) {
@@ -272,18 +283,31 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun onHMDUnmounted() {
+        unmounted = true
         suspendPlayback()
         desk.speech.clear()
+        desk.voice.useNetwork(null)
         desk.live.provider = null
-        if (desk.overlay == Overlay.Speech) desk.show(null)
+        if (desk.overlay == Overlay.Speech || desk.overlay == Overlay.Voice) desk.show(null)
         clearSeats()
         desk.people.reset()
         super.onHMDUnmounted()
     }
 
     override fun onVRPause() {
+        vrPaused = true
         suspendPlayback()
         super.onVRPause()
+    }
+
+    override fun onHMDMounted() {
+        super.onHMDMounted()
+        unmounted = false
+    }
+
+    override fun onVRReady() {
+        super.onVRReady()
+        vrPaused = false
     }
 
     override fun onPause() {

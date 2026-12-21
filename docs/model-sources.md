@@ -72,7 +72,7 @@ against the publisher revision before using it.
 Cloud models need a provider account/key, not a local weight download.
 
 - [Soniox v6](https://docs.soniox.com/api-reference/stt/websocket-api): original captions and integrated translation.
-- [ElevenLabs Scribe v2](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime): speech recognition; optional local translation bridge.
+- Phone and Quest + use [ElevenLabs Scribe v3 Live or v2 Realtime](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) for streaming speech recognition. Desktop sends short sections to [Scribe v3 or v2](https://elevenlabs.io/docs/api-reference/speech-to-text/convert). Translation and [read-aloud](cloud-tts.md) are separate choices.
 - [OpenAI realtime](https://platform.openai.com/docs/guides/realtime): existing live speech/translation routes.
 - [Deepgram](https://developers.deepgram.com/docs/models-languages-overview): existing streaming recognition.
 - [AssemblyAI](https://www.assemblyai.com/docs/api-reference/overview): existing streaming recognition.

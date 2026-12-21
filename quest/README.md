@@ -1,4 +1,4 @@
-# Hearth Quest 0.4
+# Hearth Quest 0.4.1
 
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
@@ -13,26 +13,39 @@ components rendered with sample data on the development machine.
 ## Live English to Spanish
 
 1. Install the native APK with both model packs. **Hearth Quest +** includes
-   all four speech choices. **Hearth Quest** has no Internet permission.
+   all five speech choices. **Hearth Quest** has no Internet permission.
 2. With your partner's agreement, open **Listen**, select **Spanish**,
-   **Hearth · Vosk**, **SMaLL-100** and **Face follow**, then **Start live**.
-   On the first run, grant the microphone and headset camera permissions
-   and tap **Start live** again. Wait for **Listening in English** before
-   speaking. The models unpack and verify locally on first use.
-3. Face one person in good light. English drafts appear as speech comes
+   **Hearth · Vosk**, **SMaLL-100** and **Face follow**. For hands-free
+   use, enable **Head aim** once. Aim the dot at the middle of the panel,
+   then hold it on **Start live** for two seconds. Moving off the button
+   cancels the hold. A tap also works. Approve the microphone and headset
+   camera prompts on first use, then select **Start live** again.
+   The models unpack and verify locally on first use.
+3. Face one person in good light. Wait for **Listening in English** and
+   **Following one face** before speaking. English drafts appear as speech comes
    in. Spanish appears after pauses or a bounded speech window. Continue
    speaking without tapping per sentence. Try “Where did you leave the
    keys?” and “Do you want coffee or tea?” The Settings panel lets you
    choose Spanish alone or both languages before you start.
-4. The desk moves lower during Live. Look down for **Stop live**, which
-   restores the desk, cancels work and clears the conversation. Pausing
+4. The desk moves lower during Live. Look down and aim at **Stop live**
+   for two seconds or tap it. This restores the desk, cancels work and
+   clears the conversation. Pausing
    the app, removing the headset or severe heat also stops Live. Restart
    explicitly. The browser simulator has no role in this path.
+
+Head aim uses headset direction and works with the camera off. It saves
+your preference and opens Listen first on a fresh launch. Face follow and
+the choice of subtitle lines are saved too. Starting the app never turns
+on the microphone. If a hold is interrupted by lost tracking or a system
+prompt, point at the middle of the panel before trying again. Network
+services still require explicit selection for each session.
 
 The camera places a caption near one stable visible face. It cannot verify
 who spoke. The microphone also hears the wearer, bystanders and TV audio.
 If the camera is off, unavailable, loses the face or sees multiple faces,
-read the main panel. Live and manually assigned seats are separate modes.
+read the main panel. When a face is reacquired, previous lines and their
+late translations stay on the main panel. Only new turns appear by the face.
+Live and manually assigned seats are separate modes.
 No face recognition, speaker isolation or body tracking is implied.
 
 ### Speech and translation choices
@@ -43,13 +56,24 @@ No face recognition, speaker isolation or body tracking is implied.
 | Meta | Optional [English on-device recognition](https://developers.meta.com/vr/documentation/android-apps/speech-recognition/) on supported Horizon OS v210+ headsets. Automatically rearms between requests, so gaps are possible. |
 | OpenAI | In Quest +, select [OpenAI transcription](https://developers.openai.com/api/docs/guides/speech-to-text) and enter an OpenAI API key. Uses `gpt-transcribe`. |
 | OpenRouter | In Quest +, enter the separate [OpenRouter transcription](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) key. Choose Whisper Turbo, Whisper 1 or type another supported speech model ID. |
+| ElevenLabs | In Quest +, choose [Scribe v3 Live or v2 Realtime](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) and enter an ElevenLabs key. Streams continuous audio to ElevenLabs. |
 
-Both network choices use a local speech activity estimate and send short WAV
+Before starting cloud recognition, ask everyone in earshot. Your provider
+may charge for audio and retain it. The camera stays local.
+
+**ElevenLabs** uses the phone app’s streaming client. Once connected it
+sends all microphone audio, including nearby speech and silence, as 16 kHz
+mono PCM. Scribe v3 Live detects when a turn ends. V2 uses pauses in speech.
+Drafts update the English line and each completed line goes to the chosen
+translator. A dropped connection or full queue stops Live. Start a fresh
+session to reconnect.
+
+**OpenAI and OpenRouter** use a local speech activity estimate and send short WAV
 clips, up to six seconds each, to the selected provider. Background sound
-can trigger uploads. The provider may retain or charge for clips. Only
-start with everyone's consent. No camera images are sent. One request may
+can trigger uploads. One request may
 run and one wait. A network error or sustained backlog stops the session
 without silently retrying, changing providers or uploading a final tail.
+
 Select the same provider again to disconnect. Speech keys stay in memory
 and clear when the headset comes off. Choose network speech explicitly for
 each session.
@@ -61,6 +85,22 @@ Hearth's [KMP conversation](../hearth-core/src/commonMain/kotlin/com/sal7one/hea
 keeps drafts separate from confirmed text, bounds recent history, and
 applies a four-second translation deadline including queue time. Late text
 cannot overwrite another turn. Translations can be wrong.
+
+### ElevenLabs pronunciation and Pip
+
+In Quest +, open **Settings → Plugins → ElevenLabs voice**. Choose Flash 2.5,
+Eleven v4, Multilingual v2 or Eleven v3. Pick an
+[Infinity voice](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices)
+available to your account or paste your own voice ID. Enter a key with
+speech synthesis access and select **Enable voice**. This does not connect
+Scribe. Neither option automatically uses a key entered for the other.
+
+The speaker buttons and **Hear Pip** send the displayed phrase to the
+[speech synthesis service](https://elevenlabs.io/docs/api-reference/text-to-speech/convert).
+**Auto voice** sends each new tutor reply while enabled. Charges may apply.
+Audio plays from memory. **Silence** cancels playback and pending audio
+requests. Live subtitles are silent. Select **Use local voice** to
+disconnect or remove the headset to clear both ElevenLabs connections.
 
 ### USB testing on Windows
 
@@ -82,7 +122,7 @@ app data, and leaves camera and microphone consent to the wearer.
 .\quest\tools\quest-live.ps1 -Install -Edition connected
 ```
 
-The helper expects the prepared APK and SHA256SUMS in `build/quest-0.4`.
+The helper expects the prepared APK and SHA256SUMS in `build/quest-0.4.1`.
 For a fresh Gradle checkout, use `adb devices -l` and install the build
 output with `adb -s SERIAL install -r PATH_TO_APK` instead. Disconnect the
 cable after setup. Local translation and speech run on the headset.
@@ -127,7 +167,8 @@ cable after setup. Local translation and speech run on the headset.
 3. **Label** has 30 room words across five areas in each language. Choose
    **New word or area** to mark a place like “reading corner”. Save an example
    and optional Mandarin reading. **Review** lets you recall and grade saved
-   words. The speaker button uses an installed local voice.
+   words. The speaker button uses an installed local voice unless you
+   explicitly enable ElevenLabs pronunciation in Quest +.
 4. **Tutor** opens Pip’s café. Order a drink or plan a day trip. Choose a
    reply, type it, or use **Speak** and check the draft before **Send**.
    The lessons accept unaccented input and pinyin. Tap the speaker on an
@@ -179,7 +220,7 @@ editions do not share decks or progress.
 
 ### Privacy and limits
 
-- Camera capture is optional. Live starts with **Face follow** selected.
+- Camera capture is optional. Live defaults to **Face follow** on the first run.
   Starting Live requests access if needed. The app samples anonymous face
   positions about six times per second in Live, in replay or for up to 20 seconds per
   phrase. The single-face overlay uses a fixed 1.65 m reading plane. The
@@ -233,6 +274,13 @@ network adapter. The file importer is independent of both.
 
 ## Checks on a connected headset
 
+- Turn on **Head aim**, then restart the app. Verify the mic stays off on
+  launch. Check aiming at all three desk sizes, looking away mid-hold,
+  moving the panel, an interrupted permission prompt and headset removal.
+  Confirm a full hold starts once and a second hold on Stop ends capture.
+- Speak one line, look away until tracking is lost, then face another
+  person. Check that the old line stays on the desk and a new sentence
+  appears beside the newly tracked face.
 - Verify first-run model installation, five successive English turns and
   Spanish placement with the network off. Check silence, interruptions,
   standby, removal, permission loss and severe heat. Time speech end to

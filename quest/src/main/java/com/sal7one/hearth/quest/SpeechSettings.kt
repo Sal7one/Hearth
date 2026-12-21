@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
     var model by remember(provider) { mutableStateOf(saved?.model ?: provider.defaultModel) }
     var secret by remember(provider) { mutableStateOf("") }
     val router = provider == SpeechProvider.OpenRouter
+    val scribe = provider == SpeechProvider.ElevenLabs
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Bar {
             Icon(Icons.Rounded.Cloud, null, tint = Apricot)
@@ -26,7 +27,9 @@ import androidx.compose.ui.unit.sp
             Space()
             Action("Back", Icons.Rounded.Close) { secret = ""; desk.show(null) }
         }
-        Tag("Live sends short audio clips to ${provider.name}. Nearby voices and noise may be included. Ask everyone first. Charges and provider data policies apply.", Apricot)
+        Tag((if (scribe) "Live streams all microphone audio to ElevenLabs, including nearby voices and silence. "
+            else "Live sends short audio clips to ${provider.name}. Nearby voices and noise may be included. ") +
+            "Ask everyone first. Charges and provider data policies apply.", Apricot)
         if (saved == null) {
             Bar {
                 if (router) {
@@ -40,6 +43,10 @@ import androidx.compose.ui.unit.sp
             if (router) Bar {
                 Action("Whisper Turbo", selected = model == provider.defaultModel) { model = provider.defaultModel }
                 Action("Whisper 1", selected = model == "openai/whisper-1") { model = "openai/whisper-1" }
+            }
+            if (scribe) Bar {
+                Action("Scribe v3 Live", selected = model == provider.defaultModel) { model = provider.defaultModel }
+                Action("Scribe v2 Realtime", selected = model == "scribe_v2_realtime") { model = "scribe_v2_realtime" }
             }
         } else {
             Tag("Model   ·   ${saved.model}", Mint)

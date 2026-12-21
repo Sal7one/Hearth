@@ -20,6 +20,10 @@ internal val services: ServiceFactory? = ConnectedServices()
 /** Only installed in the connected app. Neither keys nor history have a disk cache. */
 internal class ConnectedServices(private val post: suspend (Request) -> String = ::postText) : ServiceFactory {
     override fun speech(provider: SpeechProvider, model: String, key: String): SpeechConnection {
+        if (provider == SpeechProvider.ElevenLabs) {
+            com.sal7one.transiber.byok.ScribeStream.validate(key, model)
+            return SpeechConnection(model) { context -> ScribeMic(context, model, key) }
+        }
         val client = CloudTranscription(provider, model, key, post)
         return SpeechConnection(model) { context -> CloudMic(context, client::transcribe) }
     }
@@ -81,7 +85,7 @@ internal class ConnectedServices(private val post: suspend (Request) -> String =
     }
 }
 
-private val http by lazy {
+internal val http by lazy {
     OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(24, TimeUnit.SECONDS).build()
 }

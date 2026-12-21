@@ -21,7 +21,30 @@ internal data class LiveReading(
     val partial: String? = null,
     val pending: Boolean = false,
     val notice: String? = null,
+    val turn: String? = null,
 )
+
+/** A newly acquired face must never inherit earlier words or a late translation of them. */
+internal class LiveFaceCaptions {
+    private var excluded: Set<String>? = null
+    var line by mutableStateOf<ShortCaption?>(null)
+        private set
+
+    fun tracking(state: FaceState, current: LivePresentation?) {
+        line = null
+        excluded = if (state == FaceState.FOLLOWING) current?.turns?.keys?.toSet() else null
+    }
+
+    fun discarded(current: LivePresentation) {
+        // LiveConversation reuses the discarded draft's ID for the next utterance.
+        excluded = excluded?.intersect(current.turns.keys)
+    }
+
+    fun update(reading: LiveReading) {
+        val turn = reading.turn
+        line = if (turn != null && excluded?.contains(turn) == false) reading.line else null
+    }
+}
 
 private const val LINGER_MS = 7_000L
 
@@ -39,19 +62,20 @@ internal fun forTranslation(text: String): String {
 /** Pair a translation only with its own source. Keep it readable while the next turn is arriving. */
 internal fun LivePresentation.reading(now: Long): LiveReading {
     val last = turns.values.lastOrNull()
-    val partial = last?.caption?.segment?.takeUnless { it.final }?.original
+    val draft = last?.caption?.segment?.takeUnless { it.final }
     val recent = turns.values.filter {
         it.finalAtMs != null && now - (it.translatedAtMs ?: it.finalAtMs ?: 0) < LINGER_MS
     }
     val final = recent.lastOrNull()
     val translated = recent.lastOrNull { it.caption.segment.translation != null }
     val selected = if (final?.caption?.settled == false) translated ?: final else final
-    val segment = selected?.caption?.segment
+    val segment = selected?.caption?.segment ?: draft
     return LiveReading(
-        line = segment?.let { ShortCaption(it.original, it.translation) } ?: partial?.let { ShortCaption(it, null) },
-        partial = partial ?: final?.caption?.segment?.original?.takeIf { final != selected },
+        line = segment?.let { ShortCaption(it.original, it.translation) },
+        partial = draft?.original ?: final?.caption?.segment?.original?.takeIf { final != selected },
         pending = final?.caption?.settled == false,
         notice = lastError?.reason,
+        turn = segment?.id,
     )
 }
 
@@ -77,6 +101,12 @@ internal class HandsFree(
     private var session: Job? = null
     private var source: LiveInput? = null
     private var stream: LiveConversation? = null
+    private val face = LiveFaceCaptions()
+    val faceLine get() = face.line
+
+    fun onFaceState(state: FaceState) {
+        face.tracking(state, stream?.state?.value)
+    }
 
     fun start(
         input: LiveInput, target: String, service: LabelTranslator?,
@@ -104,15 +134,20 @@ internal class HandsFree(
                 stream = conversation
                 source = input
                 status = "Starting microphone…"
-                input.start(conversation::partial, conversation::finish, conversation::discardPartial,
+                input.start(conversation::partial, conversation::finish, {
+                    conversation.discardPartial()
+                    if (stream === conversation) face.discarded(conversation.state.value)
+                },
                     { if (stream === conversation) status = it },
                     { if (stream === conversation) stop(it) },
                     { if (stream === conversation) microphone = true })
                 conversation.state.collectLatest { presentation ->
                     reading = presentation.reading(clock())
+                    face.update(reading)
                     // Clear old text in silence. A later revision cancels this timer.
                     delay(LINGER_MS)
                     reading = LiveReading()
+                    face.update(reading)
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -141,6 +176,7 @@ internal class HandsFree(
         room.camera(false, false)
         room.liveLayout(false)
         reading = LiveReading()
+        onFaceState(FaceState.OFF)
         status = message
         useService = false
         provider = null

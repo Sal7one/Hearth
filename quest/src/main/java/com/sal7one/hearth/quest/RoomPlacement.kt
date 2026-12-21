@@ -142,6 +142,14 @@ internal class RoomPlacement(
         if (!closed) captions.setComponent(Grabbable(enabled = !pinned))
     }
 
+    /** Intersect the headset's forward ray with the actual movable desk, in desk space. */
+    fun headAim(): androidx.compose.ui.geometry.Offset? {
+        if (closed || pendingDistance != null) return null
+        val head = viewer() ?: return null
+        val local = getAbsoluteTransform(captions).inverse() * head
+        return aimOnDesk(local.t, local.q * Vector3(0f, 0f, 1f), sizes.desk)
+    }
+
     fun setFacePlacement(enabled: Boolean) {
         if (closed) return
         if (!enabled) {

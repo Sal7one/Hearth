@@ -27,12 +27,13 @@ internal class CloudTranscription(
     init {
         require(key.length in 1..1024 && key.all { it.code in 33..126 }) { "Enter a valid $provider key." }
         when (provider) {
+            SpeechProvider.ElevenLabs -> throw IllegalArgumentException("Scribe uses live streaming.")
             SpeechProvider.OpenAI -> {
-                require(!key.startsWith("sk-or-")) { "Use your OpenAI key." }
+                require(!key.startsWith("sk-or-") && !key.startsWith("sk_")) { "Use your OpenAI key." }
                 require(model == "gpt-transcribe" || model == "whisper-1") { "Choose gpt-transcribe or whisper-1." }
             }
             SpeechProvider.OpenRouter -> {
-                require(!key.startsWith("sk-") || key.startsWith("sk-or-")) { "Use your OpenRouter key." }
+                require(!key.startsWith("sk_") && (!key.startsWith("sk-") || key.startsWith("sk-or-"))) { "Use your OpenRouter key." }
                 val slug = "[A-Za-z0-9][A-Za-z0-9._-]*"
                 require(model.length <= 128 && Regex("$slug/$slug(:$slug)?").matches(model)) {
                     "Enter an OpenRouter speech model, such as openai/whisper-1."
@@ -45,6 +46,7 @@ internal class CloudTranscription(
         if (wav.isEmpty() || wav.size > 2 * 1024 * 1024) throw ServiceFailure("Invalid speech clip length.")
         val request = withContext(Dispatchers.Default) {
             val (endpoint, body) = when (provider) {
+                SpeechProvider.ElevenLabs -> error("Scribe uses live streaming.")
                 SpeechProvider.OpenAI -> "https://api.openai.com/v1/audio/transcriptions" to openAiAudio(wav)
                 SpeechProvider.OpenRouter -> "https://openrouter.ai/api/v1/audio/transcriptions" to routerAudio(wav)
             }

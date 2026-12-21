@@ -6,17 +6,48 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** An explicit tap requests one local utterance. Stop is available during initialization too. */
+internal class VoiceConnection(val model: String, val voice: String, val play: suspend (Context, String, String) -> Unit)
+
+internal interface NetworkVoiceFactory {
+    val models: List<String>
+    val choices: Map<String, String>
+    val defaultModel: String
+    fun connect(model: String, voice: String, key: String): VoiceConnection
+}
+
+/** One pronunciation at a time, local unless a network voice was explicitly enabled. */
 class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val active = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = active.asStateFlow()
     private var engine: TextToSpeech? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var remote: Job? = null
+    internal var network by mutableStateOf<VoiceConnection?>(null)
+        private set
+
+    internal fun useNetwork(connection: VoiceConnection?) = onMain {
+        if (!closed) {
+            end(null)
+            network = connection
+        }
+    }
     private var nextId = 0L
     private var current: String? = null
     private var closed = false
@@ -55,6 +86,27 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
         current = id
         active.value = true
         main.postDelayed(timeout, 60_000)
+        val connection = network
+        if (connection != null) {
+            onStatus("Preparing ElevenLabs pronunciation…")
+            val job = scope.launch(start = CoroutineStart.LAZY) {
+                val result = try {
+                    connection.play(app, text, language)
+                    "Pronunciation finished."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    (error as? ServiceFailure)?.message ?: "ElevenLabs playback failed."
+                }
+                if (current == id) {
+                    remote = null
+                    end(result)
+                }
+            }
+            remote = job
+            job.start()
+            return@onMain
+        }
         if (engine != null) return@onMain play(id, text, language, region)
         onStatus("Preparing the local voice.")
         try {
@@ -87,10 +139,12 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
     }
 
     fun stop() = onMain { if (current != null) end("Pronunciation stopped.") }
-    fun close() = onMain { closed = true; end(null) }
+    fun close() = onMain { closed = true; end(null); network = null; scope.cancel() }
 
     private fun end(status: String?, release: Boolean = true) {
         current = null
+        remote?.cancel()
+        remote = null
         active.value = false
         main.removeCallbacks(timeout)
         if (release) {

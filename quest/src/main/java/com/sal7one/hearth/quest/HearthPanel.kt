@@ -126,7 +126,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     val camera = listen && if (live.active) live.follow && live.microphone else
         desk.followFace && (playback.running || (!seats && desk.caption != null) || associating)
     val hasText = when {
-        live.active -> live.reading.line?.let { desk.lines != Lines.Target || it.translation != null } == true
+        live.active -> live.faceLine?.let { desk.lines != Lines.Target || it.translation != null } == true
         desk.phraseMode -> !seats && desk.caption != null
         else -> playback.presentation.turns.isNotEmpty()
     }
@@ -163,6 +163,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                         Overlay.Plugins -> Plugins(desk, cards)
                         Overlay.Services -> Services(desk)
                         Overlay.Speech -> SpeechSettings(desk)
+                        Overlay.Voice -> VoiceSettings(desk)
                         null -> when (desk.page) {
                             Page.Room -> RoomPanel(desk)
                             Page.Game -> GamePanel(desk, speaking)
@@ -176,10 +177,10 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 HorizontalDivider(color = Edge)
                 Spacer(Modifier.height(14.dp))
                 Bar {
-                    val connected = desk.conversation != null || desk.translator != null || desk.speech.isNotEmpty()
+                    val connected = desk.conversation != null || desk.translator != null || desk.speech.isNotEmpty() || desk.voice.network != null
                     val tint = if (connected) Apricot else Mint
                     Box(Modifier.size(10.dp).background(tint, CircleShape))
-                    Tag(if (connected) "Services ready" else "Offline", tint)
+                    Tag(if (desk.voice.network != null) "ElevenLabs voice" else if (connected) "Services ready" else "Offline", tint)
                     val message = desk.status.ifBlank {
                         when {
                             listen && desk.phraseMode && seats -> when {
@@ -494,7 +495,7 @@ private fun sample(language: String, original: String, arabic: String): String {
 
 @Composable internal fun FaceSubtitle(desk: QuestDesk) {
     val replay by desk.replay.state.collectAsState()
-    val caption = if (desk.live.active) desk.live.reading.line ?: return
+    val caption = if (desk.live.active) desk.live.faceLine ?: return
     else if (desk.phraseMode) desk.caption ?: return else {
         val segment = replay.presentation.turns.values.lastOrNull()?.caption?.segment ?: return
         ShortCaption(segment.original, segment.translation?.let { sample(desk.language, segment.original, it) })

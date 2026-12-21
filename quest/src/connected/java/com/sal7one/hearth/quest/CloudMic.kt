@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val HZ = 16_000
-private val cloudCapture = Mutex()
+internal val cloudCapture = Mutex()
 
 /** Connected edition only. The explicit Live selection authorizes short microphone clips. */
 internal class CloudMic(

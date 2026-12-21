@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.unit.dp
@@ -68,7 +69,14 @@ class QuestPanelTest {
         val showLiveFace = mutableStateOf(false)
         var tracking = false
         var accessChecks = 0
+        var aim: Offset? = null
+        var restSamples = 0
+        var holdSamples = 0
         val room = object : RoomControls {
+            override fun headAim(): Offset? {
+                if (aim == Offset(.5f, .5f)) restSamples++ else if (aim != null) holdSamples++
+                return aim
+            }
             override fun recenter(distance: Float) {}
             override fun lock(locked: Boolean) {}
             override fun place(id: String) { placed = id }
@@ -88,7 +96,9 @@ class QuestPanelTest {
         val activity = ui.activity
         val replay = LiveReplay(scope) { activity.assets.open("session.jsonl").bufferedReader().use { it.readLines() } }
         val prefs = activity.getSharedPreferences("practice", 0)
+        var headAimPreference = false
         val desk = QuestDesk(scope, replay, room, Pronunciation(activity) {},
+            rememberHeadAim = { headAimPreference = it },
             initialSizes = PanelSizes.read(prefs), onSizesChanged = { it.save(prefs) })
         desk.store = WordCards(activity)
         try {
@@ -118,10 +128,52 @@ class QuestPanelTest {
                 assertEquals(false, desk.live.active)
             }
             capture(if (services == null) "live-offline" else "live-start")
+            if (System.getProperty("hearth.live.models") == "true") {
+                tap("Head aim")
+                ui.waitForIdle()
+                assertEquals(true, headAimPreference)
+                ui.mainClock.autoAdvance = false
+                try {
+                    aim = Offset(.5f, .5f)
+                    ui.mainClock.advanceTimeBy(240)
+                    check(restSamples > 0) { "No head tracking before the hold" }
+                    val button = ui.onNodeWithText("Start live").fetchSemanticsNode().boundsInRoot.center
+                    aim = Offset(button.x / 1024, button.y / 592)
+                    ui.mainClock.advanceTimeBy(1100)
+                    check(holdSamples > 6) { "Only $holdSamples samples in the first second" }
+                    assertEquals(1, accessChecks)
+                    capture(if (services == null) "live-aim-offline" else "live-aim")
+                    ui.mainClock.advanceTimeBy(1350)
+                    assertEquals(2, accessChecks)
+                    ui.mainClock.advanceTimeBy(2400)
+                    assertEquals(2, accessChecks)
+                    assertEquals(false, desk.live.active)
+                } finally {
+                    aim = null
+                    ui.mainClock.autoAdvance = true
+                }
+                tap("Head aim")
+                assertEquals(false, headAimPreference)
+            }
             if (services == null) {
                 ui.onNodeWithText("OpenRouter").assertDoesNotExist()
                 ui.onNodeWithText("OpenAI").assertDoesNotExist()
+                ui.onNodeWithText("ElevenLabs").assertDoesNotExist()
             } else {
+                tap("ElevenLabs")
+                ui.onNodeWithText("Use ElevenLabs").assertIsNotEnabled()
+                capture("live-scribe")
+                tap("Scribe v2 Realtime")
+                ui.onNodeWithText("scribe_v2_realtime").assertIsDisplayed()
+                tap("Scribe v3 Live")
+                ui.onNodeWithText("ElevenLabs API key").performTextInput("fixture-scribe")
+                tap("Use ElevenLabs")
+                ui.onNodeWithText("Audio to ElevenLabs", substring = true).assertIsDisplayed()
+                capture("live-scribe-ready")
+                assertEquals("scribe_v3_live", desk.speech[SpeechProvider.ElevenLabs]?.model)
+                assertEquals(null, desk.voice.network)
+                tap("ElevenLabs")
+                tap("Disconnect")
                 tap("OpenRouter")
                 capture("live-router")
                 ui.onNodeWithText("OpenRouter API key").performTextInput("fixture-router")
@@ -144,6 +196,7 @@ class QuestPanelTest {
                 ui.onNodeWithText("HTTPS API root").assertIsDisplayed()
                 tap("Done")
             }
+            if (services != null) tap("Head aim")
             val speech = TestUtterances()
             ui.runOnIdle {
                 desk.live.start(speech, "es", LabelTranslator { input, target ->
@@ -175,8 +228,30 @@ class QuestPanelTest {
             ui.runOnIdle { speech.emit("Do you want coffee or tea?") }
             ui.waitUntil(5_000) { desk.live.reading.line?.translation == "¿Quieres café o té?" }
             ui.onAllNodesWithText("¿Quieres café o té?").assertCountEquals(2)
+            ui.runOnIdle {
+                desk.faceState = FaceState.AMBIGUOUS
+                desk.faceState = FaceState.FOLLOWING
+            }
+            ui.onAllNodesWithText("¿Quieres café o té?").assertCountEquals(1)
             ui.runOnIdle { showLiveFace.value = false }
-            tap("Stop live")
+            if (services == null) tap("Stop live") else {
+                ui.waitForIdle()
+                ui.mainClock.autoAdvance = false
+                try {
+                    val button = ui.onNodeWithText("Stop live").fetchSemanticsNode().boundsInRoot.center
+                    aim = Offset(.5f, .5f)
+                    ui.mainClock.advanceTimeBy(240)
+                    aim = Offset(button.x / 1024, button.y / 592)
+                    ui.mainClock.advanceTimeBy(1450)
+                    assertEquals(true, desk.live.active)
+                    ui.mainClock.advanceTimeBy(900)
+                    assertEquals(false, desk.live.active)
+                } finally {
+                    aim = null
+                    ui.mainClock.autoAdvance = true
+                }
+                tap("Head aim")
+            }
             ui.runOnIdle {
                 assertEquals(false, tracking)
                 assertEquals(1, speech.stops)
@@ -344,7 +419,20 @@ class QuestPanelTest {
             tap("Plugins")
             if (services == null) {
                 ui.onNodeWithText("Configure").assertDoesNotExist()
+                ui.onNodeWithText("ElevenLabs voice").assertDoesNotExist()
             } else {
+                tap("ElevenLabs voice")
+                tap("Talia")
+                tap("Eleven v4")
+                capture("eleven-voice")
+                ui.onNodeWithText("Enable voice").assertIsNotEnabled()
+                ui.onNodeWithText("ElevenLabs TTS key").performTextInput("fixture-voice")
+                tap("Enable voice")
+                assertEquals("eleven_v4", desk.voice.network?.model)
+                assertEquals(null, desk.live.provider)
+                ui.onAllNodesWithText("ElevenLabs voice").filterToOne(hasClickAction()).performClick()
+                tap("Use local voice")
+                assertEquals(null, desk.voice.network)
                 tap("Configure")
                 capture("services")
                 ui.onNodeWithText("Full HTTPS URL ending in /chat/completions")

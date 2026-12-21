@@ -25,6 +25,7 @@ internal interface RoomControls {
     fun requestCamera()
     fun requestMic()
     fun authorizeLive(follow: Boolean): Boolean = false
+    fun headAim(): androidx.compose.ui.geometry.Offset? = null
     fun liveLayout(enabled: Boolean) {}
     fun camera(active: Boolean, hasText: Boolean)
     fun chooseDeck()
@@ -37,7 +38,7 @@ internal interface RoomControls {
 
 internal enum class Page { Room, Listen, Game, Tutor, Label, Review }
 internal enum class Lines { Both, English, Target }
-internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services, Speech }
+internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services, Speech, Voice }
 internal val languageNames = mapOf("es" to "Spanish", "zh" to "Chinese", "ru" to "Russian", "ar" to "Arabic")
 internal val languageScripts = mapOf("es" to "Español", "zh" to "中文", "ru" to "Русский", "ar" to "العربية")
 internal data class Feedback(val card: WordCard, val right: Boolean)
@@ -51,10 +52,18 @@ internal class QuestDesk(
     initialSizes: PanelSizes = PanelSizes(),
     private val onSizesChanged: (PanelSizes) -> Unit = {},
     private val rememberLanguage: (String) -> Unit = {},
+    initialHeadAim: Boolean = false,
+    private val rememberHeadAim: (Boolean) -> Unit = {},
+    initialLines: Lines = Lines.Both,
+    private val rememberLines: (Lines) -> Unit = {},
+    initialFaceFollow: Boolean = true,
+    private val rememberFaceFollow: (Boolean) -> Unit = {},
 ) {
     var store by mutableStateOf<WordCards?>(null)
     var status by mutableStateOf("")
-    var page by mutableStateOf(Page.Room)
+    var page by mutableStateOf(if (initialHeadAim) Page.Listen else Page.Room)
+    var headAim by mutableStateOf(initialHeadAim)
+        private set
     val people = People()
     var showPeople by mutableStateOf(false)
     var scanState by mutableStateOf(RoomScanState())
@@ -69,7 +78,13 @@ internal class QuestDesk(
         private set
     var font by mutableStateOf(32)
     var contrast by mutableStateOf(false)
-    var lines by mutableStateOf(Lines.Both)
+    private var displayLines by mutableStateOf(initialLines)
+    var lines: Lines
+        get() = displayLines
+        set(value) {
+            displayLines = value
+            rememberLines(value)
+        }
     var placedId by mutableStateOf<String?>(null)
     var pins by mutableStateOf(emptySet<String>())
     var busy by mutableStateOf(false)
@@ -85,10 +100,16 @@ internal class QuestDesk(
     var feedback by mutableStateOf<Feedback?>(null)
     var sessionEpoch by mutableStateOf(0)
     var followFace by mutableStateOf(false)
-    val live = HandsFree(scope, room)
+    val live = HandsFree(scope, room).apply { follow = initialFaceFollow }
     var configureSpeech by mutableStateOf(SpeechProvider.OpenAI)
     val speech = androidx.compose.runtime.mutableStateMapOf<SpeechProvider, SpeechConnection>()
-    var faceState by mutableStateOf(FaceState.OFF)
+    private var trackingState by mutableStateOf(FaceState.OFF)
+    var faceState: FaceState
+        get() = trackingState
+        set(value) {
+            if (value != trackingState) live.onFaceState(value)
+            trackingState = value
+        }
     var phraseMode by mutableStateOf(false)
     var caption by mutableStateOf<ShortCaption?>(null)
     var snapshot by mutableStateOf<AnkiSnapshot?>(null)
@@ -99,6 +120,17 @@ internal class QuestDesk(
         private set
 
     val challenge get() = feedback?.card ?: round?.current?.card
+
+    fun toggleHeadAim() {
+        headAim = !headAim
+        rememberHeadAim(headAim)
+        status = if (headAim) "Listen opens first. Aim at Start or Stop for 2 seconds." else "Head aim off."
+    }
+
+    fun setLiveFollow(enabled: Boolean) {
+        live.follow = enabled
+        rememberFaceFollow(enabled)
+    }
 
     fun resize(next: PanelSizes) {
         if (next == sizes) return

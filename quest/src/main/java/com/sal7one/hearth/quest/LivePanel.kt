@@ -11,11 +11,78 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+/** Dwell only on the measured Start/Stop control. No eye tracking or camera access is needed. */
+@Composable private fun LiveButton(desk: QuestDesk, stop: Boolean, enabled: Boolean = true, action: () -> Unit) {
+    val title = if (stop) "Stop live" else "Start live"
+    val icon = if (stop) Icons.Rounded.Stop else Icons.Rounded.Mic
+    val tint = if (stop) Apricot else Mint
+    if (!desk.headAim || !enabled) {
+        Action(title, icon, selected = true, enabled = enabled, tint = tint, onClick = action)
+        return
+    }
+    var area by remember { mutableStateOf<Rect?>(null) }
+    var cursor by remember { mutableStateOf<Offset?>(null) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    val activate by rememberUpdatedState(action)
+    val live = desk.live
+    val epoch = desk.sessionEpoch
+    LaunchedEffect(area, epoch, stop, live.provider, live.useMeta, live.useService, live.follow) {
+        val target = area ?: return@LaunchedEffect
+        val hold = HeadHold()
+        while (desk.headAim && desk.page == Page.Listen && desk.overlay == null &&
+            epoch == desk.sessionEpoch && stop == live.active) {
+            // Measure only presented frames. A stall cannot complete the hold in the background.
+            val now = withFrameMillis { it }
+            if (!desk.headAim || epoch != desk.sessionEpoch || stop != live.active) break
+            val aim = desk.room.headAim()
+            cursor = aim
+            progress = hold.sample(now, aim?.let { it in target })
+            if (progress == 1f) activate()
+            delay(24)
+        }
+    }
+    Box(Modifier.onGloballyPositioned {
+        val root = it.findRootCoordinates().size
+        val bounds = it.boundsInRoot()
+        if (root.width > 0 && root.height > 0) {
+            area = Rect(bounds.left / root.width, bounds.top / root.height,
+                bounds.right / root.width, bounds.bottom / root.height)
+        }
+    }.drawWithContent {
+        drawContent()
+        val hit = area ?: return@drawWithContent
+        val point = cursor ?: return@drawWithContent
+        if (hit.isEmpty) return@drawWithContent
+        val center = Offset((point.x - hit.left) / hit.width * size.width,
+            (point.y - hit.top) / hit.height * size.height)
+        val radius = 15.dp.toPx()
+        drawCircle(Ink, 7.dp.toPx(), center)
+        drawCircle(White, 4.dp.toPx(), center)
+        if (progress > 0f) {
+            drawCircle(Ink, radius, center, style = Stroke(6.dp.toPx()))
+            drawArc(White, -90f, progress * 360f, false, center - Offset(radius, radius),
+                Size(radius * 2, radius * 2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }) {
+        Action(title, icon, selected = true, tint = tint, onClick = action)
+    }
+}
 
 /** The connected build also starts local. Opt in to sending final text separately for every run. */
 @Composable internal fun LiveStart(desk: QuestDesk) {
@@ -44,7 +111,8 @@ import androidx.compose.ui.unit.sp
                 Text("English   →   ${desk.target}    ·    $route", color = if (provider == null && service == null) Mint else Apricot,
                     fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Action("Start live", Icons.Rounded.Mic, selected = true, enabled = ready) {
+            Action("Head aim", Icons.Rounded.CenterFocusStrong, selected = desk.headAim) { desk.toggleHeadAim() }
+            LiveButton(desk, stop = false, enabled = ready) {
                 desk.status = ""
                 if (desk.room.authorizeLive(live.follow)) {
                     desk.voice.stop()
@@ -68,7 +136,8 @@ import androidx.compose.ui.unit.sp
                 }
                 Action("Meta", selected = live.useMeta && provider == null) { live.provider = null; live.useMeta = true }
                 if (services != null) for (option in SpeechProvider.entries) {
-                    Action(option.name, Icons.Rounded.Cloud, selected = option == provider, tint = Apricot) {
+                    Action(option.name, if (provider == option) Icons.Rounded.Cloud else null,
+                        selected = option == provider, tint = Apricot) {
                         desk.configureSpeech = option
                         desk.show(Overlay.Speech)
                     }
@@ -85,18 +154,23 @@ import androidx.compose.ui.unit.sp
                     Tag(if (local) "Offline model" else "No bundled model", if (local) Mint else Apricot)
                 }
                 Space()
-                Action("Face follow", Icons.Rounded.Face, selected = live.follow) { live.follow = !live.follow }
+                Action("Face follow", Icons.Rounded.Face, selected = live.follow) { desk.setLiveFollow(!live.follow) }
             }
         }
         val help = when {
             !ready -> "Use the Live APK with models or configure available engines."
-            provider != null -> "Ask everyone first. Nearby audio goes to ${provider.name}. " +
+            provider != null -> "Ask everyone first. " +
+                (if (provider == SpeechProvider.ElevenLabs) "All microphone audio streams to ElevenLabs. "
+                else "Nearby audio goes to ${provider.name}. ") +
                 (if (service != null) "Final text goes to LibreTranslate. " else "Translation stays local. ") + "Charges may apply."
             service != null -> "With everyone’s consent, send each final English line to your service. Audio and camera stay local."
             live.follow -> "Ask first. The mic hears everyone nearby. The camera follows one visible face. Look down to stop."
             else -> "Ask first. The mic hears everyone nearby. Captions stay on the panel with the camera off."
         }
-        Words(help, false, 19, 2, BlueGrey)
+        Column {
+            Words(help, false, 19, 2, BlueGrey)
+            if (desk.headAim) Words("Hold the dot on Start or Stop for 2 seconds. Look away to cancel.", false, 18, 2, Mint)
+        }
     }
 }
 
@@ -121,7 +195,7 @@ import androidx.compose.ui.unit.sp
             Tag("English → ${desk.target}", White)
             Space()
             Tag(tracking)
-            Action("Stop live", Icons.Rounded.Stop, selected = true, tint = Apricot) {
+            LiveButton(desk, stop = true) {
                 desk.suspendSession()
                 desk.status = "Live stopped. Mic and camera off."
             }

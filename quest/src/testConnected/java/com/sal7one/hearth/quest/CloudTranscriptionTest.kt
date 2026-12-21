@@ -64,6 +64,9 @@ class CloudTranscriptionTest {
 
     @Test fun rejectsMismatchedProviderCredentialsAndModelsBeforeDispatch() {
         for ((provider, model, key) in listOf(
+            Triple(SpeechProvider.ElevenLabs, "scribe_v3_live", "test"),
+            Triple(SpeechProvider.OpenAI, "gpt-transcribe", "sk_example"),
+            Triple(SpeechProvider.OpenRouter, "openai/whisper-1", "sk_example"),
             Triple(SpeechProvider.OpenAI, "openai/whisper-1", "test"),
             Triple(SpeechProvider.OpenAI, "gpt-transcribe", "sk-or-example"),
             Triple(SpeechProvider.OpenRouter, "openai/whisper-1", "sk-proj-example"),
@@ -79,6 +82,18 @@ class CloudTranscriptionTest {
         for (invalid in listOf(ByteArray(0), ByteArray(2 * 1024 * 1024 + 1))) {
             assertThrows(ServiceFailure::class.java) { runBlocking { speech.transcribe(invalid) } }
         }
+    }
+
+    @Test fun scribeRequiresExplicitStreamingModelAndItsOwnKey() {
+        val services = ConnectedServices { error("Never post WAV to Scribe") }
+        val provider = SpeechProvider.ElevenLabs
+        for (model in listOf("scribe_v3_live", "scribe_v2_realtime")) {
+            assertEquals(model, services.speech(provider, model, "sk_fixture").model)
+        }
+        for (key in listOf("sk-or-example", "sk-proj-example", "", "bad\nkey")) {
+            assertThrows(IllegalArgumentException::class.java) { services.speech(provider, provider.defaultModel, key) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { services.speech(provider, "scribe_v3", "fixture") }
     }
 
     @Test fun errorsAndInvalidRepliesCannotBecomeCaptionsOrDiscloseRawBodies() {

@@ -4,9 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Reuse the phone's pure LibreTranslate request/response code without packaging phone services.
+// Reuse only the phone's protocols and streaming client. Exclude all from the offline edition.
 val questTranslation by tasks.registering(Sync::class) {
     from(rootProject.file("app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt"))
+    from(rootProject.file("app/src/main/java/com/sal7one/transiber/byok")) {
+        include("ElevenLabsVoice.kt", "StreamingSttClient.kt", "ScribeEvent.kt", "ScribeStream.kt")
+    }
     into(layout.buildDirectory.dir("generated/questTranslation"))
 }
 
@@ -17,8 +20,8 @@ android {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "services"

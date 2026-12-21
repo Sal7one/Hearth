@@ -24,6 +24,7 @@ internal class ServiceFailure(message: String) : Exception(message)
 internal enum class SpeechProvider(val defaultModel: String, val host: String) {
     OpenAI("gpt-transcribe", "api.openai.com"),
     OpenRouter("openai/whisper-large-v3-turbo", "openrouter.ai"),
+    ElevenLabs("scribe_v3_live", "api.elevenlabs.io"),
 }
 
 /** Session-only credentials stay in the connected client, never in Compose saved state. */
@@ -74,11 +75,13 @@ internal interface ServiceFactory {
             Bar {
                 Text("Tutor & translation", color = Mint, fontSize = 26.sp)
                 Space()
+                if (onlineVoices != null) Action("ElevenLabs voice", Icons.Rounded.RecordVoiceOver,
+                    selected = desk.voice.network != null, tint = Apricot) { desk.show(Overlay.Voice) }
                 if (services != null) Action("Configure", Icons.Rounded.Tune) { desk.show(Overlay.Services) }
                 else Tag("Available in Hearth Quest +", Apricot)
             }
             Tag(if (services == null) "This build works offline. Pip’s lessons, daily games and the Anki importer are included."
-                else "Configure chat or text translation here. Choose OpenAI or OpenRouter in Listen for network speech.")
+                else "Choose a reading voice here. For speech recognition, select OpenAI, OpenRouter or ElevenLabs in Listen.")
             Bar {
                 Space()
                 Action("Done", Icons.Rounded.Check, selected = true) { desk.show(null) }
