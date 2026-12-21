@@ -4,6 +4,7 @@ import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PipelineConfig
 import com.sal7one.hearth.core.PipelineStage
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import com.sal7one.hearth.desktop.ui.screens.settings.preferDetectedCompute
 
 /**
@@ -33,7 +34,8 @@ internal fun engineSelection(engine: EngineDescriptor) = EngineSelection(
     engine.id,
     modelId = engine.defaultModel,
     endpoint = engine.defaultEndpoint,
-    credentialId = if (engine.requiresCredential) "${engine.stage.name.lowercase()}-${engine.id}" else "",
+    credentialId = if (engine.requiresCredential) DesktopCloudRoutes[engine.id]?.credentialId
+        ?: "${engine.stage.name.lowercase()}-${engine.id}" else "",
 )
 
 /** Clicking the current engine must preserve its verified model, credentials and tuning. */

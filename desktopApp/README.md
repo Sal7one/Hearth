@@ -29,6 +29,35 @@ from installers; importing a model does not silently activate a pipeline stage.
 An explicit setup import reconnects matching, fully verified installed catalog models;
 missing models and provider credentials still require configuration.
 
+## OpenRouter and OpenAI-compatible connections
+
+Choose recognition, translation and read aloud independently in **Connections**.
+For example, choose **OpenRouter transcription**, **OpenRouter translation**,
+English input and Spanish output. Leave read aloud off for silent captions.
+Microphone audio goes to the selected transcription service in short clips.
+Translation sends text and read aloud sends the selected original or translated
+lines. Get consent for nearby voices and review provider costs and retention.
+
+* OpenRouter uses fixed URLs at `openrouter.ai`. Choose **Secure store** and
+  save a key per stage, or select `env:OPENROUTER_API_KEY` for each stage that
+  should use it. Save the connection. An unset or invalid key stops the request.
+  Reconnect after importing a setup. A saved reference alone does not verify a key.
+* [Transcription](https://openrouter.ai/docs/guides/overview/multimodal/stt)
+  defaults to `openai/whisper-large-v3-turbo` and sends 16 kHz mono WAV.
+  [Translation](https://openrouter.ai/docs/api/reference/chat-completion)
+  accepts a chat model ID and defaults to [`openai/gpt-6-luna`](https://openrouter.ai/openai/gpt-6-luna).
+  OpenAI uses [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna).
+  Check saved connections before [older models retire](https://developers.openai.com/api/docs/deprecations).
+  The REST OpenAI voice choices retire January 6, 2027. Use a local voice
+  or choose another provider after that date.
+* [OpenRouter read aloud](https://openrouter.ai/docs/guides/overview/multimodal/tts)
+  offers Gemini TTS because desktop playback requires WAV. It defaults to
+  `google/gemini-3.8-flash-lite-tts` and Kore. Change the voice in **Voices**.
+* The OpenAI-compatible entries accept a custom HTTPS service or loopback
+  server. Use a dedicated credential name for each server. The environment
+  reference `env:OPENAI_API_KEY` is reserved for the OpenAI host. Choose a
+  built-in OpenAI voice or supply your server's voice ID in **Voices**.
+
 ## ElevenLabs speech and voices
 
 1. In **Connections**, choose **ElevenLabs Scribe** for transcription,

@@ -1,5 +1,6 @@
 package com.sal7one.hearth.desktop.ui.screens.translation
 
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineKind
 import com.sal7one.hearth.core.PipelineConfig
@@ -54,7 +55,12 @@ internal fun translationState(
                 name = engine.name,
                 detail = engineRuntimeLabel(engine),
                 note = if (engine.available) {
-                    if (engine.kind == EngineKind.LOCAL) "Text stays local." else "Any endpoint that speaks chat completions."
+                    val route = DesktopCloudRoutes[engine.id]
+                    when {
+                        engine.kind == EngineKind.LOCAL -> "Text stays local."
+                        route?.fixed == true -> "Sends text to ${route.provider.label} for translation."
+                        else -> "Any endpoint that speaks chat completions."
+                    }
                 } else {
                     ""
                 },

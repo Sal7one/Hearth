@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sal7one.hearth.core.providers.CloudProvider
 import com.sal7one.hearth.desktop.ui.components.Banner
 import com.sal7one.hearth.desktop.ui.components.BannerTone
 import com.sal7one.hearth.desktop.ui.components.HearthCard
@@ -35,7 +36,9 @@ internal fun ConnectionsSidebar(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(4.dp))
             Text(ConnectionsCopy.ENV_DETAIL, style = HearthType.small, color = colors.muted)
             Spacer(Modifier.height(10.dp))
-            Banner("env:OPENAI_API_KEY", tone = BannerTone.Neutral)
+            CloudProvider.entries.forEach {
+                Banner("env:${it.name}_API_KEY", tone = BannerTone.Neutral)
+            }
             Spacer(Modifier.height(8.dp))
             Text(ConnectionsCopy.ENV_NOTE, style = HearthType.small, color = colors.muted)
         }

@@ -1,5 +1,6 @@
 package com.sal7one.hearth.desktop.ui.screens.settings
 
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineKind
 import com.sal7one.hearth.core.EngineSelection
@@ -40,8 +41,9 @@ internal fun verifiedSelectionMatches(selection: EngineSelection?, card: Desktop
 }
 
 /** This is connection configuration, not a probe of the provider or a decrypted-key claim. */
-internal fun connectionConfigured(engine: EngineDescriptor?, selection: EngineSelection?): Boolean {
+internal fun connectionConfigured(engine: EngineDescriptor?, selection: EngineSelection?, voiceId: String = ""): Boolean {
     if (engine == null || selection == null || !engine.available) return false
+    if (DesktopCloudRoutes.issue(selection, voiceId) != null) return false
     val endpoint = selection.endpoint.ifBlank { engine.defaultEndpoint }
     val local = runCatching { URI(endpoint).host in setOf("localhost", "127.0.0.1", "::1", "[::1]") }.getOrDefault(false)
     return (!engine.requiresCredential || local || selection.credentialId.isNotBlank()) &&

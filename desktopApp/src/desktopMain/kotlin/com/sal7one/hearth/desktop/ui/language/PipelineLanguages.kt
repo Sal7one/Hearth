@@ -4,7 +4,7 @@ import com.sal7one.hearth.core.*
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
-import com.sal7one.hearth.desktop.runtime.DesktopElevenLabs
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import java.util.Locale
 import java.net.URI
 import java.nio.file.Path
@@ -23,7 +23,8 @@ internal data class PipelineLanguageState(
 
 private val broadLanguages = (Locale.getISOLanguages().toSet() + setOf("yue", "fil", "nb", "ckb"))
     .filter { it != "auto" && it.isNotBlank() }.toSet()
-private val detectingSpeechEngines = setOf("whisper-local", "qwen3-asr-local", "nemotron-asr-local", "transcribepsy-local", "openai-stt", DesktopElevenLabs.STT)
+private val detectingSpeechEngines = setOf("whisper-local", "qwen3-asr-local", "nemotron-asr-local", "transcribepsy-local") +
+    DesktopCloudRoutes.engines.filter { it.stage == PipelineStage.STT }.map { it.id }
 // Exact code inventory in the pinned common-jni/.../whisper/upstream/src/whisper.cpp g_lang table.
 internal val whisperLanguageCodes = ("en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su yue").split(' ').toSet()
 
@@ -133,7 +134,7 @@ internal fun stageSetupState(config: PipelineConfig, stage: PipelineStage, capab
         }
     }
     if (engine.requiresCredential) {
-        DesktopElevenLabs.issue(route, config.voiceId)?.let { return StageSetupState(it) }
+        DesktopCloudRoutes.issue(route, config.voiceId)?.let { return StageSetupState(it) }
         val host = runCatching { URI(route.endpoint).host }.getOrNull()
         val local = host in setOf("localhost", "127.0.0.1", "::1", "[::1]")
         if (route.endpoint.isBlank() || route.credentialId.isBlank() && !local) return StageSetupState("Configure the endpoint and credential for ${engine.name}.")

@@ -15,8 +15,12 @@ import java.util.concurrent.Flow
 import kotlin.test.*
 
 class DesktopElevenLabsTest {
-    private val speech = EngineSelection(DesktopElevenLabs.STT, credentialId = "stt-elevenlabs-stt")
-    private val voice = EngineSelection(DesktopElevenLabs.TTS, credentialId = "tts-elevenlabs-tts")
+    private val speech = EngineSelection("elevenlabs-stt", credentialId = "stt-elevenlabs-stt")
+    private val voice = EngineSelection("elevenlabs-tts", credentialId = "tts-elevenlabs-tts")
+
+    private val routerSpeech = EngineSelection("openrouter-stt", credentialId = "stt-openrouter-stt")
+    private val routerTranslation = EngineSelection("openrouter-translation", credentialId = "env:OPENROUTER_API_KEY")
+    private val routerVoice = EngineSelection("openrouter-tts", credentialId = "tts-openrouter-tts")
 
     @Test fun importedRoutesCannotRedirectOrReuseAnotherProvidersKey() = runBlocking {
         val cloud = DesktopCloud(CredentialResolver { error("Credential read before validation") }, Path.of(".")) {
@@ -28,8 +32,21 @@ class DesktopElevenLabsTest {
             speech.copy(credentialId = voice.credentialId),
             speech.copy(modelId = "scribe_v2_realtime"),
             speech.copy(engineId = "openai-stt"),
+            routerSpeech.copy(endpoint = "https://example.invalid"),
+            routerSpeech.copy(credentialId = speech.credentialId),
+            routerSpeech.copy(credentialId = routerVoice.credentialId),
+            routerSpeech.copy(modelId = "scribe_v3"),
+            routerSpeech.copy(engineId = "openai-stt"),
+            routerSpeech.copy(engineId = "openai-stt", endpoint = "https://example.invalid", credentialId = "env:OPENAI_API_KEY"),
+            routerSpeech.copy(engineId = "openai-stt", credentialId = "env:OPENROUTER_API_KEY"),
         )) {
             assertFailsWith<IllegalArgumentException> { cloud.recognize(ByteArray(3200), invalid, "en") }
+        }
+        assertFailsWith<IllegalArgumentException> { cloud.synthesize("hello", routerVoice, "alloy") }
+        assertFailsWith<IllegalArgumentException> { cloud.synthesize("hello", routerVoice.copy(modelId = "openai/tts-1"), "Kore") }
+        assertFailsWith<IllegalArgumentException> { cloud.translate("hello", routerSpeech, "en", "es") }
+        assertFailsWith<IllegalArgumentException> {
+            cloud.translate("hello", routerTranslation.copy(credentialId = "env:ELEVENLABS_API_KEY"), "en", "es")
         }
         for (id in listOf("", "../redirect", "id?other=1")) {
             assertFailsWith<IllegalArgumentException> { cloud.synthesize("hello", voice, id) }
@@ -72,6 +89,73 @@ class DesktopElevenLabsTest {
             assertFalse(body(calls[3]).contains("language_code"))
         } finally {
             root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun missingOrWrongRouterKeyStopsBeforeNetworkAndNeverFallsBack() = runBlocking {
+        for (key in listOf(null, "sk-test-wrong-provider", "sk_test-wrong-provider")) {
+            val reads = mutableListOf<String>()
+            val cloud = DesktopCloud(CredentialResolver { reads += it; key }, Path.of(".")) {
+                error("Invalid credentials reached the network")
+            }
+            val failure = assertFailsWith<IllegalArgumentException> {
+                cloud.translate("hello", routerTranslation, "en", "es")
+            }
+            assertContains(failure.message.orEmpty(), "OpenRouter")
+            assertEquals(listOf(routerTranslation.credentialId), reads)
+        }
+    }
+
+    @Test fun openRouterUsesDedicatedMultipartChatAndWavRequests() = runBlocking {
+        val root = Files.createTempDirectory("hearth-router-test")
+        try {
+            val audio = WaveWriter(root.resolve("sample.wav"), 24000).use {
+                it.append(FloatArray(4800) { .1f })
+                Files.readAllBytes(it.publish())
+            }
+            val calls = mutableListOf<HttpRequest>()
+            val cloud = DesktopCloud(CredentialResolver { "test-$it" }, root) { request ->
+                calls.add(request)
+                assertEquals("https", request.uri().scheme)
+                assertEquals("openrouter.ai", request.uri().host)
+                assertTrue(request.headers().firstValue("xi-api-key").isEmpty)
+                respond(when (request.uri().path) {
+                    "/api/v1/audio/transcriptions" -> """{"text":"hello"}""".toByteArray()
+                    "/api/v1/chat/completions" -> """{"choices":[{"message":{"content":"hola"},"finish_reason":"stop"}]}""".toByteArray()
+                    "/api/v1/audio/speech" -> audio
+                    else -> error("Unexpected route")
+                })
+            }
+            assertEquals("hello", cloud.recognize(ByteArray(3200), routerSpeech, "en"))
+            assertEquals("hola", cloud.translate("hello", routerTranslation, "en", "es"))
+            val spoken = cloud.synthesize("hola", routerVoice, "", "es")
+            assertContentEquals(audio, Files.readAllBytes(Path.of(spoken.path)))
+            assertEquals(3, calls.size)
+            listOf(routerSpeech, routerTranslation, routerVoice).forEachIndexed { index, selection ->
+                assertEquals("Bearer test-${selection.credentialId}", calls[index].headers().firstValue("Authorization").get())
+            }
+            assertContains(body(calls[0]), "name=\"model\"\r\n\r\nopenai/whisper-large-v3-turbo")
+            assertContains(body(calls[0]), "name=\"language\"\r\n\r\nen")
+            assertContains(body(calls[0]), "RIFF")
+            assertContains(body(calls[1]), "\"model\":\"openai/gpt-6-luna\"")
+            assertContains(body(calls[1]), "\"content\":\"hello\"")
+            assertContains(body(calls[2]), "\"model\":\"google/gemini-3.8-flash-lite-tts\"")
+            assertContains(body(calls[2]), "\"response_format\":\"wav\"")
+            assertContains(body(calls[2]), "\"voice\":\"Kore\"")
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun routerRejectsProviderErrorsInSuccessfulHttpResponses() = runBlocking {
+        for (json in listOf(
+            """{"error":{"message":"private"},"choices":[{"message":{"content":"ignore"}}]}""",
+            """{"choices":[{"message":{"content":"partial"},"finish_reason":"error"}]}""",
+            """{"choices":[{"message":{"content":null}}]}""",
+        )) {
+            val cloud = DesktopCloud(CredentialResolver { "test" }, Path.of(".")) { respond(json.toByteArray()) }
+            val failure = assertFailsWith<IllegalStateException> { cloud.translate("hello", routerTranslation, "en", "es") }
+            assertFalse(failure.message.orEmpty().contains("private"))
         }
     }
 

@@ -9,7 +9,7 @@ internal object ConnectionsCopy {
             "local-only setup."
     const val PROVIDERS = "Provider connections"
     const val PROVIDERS_DETAIL =
-        "Choose ElevenLabs, an OpenAI-compatible service or a local server. Cloud services may charge for requests."
+        "Choose OpenRouter, ElevenLabs, an OpenAI-compatible service or a local server. Cloud services may charge for requests."
     const val USE = "Use this connection"
     const val IN_USE = "In use"
     const val NOT_IN_USE = "Not in use"
@@ -25,7 +25,7 @@ internal object ConnectionsCopy {
     const val SAVE = "Save"
     const val SAVE_KEY = "Save key"
     const val FORGET_KEY = "Forget key"
-    const val KEY_SAVED = "Key configured"
+    const val KEY_SAVED = "Reference saved"
 
     const val WHERE_KEYS = "Where keys live"
     const val WHERE_KEYS_DETAIL =

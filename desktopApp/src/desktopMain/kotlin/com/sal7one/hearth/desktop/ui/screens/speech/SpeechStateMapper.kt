@@ -7,7 +7,7 @@ import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.runtime.AudioCaptureDevice
-import com.sal7one.hearth.desktop.runtime.DesktopElevenLabs
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import com.sal7one.hearth.desktop.selection
 import com.sal7one.hearth.desktop.ui.screens.settings.ChoiceOption
 import com.sal7one.hearth.desktop.ui.screens.settings.SelectOption
@@ -43,7 +43,7 @@ internal fun speechState(
         note = if (engine.available) {
             when {
                 engine.kind == EngineKind.LOCAL -> "Audio never leaves the machine."
-                engine.id == DesktopElevenLabs.STT -> "Sends short audio clips to ElevenLabs."
+                DesktopCloudRoutes[engine.id]?.fixed == true -> "Sends short audio clips to ${DesktopCloudRoutes[engine.id]?.provider?.label}."
                 else -> "Sends audio to an endpoint you control."
             }
         } else {

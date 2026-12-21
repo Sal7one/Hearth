@@ -178,15 +178,7 @@ class DesktopEngines(
             local("llama-translation-local", "Local GGUF translation", PipelineStage.TRANSLATION, "transiber_translation"),
             local("marian-local", "CTranslate2 · Marian/OPUS", PipelineStage.TRANSLATION, "hearth_desktop_ct2"),
             local("supertonic-local", "Supertonic 3", PipelineStage.TTS, "hearth_supertonic_jni", SupertonicCatalog.languages),
-            EngineDescriptor("openai-stt", "OpenAI-compatible transcription", PipelineStage.STT, EngineKind.CLOUD,
-                streaming = true, requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions",
-                defaultModel = DesktopCloud.DEFAULT_TRANSCRIPTION_MODEL),
-            DesktopElevenLabs.speech,
-            EngineDescriptor("openai-translation", "OpenAI-compatible translation", PipelineStage.TRANSLATION, EngineKind.CLOUD,
-                requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/chat/completions", defaultModel = "gpt-4.1-mini"),
-            EngineDescriptor("openai-tts", "OpenAI-compatible speech", PipelineStage.TTS, EngineKind.CLOUD,
-                requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/audio/speech", defaultModel = "gpt-4o-mini-tts"),
-            DesktopElevenLabs.voice,
+            *DesktopCloudRoutes.engines.toTypedArray(),
             EngineDescriptor("ming-tts", "Ming-3.0 TTS (self-hosted)", PipelineStage.TTS, EngineKind.CLOUD,
                 languages = MING_LANGUAGES, requiresCredential = true,
                 defaultEndpoint = "http://127.0.0.1:8787/speech", defaultModel = "inclusionAI/Ming-3.0-tts-0.5B"),
@@ -197,7 +189,7 @@ class DesktopEngines(
 
     override suspend fun recognize(input: PipelineInput, selection: EngineSelection, sourceLanguage: String, emit: suspend (SpeechSegment) -> Unit) {
         check(!closed.get()) { "Desktop engines are closed" }
-        val cloudSpeech = selection.engineId == "openai-stt" || selection.engineId == DesktopElevenLabs.STT
+        val cloudSpeech = DesktopCloudRoutes[selection.engineId]?.engine?.stage == PipelineStage.STT
         require(cloudSpeech || selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local")) { "Unknown speech engine: ${selection.engineId}" }
         // Nemotron also has an NVIDIA CUDA backend on Windows; the other engines here run on the CPU only.
         val nemotronCuda = selection.engineId == "nemotron-asr-local" && desktopCompute(selection).backend == DesktopCompute.CUDA
@@ -405,7 +397,7 @@ class DesktopEngines(
     override suspend fun translate(text: String, selection: EngineSelection, sourceLanguage: String, targetLanguage: String): String {
         check(!closed.get()) { "Desktop engines are closed" }
         require(text.isNotBlank() && text.length <= TextChunks.MAX_TEXT_CHARACTERS) { "Translation accepts 1–32000 characters" }
-        if (selection.engineId == "openai-translation") return cloud.translate(text, selection, sourceLanguage, targetLanguage)
+        if (DesktopCloudRoutes[selection.engineId]?.engine?.stage == PipelineStage.TRANSLATION) return cloud.translate(text, selection, sourceLanguage, targetLanguage)
         if (selection.engineId == "marian-local") { requireCpuAcceleration(selection); return translateCt2(text, selection, sourceLanguage, targetLanguage) }
         require(selection.engineId == "llama-translation-local") { "Unknown translation engine: ${selection.engineId}" }
         return translationGate.withLock {
@@ -539,7 +531,7 @@ class DesktopEngines(
     override suspend fun synthesize(text: String, selection: EngineSelection, language: String, voiceId: String): GeneratedAudio {
         check(!closed.get()) { "Desktop engines are closed" }
         require(text.isNotBlank()) { "Read aloud needs text" }
-        if (selection.engineId == "openai-tts" || selection.engineId == DesktopElevenLabs.TTS)
+        if (DesktopCloudRoutes[selection.engineId]?.engine?.stage == PipelineStage.TTS)
             return cloud.synthesize(text, selection, voiceId, language)
         if (selection.engineId == "ming-tts") return cloud.synthesizeMing(text, selection, language, voiceId)
         if (selection.engineId == "system-tts") return DesktopSystemSpeech.synthesize(text, language, voiceId, appDataDirectory)

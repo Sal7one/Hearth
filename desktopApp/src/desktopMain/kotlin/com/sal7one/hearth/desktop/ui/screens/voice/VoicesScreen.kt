@@ -24,7 +24,9 @@ import com.sal7one.hearth.desktop.ui.components.HearthButton
 import com.sal7one.hearth.desktop.ui.components.HearthCard
 import com.sal7one.hearth.desktop.ui.components.HearthSlider
 import com.sal7one.hearth.desktop.ui.components.HearthTextField
-import com.sal7one.hearth.desktop.runtime.DesktopElevenLabs
+import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
+import com.sal7one.hearth.desktop.ui.screens.settings.SelectOption
+import com.sal7one.hearth.desktop.ui.screens.settings.SettingsSelect
 import com.sal7one.hearth.desktop.ui.components.PageHeader
 import com.sal7one.hearth.desktop.ui.components.Segmented
 import com.sal7one.hearth.desktop.ui.components.SwitchRow
@@ -90,16 +92,26 @@ internal fun VoicesScreen(
                     }
                 }
 
-                if (state.selectedEngineId == DesktopElevenLabs.TTS) HearthCard(padding = 20.dp) {
-                    var voice by remember(state.selectedStyle) { mutableStateOf(state.selectedStyle) }
-                    FormRow(label = "ElevenLabs voice ID",
-                        hint = "Copy the voice ID from My Voices in your ElevenLabs account. Read aloud shares text with ElevenLabs.",
-                        showDivider = false) {
-                        HearthTextField(voice, { voice = it.trim().take(128) }, "Voice ID")
+                val route = state.selectedEngineId?.let { DesktopCloudRoutes[it] }
+                if (route != null) HearthCard(padding = 20.dp) {
+                    val preset = state.styles.isNotEmpty()
+                    val label = if (route.fixed) route.provider.label else "OpenAI-compatible"
+                    var voice by remember(state.selectedEngineId, state.selectedStyle) { mutableStateOf(state.selectedStyle) }
+                    FormRow(label = "$label voice",
+                        hint = when {
+                            preset -> "Choose the voice for read aloud. Text goes to ${route.provider.label}."
+                            route.fixed -> "Copy the voice ID from My Voices in your ElevenLabs account."
+                            else -> "Enter a voice name or ID accepted by your server."
+                        }, showDivider = false) {
+                        if (preset) SettingsSelect(voice, state.styles.map { SelectOption(it, it) }, { voice = it })
+                        else HearthTextField(voice, { voice = it.trim().take(128) }, "Voice ID")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HearthButton("Save voice", { actions.onSelectStyle(voice) },
-                                enabled = DesktopElevenLabs.validVoiceId(voice) && voice != state.selectedStyle,
-                                tone = ButtonTone.Primary, size = ButtonSize.Small)
+                                enabled = voice != state.selectedStyle && when {
+                                    preset -> voice in state.styles
+                                    route.fixed -> DesktopCloudRoutes.validVoiceId(voice)
+                                    else -> voice.isNotBlank()
+                                }, tone = ButtonTone.Primary, size = ButtonSize.Small)
                             HearthButton("Model and key", { actions.onNavigate(DesktopScreen.CONNECTIONS) },
                                 tone = ButtonTone.Secondary, size = ButtonSize.Small)
                         }
