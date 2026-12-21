@@ -73,22 +73,28 @@ internal class FaceTracker {
         return filtered
     }
 
-    /** Keep the entire 56 × 17 cm panel below the eyes and clear of the control panel. */
-    fun caption(eyes: Point2, controls: Point2?, controlsScale: Float): Point2? {
-        val y = eyes.y - .30f
-        val x = eyes.x + side * .34f
-        val halfWidth = .512f * controlsScale + .32f
-        val halfHeight = .296f * controlsScale + .125f
+    /** Leave 21.5 cm below the eyes and a 4 cm gutter around the projected controls. */
+    fun caption(eyes: Point2, controls: Point2?, controlsScale: Float, sizes: PanelSizes = PanelSizes()): Point2? {
+        val faceWidth = PanelKind.Face.width * sizes.face.factor
+        val faceHeight = PanelKind.Face.height * sizes.face.factor
+        val offset = side * (.06f + faceWidth / 2)
+        val y = eyes.y - .215f - faceHeight / 2
+        val x = eyes.x + offset
+        val deskScale = controlsScale * sizes.desk.factor
+        val halfWidth = (PanelKind.Desk.width * deskScale + faceWidth) / 2 + .04f
+        val halfHeight = (PanelKind.Desk.height * deskScale + faceHeight) / 2 + .04f
         fun available(candidate: Float) = abs(candidate) <= 1.15f && (controls == null ||
             abs(y - controls.y) >= halfHeight || abs(candidate - controls.x) >= halfWidth)
-        val opposite = eyes.x - side * .34f
+        val opposite = eyes.x - offset
         val result = when {
             available(x) -> x
             available(opposite) -> opposite
             controls == null -> return null
-            else -> controls.x + side * halfWidth
+            else -> listOf(controls.x + side * halfWidth, controls.x - side * halfWidth)
+                .filter { abs(it) <= 1.15f }
+                .minByOrNull { abs(it - eyes.x) } ?: return null
         }
-        if (abs(result) > 1.15f || abs(result - eyes.x) > .98f) return null
+        if (abs(result - eyes.x) > 1.15f) return null
         return Point2(result, y)
     }
 }

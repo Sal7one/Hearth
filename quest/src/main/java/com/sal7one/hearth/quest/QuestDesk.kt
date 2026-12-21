@@ -26,11 +26,16 @@ internal interface RoomControls {
     fun requestMic()
     fun camera(active: Boolean, hasText: Boolean)
     fun chooseDeck()
+    fun scan(capture: Boolean) {}
+    fun seat(index: Int): Boolean = false
+    fun clearSeats() {}
+    fun showSeats(visible: Boolean) {}
+    fun speechWindow(speaking: Boolean) {}
 }
 
-internal enum class Page { Game, Tutor, Label, Review, Listen }
+internal enum class Page { Room, Listen, Game, Tutor, Label, Review }
 internal enum class Lines { Both, English, Target }
-internal enum class Overlay { Settings, Languages, Plugins, Services }
+internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services }
 internal val languageNames = mapOf("es" to "Spanish", "zh" to "Chinese", "ru" to "Russian", "ar" to "Arabic")
 internal val languageScripts = mapOf("es" to "Español", "zh" to "中文", "ru" to "Русский", "ar" to "العربية")
 internal data class Feedback(val card: WordCard, val right: Boolean)
@@ -41,11 +46,16 @@ internal class QuestDesk(
     val room: RoomControls,
     val voice: Pronunciation,
     initialLanguage: String = "es",
+    initialSizes: PanelSizes = PanelSizes(),
+    private val onSizesChanged: (PanelSizes) -> Unit = {},
     private val rememberLanguage: (String) -> Unit = {},
 ) {
     var store by mutableStateOf<WordCards?>(null)
     var status by mutableStateOf("")
-    var page by mutableStateOf(Page.Game)
+    var page by mutableStateOf(Page.Room)
+    val people = People()
+    var showPeople by mutableStateOf(false)
+    var scanState by mutableStateOf(RoomScanState())
     var language by mutableStateOf(initialLanguage.takeIf { it in RoomWords.languages } ?: "es")
         private set
     val target get() = languageNames.getValue(language)
@@ -53,6 +63,8 @@ internal class QuestDesk(
         private set
     var locked by mutableStateOf(false)
     var distance by mutableStateOf(1.5f)
+    var sizes by mutableStateOf(initialSizes)
+        private set
     var font by mutableStateOf(32)
     var contrast by mutableStateOf(false)
     var lines by mutableStateOf(Lines.Both)
@@ -83,7 +95,15 @@ internal class QuestDesk(
 
     val challenge get() = feedback?.card ?: round?.current?.card
 
+    fun resize(next: PanelSizes) {
+        if (next == sizes) return
+        sizes = next
+        onSizesChanged(next)
+    }
+
     fun suspendSession() {
+        room.speechWindow(false)
+        people.resetSpeech()
         caption = null
         replay.pause()
         voice.stop()

@@ -63,6 +63,7 @@ class QuestPanelTest {
         var pins = 0
         val showWord = mutableStateOf(false)
         val showFace = mutableStateOf(false)
+        val showSeat = mutableStateOf(false)
         var tracking = false
         val room = object : RoomControls {
             override fun recenter(distance: Float) {}
@@ -75,21 +76,51 @@ class QuestPanelTest {
             override fun prune(ids: Set<String>) { ids.forEach(::forget) }
             override fun requestCamera() {}
             override fun requestMic() {}
+            override fun seat(index: Int) = true
             override fun chooseDeck() {}
             override fun camera(active: Boolean, hasText: Boolean) { tracking = active && hasText }
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val activity = ui.activity
         val replay = LiveReplay(scope) { activity.assets.open("session.jsonl").bufferedReader().use { it.readLines() } }
-        val desk = QuestDesk(scope, replay, room, Pronunciation(activity) {})
+        val prefs = activity.getSharedPreferences("practice", 0)
+        val desk = QuestDesk(scope, replay, room, Pronunciation(activity) {},
+            initialSizes = PanelSizes.read(prefs), onSizesChanged = { it.save(prefs) })
         desk.store = WordCards(activity)
         try {
             ui.setContent {
-                if (showFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
+                if (showSeat.value) Box(Modifier.size(560.dp, 170.dp)) { SeatSubtitle(desk, 0) }
+                else if (showFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
                 else if (showWord.value) Box(Modifier.size(440.dp, 240.dp)) { WordPanel(desk) }
                 else Box(Modifier.size(1024.dp, 592.dp)) { HearthPanel(desk) }
             }
             fun tap(label: String) = ui.onNodeWithText(label).assertIsDisplayed().performClick()
+            capture("scan-empty")
+            ui.runOnIdle { desk.scanState = sampleScanForPreview() }
+            capture("scan")
+            ui.runOnIdle { desk.scanState = RoomScanState() }
+            tap("People")
+            ui.onAllNodesWithText("Place")[0].performClick()
+            ui.onAllNodesWithText("Select")[0].performClick()
+            capture("people")
+            tap("Caption a phrase")
+            ui.onNodeWithText("Short English phrase").performTextInput("cup")
+            tap("Show")
+            ui.onNodeWithText("la taza").assertIsDisplayed()
+            capture("seated")
+            ui.runOnIdle { showSeat.value = true }
+            ui.onNodeWithText("Person 1").assertIsDisplayed()
+            ui.onNodeWithText("la taza").assertIsDisplayed()
+            capture("seat", 560, 170)
+            ui.runOnIdle { desk.people.manual = null; desk.people.estimate = 0 }
+            ui.onNodeWithText("Estimate").assertIsDisplayed()
+            ui.runOnIdle { desk.people.estimate = null }
+            ui.onNodeWithText("la taza").assertDoesNotExist()
+            ui.runOnIdle { showSeat.value = false }
+            tap("Room")
+            tap("Clear")
+            tap("Game")
+            ui.waitForIdle()
             ui.waitUntil(5_000) { desk.round != null && !desk.busy }
             capture("game")
             tap("Mark in room")
@@ -157,6 +188,21 @@ class QuestPanelTest {
             tap("Large")
             tap("High contrast")
             capture("settings")
+            tap("Panel sizes")
+            ui.onNodeWithContentDescription("Main panel 80%").performClick().assertIsSelected()
+            ui.onNodeWithContentDescription("Room label 125%").performClick().assertIsSelected()
+            ui.onNodeWithContentDescription("Face subtitle 80%").performClick().assertIsSelected()
+            val chosen = PanelSizes(PanelSize.Small, PanelSize.Large, PanelSize.Small)
+            assertEquals(chosen, PanelSizes.read(prefs))
+            ui.onNodeWithText("55 × 30 cm").assertIsDisplayed()
+            ui.mainClock.advanceTimeBy(250)
+            capture("sizes")
+            tap("Done")
+            tap("Panel sizes")
+            assertEquals(chosen, desk.sizes)
+            tap("Reset sizes")
+            assertEquals(PanelSizes(), PanelSizes.read(prefs))
+            tap("Done")
             tap("Done")
             capture("large")
             ui.onNodeWithContentDescription("Settings").performClick()

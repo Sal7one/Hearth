@@ -1,9 +1,38 @@
-# Hearth Quest 0.2
+# Hearth Quest 0.3
 
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
 Russian or Arabic. English is the prompt language. The headset remembers
 your choice. This is a local development build awaiting headset testing.
+
+The [interactive café simulator](showcase/README.md) runs in a browser.
+Its 3D café, family, scan sweep, day and night lighting and narrated tour
+are simulations. **Quest UI** in the simulator shows the actual Compose
+components rendered with sample data on the development machine.
+
+## Map a room and place subtitles
+
+1. Open **Room → Room scan**. Choose **Load room** for an existing space
+   or **Scan room** to open Quest Space Setup. Allow scene access. The
+   top-down view uses the saved floor, walls and available furniture from
+   MRUK and shows your position. Space Setup can change the surfaces used
+   by saved word pins. Starting a new scan clears the temporary speakers.
+2. With everyone’s agreement, open **Room → People**. Enter up to three
+   nicknames. Choose **Place** and drag each tag just below the person’s
+   face. Choose **Move** if someone changes seats. Names and tag positions
+   last for this session and clear on headset removal.
+3. Leave the camera off. Choose **Select → Caption a phrase** and type
+   or speak one phrase. Change the highlighted name to correct placement.
+   Choose **Unassigned** to keep the subtitle on the main panel.
+4. To try automatic placement, enable **Face follow** and choose
+   **Estimate**. Speak one phrase at a time. The app looks for changing
+   mouth contrast near one seat during the recognizer’s speech interval.
+   Head turns, movement, lighting and talking over each other can confuse
+   it. Unclear results stay on the main panel. Picking a name overrides
+   the estimate. Typed text has no speech interval.
+5. Under **Settings → Panel sizes**, adjust the main panel, room label and
+   face subtitle independently to 80%, 100% or 125%. Name tags follow the
+   face size. These choices persist on this headset.
 
 ## Try a session
 
@@ -33,7 +62,7 @@ your choice. This is a local development build awaiting headset testing.
    can turn a phrase into an editable card. **Play demo** replays the
    [five-second event trace](../docs/handoff/quest-3/session.jsonl) with
    paired lines in each language. These are sample events.
-6. For a consenting practice partner, enable **Face follow** in Listen.
+6. With no seats placed and a consenting practice partner, enable **Face follow** in Listen.
    Play the demo or show a phrase. When exactly one stable frontal face
    is detected, a second caption appears below or beside it. The main
    panel stays readable if tracking is uncertain. The controls include
@@ -76,9 +105,11 @@ editions do not share decks or progress.
 - The camera is optional and off by default. The app requests headset
   camera access on **Face follow**. It samples anonymous face positions
   about six times per second during playback or for up to 20 seconds per
-  phrase. It uses a fixed 1.65 m reading plane. It does not identify people,
-  infer who is speaking, estimate face depth or follow bodies. The detector
-  can miss people. Frames are processed locally and discarded.
+  phrase. The single-face overlay uses a fixed 1.65 m reading plane. The
+  detector can miss people. Frames are processed locally and discarded.
+  No face templates, identity recognition, depth estimation or body tracking
+  are used. The seat estimate uses visual motion during speech. It cannot
+  determine the direction of sound from the microphone.
 - **Speak** requests microphone access only if on-device recognition is
   available. Each tap captures one utterance. Availability of offline
   recognition and voices depends on the installed headset services.
@@ -89,8 +120,8 @@ editions do not share decks or progress.
   imported notes per language, daily progress, and surface-relative pins
   keyed by card, room and surface IDs. The app reads v1 Arabic cards and
   the previous single-pin format. Exported JSON is plain text.
-- No continuous speech stream, automatic object identification, active
-  speaker detection or PC pairing is included.
+- Continuous speech streaming, automatic object identification and PC
+  pairing remain future work.
 
 ## Build and verify
 
@@ -118,6 +149,13 @@ network adapter. The file importer is independent of both.
 
 ## Checks on a connected headset
 
+- Load an existing space, cancel a rescan, deny scene permission and
+  complete a fresh scan. Compare the floor outline and heading with the
+  real room. Check a doorway crossing and return to a saved surface.
+- Try manual seats with the camera disabled. With consent, try two speakers,
+  overlapping speech, silence, movement and manual corrections. Check
+  accuracy and latency against known turns. Confirm that removing the
+  headset clears the tags. Check all three sizes against faces and hands.
 - Verify panel scale and hand/controller grabs, the keyboard, local file
   picker and separate permission denials. Test a real exported deck twice
   after an edit. Confirm retained progress and correct removal counts.

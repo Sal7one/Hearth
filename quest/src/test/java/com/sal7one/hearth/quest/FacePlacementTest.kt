@@ -44,4 +44,16 @@ class FacePlacementTest {
         assertNull(filter.caption(eyes, menu, 2f))
         assertTrue(requireNotNull(filter.caption(Point2(1f, 0f), null, 0f)).x < 1f)
     }
+
+    @Test fun allSizesLeaveRoomForTheSubtitleAndRetainEyeClearance() {
+        val anchor = Point2(0f, 0f)
+        val controls = Point2(0f, -.34f)
+        for (desk in PanelSize.entries) for (face in PanelSize.entries) {
+            val sizes = PanelSizes(desk = desk, face = face)
+            val text = requireNotNull(FaceTracker().caption(anchor, controls, 1.1f, sizes))
+            val innerEdge = abs(text.x) - face.factor * .28f
+            assertTrue(innerEdge > .512f * desk.factor * 1.1f + .039f)
+            assertEquals(anchor.y - .215f, text.y + .085f * face.factor, .001f)
+        }
+    }
 }

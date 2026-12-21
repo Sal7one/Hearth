@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -32,6 +33,9 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var mruk: MRUKFeature
     private var room: RoomPlacement? = null
+    private var scanner: RoomScanner? = null
+    private var pendingScan: Boolean? = null
+    private var resumed = false
     private var pinRequest: String? = null
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
@@ -45,7 +49,14 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         val replay = LiveReplay(scope) { assets.open("session.jsonl").bufferedReader(Charsets.UTF_8).use { it.readLines() } }
         val prefs = getSharedPreferences("practice", MODE_PRIVATE)
         QuestDesk(scope, replay, this, Pronunciation(this) { message -> runOnUiThread { desk.status = message } },
-            prefs.getString("target", "es").orEmpty()) { code -> prefs.edit().putString("target", code).apply() }
+            initialLanguage = prefs.getString("target", "es").orEmpty(),
+            initialSizes = PanelSizes.read(prefs),
+            onSizesChanged = { sizes ->
+                room?.resize(sizes)
+                sizes.save(prefs)
+            },
+            rememberLanguage = { code -> prefs.edit().putString("target", code).apply() },
+        )
     }
 
     override fun registerFeatures(): List<SpatialFeature> {
@@ -59,6 +70,14 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         scene.enablePassthrough(true)
         power.addThermalStatusListener(mainExecutor, heatListener)
         scope.launch {
+            while (true) {
+                if (resumed && desk.page == Page.Room && desk.overlay == null && !desk.showPeople) {
+                    scanner?.let { it.update(); desk.scanState = it.state }
+                }
+                delay(200)
+            }
+        }
+        scope.launch {
             val store = withContext(Dispatchers.IO) { runCatching { WordCards(applicationContext) }.getOrNull() }
             desk.store = store
             if (store == null) desk.status = "Could not open your word cards."
@@ -70,11 +89,18 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         super.onSceneReady()
         scene.setReferenceSpace(ReferenceSpace.LOCAL_FLOOR)
         room?.close()
-        room = RoomPlacement(this, mruk, R.id.caption_panel, R.id.word_panel, R.id.face_panel) { message ->
+        scanner?.close()
+        scanner = RoomScanner(this, mruk)
+        desk.scanState = RoomScanState()
+        desk.people.reset()
+        room = RoomPlacement(this, mruk, R.id.caption_panel, R.id.word_panel, R.id.face_panel, desk.sizes) { message ->
             runOnUiThread { desk.status = message }
         }
         room?.onFaceState = { state -> runOnUiThread { desk.faceState = state } }
         room?.onPinsChanged = { ids -> desk.pins = ids }
+        room?.onEstimate = { index ->
+            if (desk.people.listening && desk.people.manual == null && index in desk.people.placed) desk.people.estimate = index
+        }
         recenter(desk.distance)
         lock(desk.locked)
         restorePlacement()
@@ -90,20 +116,36 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun registerPanels(): List<PanelRegistration> = listOf(
-        panel(R.id.caption_panel, 1.024f, .592f) { HearthPanel(desk) },
-        panel(R.id.face_panel, .56f, .17f) { FaceSubtitle(desk) },
-        panel(R.id.word_panel, .44f, .24f) { WordPanel(desk) },
+        panel(R.id.caption_panel, PanelKind.Desk) { HearthPanel(desk) },
+        panel(R.id.face_panel, PanelKind.Face) { FaceSubtitle(desk) },
+        panel(R.id.word_panel, PanelKind.Word) { WordPanel(desk) },
+        panel(R.id.seat_one, PanelKind.Face) { SeatSubtitle(desk, 0) },
+        panel(R.id.seat_two, PanelKind.Face) { SeatSubtitle(desk, 1) },
+        panel(R.id.seat_three, PanelKind.Face) { SeatSubtitle(desk, 2) },
     )
 
-    private fun panel(id: Int, width: Float, height: Float, content: @Composable () -> Unit) =
+    private fun panel(id: Int, kind: PanelKind, content: @Composable () -> Unit) =
         ComposeViewPanelRegistration(id,
             composeViewCreator = { _, context -> ComposeView(context).apply { setContent(content) } },
             settingsCreator = { UIPanelSettings(
-                shape = QuadShapeOptions(width = width, height = height),
+                shape = QuadShapeOptions(width = kind.width, height = kind.height),
                 display = DpPerMeterDisplayOptions(dpPerMeter = 1000f),
             ) },
         )
 
+    override fun scan(capture: Boolean) {
+        if (checkSelfPermission(SCENE) == PackageManager.PERMISSION_GRANTED) {
+            if (capture) { clearSeats(); desk.people.reset() }
+            scanner?.scan(capture)
+        } else if (pendingScan == null) {
+            pendingScan = capture
+            requestPermissions(arrayOf(SCENE), REQUEST_SCAN)
+        }
+    }
+    override fun seat(index: Int) = room?.seat(index) == true
+    override fun showSeats(visible: Boolean) { room?.showSeats(visible) }
+    override fun clearSeats() { room?.clearSeats() }
+    override fun speechWindow(speaking: Boolean) { room?.speechWindow(speaking) }
     override fun recenter(distance: Float) { room?.recenter(distance) }
     override fun lock(locked: Boolean) { room?.pinCaptions(locked) }
     override fun place(id: String) { room?.placeLabel(id) }
@@ -127,7 +169,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun camera(active: Boolean, hasText: Boolean) {
-        val allowed = active && desk.followFace && (desk.replay.state.value.running || desk.caption != null) &&
+        val allowed = active && desk.followFace && (desk.replay.state.value.running || desk.caption != null || desk.people.listening) &&
             desk.page == Page.Listen && desk.overlay == null &&
             checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED &&
             power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE
@@ -166,6 +208,12 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val allowed = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (requestCode == REQUEST_SCAN) {
+            val requested = pendingScan
+            pendingScan = null
+            if (allowed && requested != null && desk.page == Page.Room && !desk.showPeople && desk.overlay == null) scan(requested)
+            else if (!allowed) desk.status = "Room access denied. People and practice still work."
+        }
         if (requestCode == REQUEST_CAMERA) {
             desk.followFace = allowed
             desk.status = if (allowed) "Play the sample to try face follow." else "Camera off. Captions stay on the panel."
@@ -186,11 +234,14 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         desk.checkDay()
     }
 
     override fun onHMDUnmounted() {
         suspendPlayback()
+        clearSeats()
+        desk.people.reset()
         super.onHMDUnmounted()
     }
 
@@ -200,11 +251,16 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun onPause() {
+        resumed = false
         suspendPlayback()
         super.onPause()
     }
 
     override fun onSpatialShutdown() {
+        scanner?.close()
+        scanner = null
+        desk.scanState = RoomScanState()
+        desk.people.reset()
         room?.close()
         room = null
         super.onSpatialShutdown()
@@ -223,5 +279,6 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         const val REQUEST_CAMERA = 305
         const val REQUEST_MIC = 306
         const val REQUEST_FILE = 307
+        const val REQUEST_SCAN = 308
     }
 }

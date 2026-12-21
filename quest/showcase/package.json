@@ -1,0 +1,21 @@
+{
+  "name": "hearth-quest-showcase",
+  "private": true,
+  "type": "module",
+  "version": "0.3.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs",
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource-variable/dm-sans": "5.2.8",
+    "@fontsource-variable/fredoka": "5.2.8",
+    "lucide": "0.545.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "playwright-core": "1.56.1"
+  }
+}

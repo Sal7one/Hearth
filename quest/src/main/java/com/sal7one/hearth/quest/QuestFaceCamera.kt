@@ -34,6 +34,7 @@ internal data class Sight(
     val confidence: Float,
     val multiple: Boolean,
     val realtime: Boolean,
+    val mouths: List<Mouth>,
 )
 
 internal class QuestFaceCamera(
@@ -173,10 +174,10 @@ internal class QuestFaceCamera(
 
     /** A reusable RGB565 scratch buffer. Only luminance is needed by Android's face locator. */
     private class Detector : AutoCloseable {
-        private val detector = FaceDetector(640, 480, 2)
+        private val detector = FaceDetector(640, 480, 4)
         private val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.RGB_565)
         private val colors = IntArray(640 * 480)
-        private val faces = arrayOfNulls<FaceDetector.Face>(2)
+        private val faces = arrayOfNulls<FaceDetector.Face>(4)
 
         fun copyLuma(image: Image) {
             val plane = image.planes[0]
@@ -193,11 +194,18 @@ internal class QuestFaceCamera(
                 }
             }
             bitmap.setPixels(colors, 0, 640, 0, 0, 640, 480)
-            colors.fill(0)
         }
 
         fun detect(lens: Lens, time: Long): Sight {
             val count = try { detector.findFaces(bitmap, faces) } finally { bitmap.eraseColor(0) }
+            val mouths = (0 until count).mapNotNull { i ->
+                val face = faces[i]?.takeIf { it.confidence() >= .55f } ?: return@mapNotNull null
+                val eyes = PointF()
+                face.getMidPoint(eyes)
+                val openness = mouthContrast(colors, eyes.x, eyes.y, face.eyesDistance()) ?: return@mapNotNull null
+                Mouth(lens.calibration.ray(eyes.x, eyes.y), openness)
+            }
+            colors.fill(0)
             val single = if (count == 1) faces[0] else null
             faces.fill(null)
             val ray = single?.let {
@@ -205,7 +213,7 @@ internal class QuestFaceCamera(
                 it.getMidPoint(point)
                 lens.calibration.ray(point.x, point.y)
             }
-            return Sight(time, lens.pose, ray, single?.confidence() ?: 0f, count > 1, lens.realtime)
+            return Sight(time, lens.pose, ray, single?.confidence() ?: 0f, count > 1, lens.realtime, mouths)
         }
 
         override fun close() {

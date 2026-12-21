@@ -2,7 +2,8 @@
 
 - [x] Build the [offline Quest demo](../quest/README.md) with bilingual replay, editable word cards, room placement and review. Verify the panels on the host.
 - [x] Add Spanish, Mandarin, Russian and Arabic daily hunts, multiple room pins, Pip’s conversations, short phrase captions, optional face placement, Anki import and a separate connected edition.
-- [ ] Run the [headset checklist](../quest/README.md#checks-on-a-connected-headset) including face placement, thermal load, voice availability, headset removal, Anki and surface recovery.
+- [x] Add Space Setup, a room map, manual seats, local speaker estimates, panel sizing and a [3D browser simulator](../quest/showcase/README.md) with local video captions.
+- [ ] Run the [headset checklist](../quest/README.md#checks-on-a-connected-headset) including room scans, speaker accuracy, manual placement, thermal load, voice availability, headset removal, Anki and surface recovery.
 - [ ] Add continuous paired streaming separately when an approved live route exists.
 
 ## 0.23.0 — Phonon 2 local speech backend

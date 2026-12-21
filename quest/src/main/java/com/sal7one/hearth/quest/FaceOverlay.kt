@@ -18,9 +18,13 @@ internal class FaceOverlay(
     context: Context,
     panelId: Int,
     private val controls: Entity,
+    private var sizes: PanelSizes,
+    private val observe: (Long, Pose, List<Mouth>) -> Unit,
     private val onState: (FaceState) -> Unit,
 ) : AutoCloseable {
-    private val panel = Entity.create(Panel(panelId, MeshCollision.NoCollision), Transform(), Visible(false))
+    private val panel = Entity.create(
+        Panel(panelId, MeshCollision.NoCollision), Transform(), sizes.face.component(), Visible(false),
+    )
     private val camera = QuestFaceCamera(context, ::sight, ::unavailable)
     private val tracker = FaceTracker()
     private val samples = ArrayDeque<Pair<Long, Pose>>(48)
@@ -31,6 +35,16 @@ internal class FaceOverlay(
     fun start() {
         update(FaceState.SEARCHING)
         camera.start()
+    }
+
+    fun resize(next: PanelSizes) {
+        if (sizes.desk == next.desk && sizes.face == next.face) return
+        if (sizes.face != next.face) panel.setComponent(next.face.component())
+        sizes = next
+        if (state != FaceState.UNAVAILABLE) {
+            tracker.reset()
+            update(FaceState.SEARCHING)
+        }
     }
 
     fun tick(viewer: Pose?, hasText: Boolean) {
@@ -73,6 +87,12 @@ internal class FaceOverlay(
             return update(FaceState.SEARCHING)
         }
         val depth = 1.65f
+        observe(frame.timeMs, head, frame.mouths.mapNotNull { mouth ->
+            val d = frame.camera.q * Vector3(mouth.ray.x, mouth.ray.y, 1f)
+            if (d.z <= .35f) return@mapNotNull null
+            val point = frame.camera.t + d * ((depth - frame.camera.t.z) / d.z)
+            Mouth(Point2(point.x / depth, point.y / depth), mouth.openness)
+        })
         val point = frame.ray?.let {
             val direction = frame.camera.q * Vector3(it.x, it.y, 1f)
             if (direction.z <= .35f) return@let null
@@ -84,7 +104,7 @@ internal class FaceOverlay(
         val menu = head.inverse() * getAbsoluteTransform(controls).t
         val scale = if (menu.z > .20f) depth / menu.z else 0f
         val projected = if (scale > 0f) Point2(menu.x * scale, menu.y * scale) else null
-        val target = tracker.caption(eyes, projected, scale)
+        val target = tracker.caption(eyes, projected, scale, sizes)
         if (target == null) {
             tracker.reset()
             return update(FaceState.SEARCHING)

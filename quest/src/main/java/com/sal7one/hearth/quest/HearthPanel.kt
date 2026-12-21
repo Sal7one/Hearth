@@ -69,12 +69,11 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
 }
 
 @Composable private fun MainBar(desk: QuestDesk) = Bar {
-    Icon(Icons.Rounded.Forum, "Hearth", Modifier.size(36.dp), tint = Apricot)
-    Space()
     Row(Modifier.clip(CircleShape).background(Soft).padding(4.dp)) {
         for (page in Page.entries) {
             val active = desk.page == page && desk.overlay == null
             val icon = when (page) {
+                Page.Room -> Icons.Rounded.ViewInAr
                 Page.Game -> Icons.Rounded.SportsEsports
                 Page.Tutor -> Icons.Rounded.Pets
                 Page.Listen -> Icons.Rounded.GraphicEq
@@ -121,8 +120,12 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     val cards = desk.store?.cards?.collectAsState()?.value.orEmpty().filter { it.targetLanguage == desk.language }
     val speaking by desk.voice.playing.collectAsState()
     val listen = desk.page == Page.Listen && desk.overlay == null
-    val camera = listen && desk.followFace && (playback.running || desk.caption != null)
-    val hasText = if (desk.phraseMode) desk.caption != null else playback.presentation.turns.isNotEmpty()
+    val seats = desk.people.placed.isNotEmpty()
+    val associating = seats && desk.phraseMode && desk.people.manual == null && desk.people.listening
+    val camera = listen && desk.followFace && (playback.running || (!seats && desk.caption != null) || associating)
+    val hasText = if (desk.phraseMode) !seats && desk.caption != null else playback.presentation.turns.isNotEmpty()
+    val showSeats = desk.overlay == null && ((desk.page == Page.Room && desk.showPeople) || (listen && desk.phraseMode))
+    LaunchedEffect(showSeats, desk.people.placed) { desk.room.showSeats(showSeats) }
     LaunchedEffect(camera, hasText, desk.sessionEpoch) { desk.room.camera(camera, hasText) }
     DisposableEffect(desk) { onDispose { desk.room.camera(false, false) } }
     LaunchedEffect(desk.page, desk.store, desk.language, desk.round == null) {
@@ -138,19 +141,19 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         MaterialTheme(colorScheme = theme) {
-            val shape = RoundedCornerShape(38.dp)
-            Column(Modifier.fillMaxSize().clip(shape).background(if (desk.contrast) Color.Black else Ink.copy(alpha = .96f))
-                .border(1.5.dp, Edge, shape).padding(horizontal = 30.dp, vertical = 22.dp)) {
+            Column(Modifier.fillMaxSize().glass(38, Mint, desk.contrast).padding(horizontal = 30.dp, vertical = 22.dp)) {
                 MainBar(desk)
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = Edge)
                 Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 14.dp)) {
                     when (desk.overlay) {
                         Overlay.Settings -> Settings(desk)
+                        Overlay.Sizes -> SizeSettings(desk)
                         Overlay.Languages -> Languages(desk)
                         Overlay.Plugins -> Plugins(desk, cards)
                         Overlay.Services -> Services(desk)
                         null -> when (desk.page) {
+                            Page.Room -> RoomPanel(desk)
                             Page.Game -> GamePanel(desk, speaking)
                             Page.Tutor -> TutorPanel(desk.language, desk.voice, desk.room::requestMic, desk.conversation, desk.sessionEpoch)
                             Page.Label -> if (desk.showLibrary) Library(desk, cards) else Editor(desk)
@@ -168,12 +171,21 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                     Tag(if (connected) "Services on" else "Offline", tint)
                     val message = desk.status.ifBlank {
                         when {
+                            listen && desk.phraseMode && seats -> when {
+                                desk.people.manual != null -> "Manual seat · Camera idle"
+                                desk.people.estimate != null -> "Estimated from mouth movement · Tap a name to correct"
+                                desk.followFace -> "Speech + visible mouth movement · Uncertain phrases stay here"
+                                else -> "Select a name to place the subtitle · Camera off"
+                            }
                             listen && desk.phraseMode -> "Short phrases · Face follow uses the camera locally for 20 seconds."
+                            desk.page == Page.Room && desk.overlay == null -> if (desk.showPeople)
+                                "Pick a speaker manually or enable Face follow while speaking." else "Room geometry stays on this headset."
                             listen -> playback.error ?: when {
                                 playback.paused -> "Sample paused"
                                 playback.running -> "Sample captions · Mic off"
                                 else -> "Sample dialogue · Mic off"
                             }
+                            desk.overlay == Overlay.Sizes -> "Sizes are saved on this headset. Pins stay in place."
                             desk.overlay != null -> "Hearth Quest   ·   Settings"
                             desk.page == Page.Game -> "Find the item, say its name, then pick a translation."
                             desk.page == Page.Tutor -> "Practise with Pip   ·   Voice availability depends on your headset."
@@ -245,7 +257,8 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 FaceState.OFF -> if (desk.phraseMode) "Ready for a phrase" else "Ready for sample"
                 FaceState.SEARCHING -> "Looking for a face"
                 FaceState.FOLLOWING -> "One face in view"
-                FaceState.AMBIGUOUS -> "Multiple faces · Panel only"
+                FaceState.AMBIGUOUS -> if (desk.phraseMode && desk.people.placed.isNotEmpty())
+                    "Checking visible seats" else "Multiple faces · Panel only"
                 FaceState.UNAVAILABLE -> "Unavailable · Panel only"
             })
             Action("Face follow", Icons.Rounded.Face, selected = desk.followFace) {
@@ -304,7 +317,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
             for (mode in Lines.entries) Action(if (mode == Lines.Target) desk.target else mode.name, selected = desk.lines == mode) { desk.lines = mode }
         }
         Bar {
-            Tag("Caption size")
+            Tag("Caption text")
             Space()
             for ((size, name) in listOf(26 to "Small", 32 to "Medium", 40 to "Large")) {
                 Action(name, selected = desk.font == size) { desk.font = size }
@@ -325,6 +338,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 desk.room.lock(desk.locked)
             }
             Space()
+            Action("Panel sizes", Icons.Rounded.AspectRatio) { desk.show(Overlay.Sizes) }
             Action("Plugins", Icons.Rounded.Extension) { desk.show(Overlay.Plugins) }
             Action("Done", Icons.Rounded.Check, selected = true) { desk.show(null) }
         }
@@ -426,7 +440,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     val quiz = game || (desk.page == Page.Review && !desk.revealed &&
         cards.firstOrNull { it.targetLanguage == desk.language }?.id == card.id)
     MaterialTheme(colorScheme = theme) {
-        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Ink).padding(16.dp),
+        Column(Modifier.fillMaxSize().glass(28, Mint, desk.contrast).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center) {
@@ -466,7 +480,7 @@ private fun sample(language: String, original: String, arabic: String): String {
     }
     val text = caption.translation
     if (text == null && desk.lines == Lines.Target) return
-    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(if (desk.contrast) Color.Black else Ink)
+    Column(Modifier.fillMaxSize().glass(26, Mint, desk.contrast)
         .padding(12.dp), verticalArrangement = Arrangement.Center) {
         val size = if (maxOf(caption.original.length, text.orEmpty().length) > 24) 23 else desk.font
         if (desk.lines != Lines.Target) Words(caption.original, false, size, 2)

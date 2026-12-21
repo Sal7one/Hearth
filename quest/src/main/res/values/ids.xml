@@ -2,4 +2,7 @@
     <item type="id" name="caption_panel" />
     <item type="id" name="word_panel" />
     <item type="id" name="face_panel" />
+    <item type="id" name="seat_one" />
+    <item type="id" name="seat_two" />
+    <item type="id" name="seat_three" />
 </resources>

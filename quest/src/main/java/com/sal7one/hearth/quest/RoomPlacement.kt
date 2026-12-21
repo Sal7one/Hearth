@@ -35,6 +35,7 @@ internal class RoomPlacement(
     captionPanelId: Int,
     labelPanelId: Int,
     private val facePanelId: Int,
+    private var sizes: PanelSizes,
     private val onStatus: (String) -> Unit,
 ) : SystemBase(), AutoCloseable {
     private val file = AtomicFile(File(activity.noBackupFilesDir, "room-label.bin"))
@@ -42,8 +43,8 @@ internal class RoomPlacement(
     val savedCardIds: Set<String> get() = saved.keys.toSet()
     var onPinsChanged: (Set<String>) -> Unit = {}
 
-    private val captions = panel(captionPanelId)
-    private val label = panel(labelPanelId)
+    private val captions = panel(captionPanelId, sizes.desk)
+    private val label = panel(labelPanelId, sizes.word)
     private var card: String? = null
     private var canPin = false
     private var pendingDistance: Float? = 1.5f
@@ -55,14 +56,60 @@ internal class RoomPlacement(
     var onFaceState: (FaceState) -> Unit = {}
     private var face: FaceOverlay? = null
     private var showSubtitle = false
+    private val seats = mutableMapOf<Int, Entity>()
+    private val evidence = SpeechEvidence()
+    var onEstimate: (Int) -> Unit = {}
+
+    fun seat(index: Int): Boolean {
+        val head = viewer() ?: return false
+        if (closed || index !in 0..2) return false
+        val id = listOf(R.id.seat_one, R.id.seat_two, R.id.seat_three)[index]
+        val tag = seats.getOrPut(index) { panel(id, sizes.face) }
+        val aim = head.removePitchAndRoll() * Pose(Vector3((index - 1) * .72f, .22f, 1.65f))
+        tag.setComponents(Transform(aim), Visible(true))
+        return true
+    }
+
+    fun showSeats(visible: Boolean) {
+        seats.values.forEach { it.setComponent(Visible(visible)) }
+    }
+
+    fun clearSeats() {
+        evidence.finish(Long.MAX_VALUE)
+        seats.values.forEach { it.destroy() }
+        seats.clear()
+    }
+
+    fun speechWindow(speaking: Boolean) {
+        if (speaking) evidence.begin() else evidence.finish(SystemClock.elapsedRealtime())?.let(onEstimate)
+    }
+
+    private fun observe(time: Long, head: Pose, mouths: List<Mouth>) {
+        if (seats.isEmpty()) return
+        val inverse = head.inverse()
+        evidence.observe(time, mouths, seats.mapNotNull { (index, tag) ->
+            val point = inverse * getAbsoluteTransform(tag).t
+            if (point.z < .4f) return@mapNotNull null
+            SeatRay(index, Point2(point.x / point.z, point.y / point.z + .15f))
+        })
+    }
 
     init {
         activity.systemManager.registerSystem(this)
     }
 
-    private fun panel(id: Int) = Entity.create(
-        Panel(panelRegistrationId = id), Transform(), Grabbable(), Visible(false),
+    private fun panel(id: Int, size: PanelSize) = Entity.create(
+        Panel(panelRegistrationId = id), Transform(), size.component(), Grabbable(), Visible(false),
     )
+
+    fun resize(next: PanelSizes) {
+        if (closed) return
+        if (sizes.desk != next.desk) captions.setComponent(next.desk.component())
+        if (sizes.word != next.word) label.setComponent(next.word.component())
+        face?.resize(next)
+        seats.values.forEach { it.setComponent(next.face.component()) }
+        sizes = next
+    }
 
     private fun viewer(): Pose? = runCatching {
         activity.scene.getViewerPose().takeIf {
@@ -89,7 +136,7 @@ internal class RoomPlacement(
             onFaceState(FaceState.OFF)
         } else if (face == null) {
             if (activity.checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                face = FaceOverlay(activity, facePanelId, captions) { state -> onFaceState(state) }
+                face = FaceOverlay(activity, facePanelId, captions, sizes, ::observe) { state -> onFaceState(state) }
                 face?.start()
             } else onFaceState(FaceState.UNAVAILABLE)
         }
@@ -250,6 +297,7 @@ internal class RoomPlacement(
     override fun close() {
         if (closed) return
         closed = true
+        clearSeats()
         face?.close()
         face = null
         request++

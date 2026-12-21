@@ -35,7 +35,7 @@ internal class TutorMic(context: Context) {
         runCatching { old?.destroy() }
     }
 
-    fun listen(language: String, requestPermission: () -> Unit, onDraft: (String) -> Unit) {
+    fun listen(language: String, requestPermission: () -> Unit, speech: (Boolean) -> Unit = {}, onDraft: (String) -> Unit) {
         stop()
         val tag = when (language) {
             "en" -> "en-US"
@@ -63,7 +63,10 @@ internal class TutorMic(context: Context) {
                     if (active === recognizer) status = "Listening on this headset…"
                 }
                 override fun onEndOfSpeech() {
-                    if (active === recognizer) status = "Checking your words…"
+                    if (active === recognizer) {
+                        speech(false)
+                        status = "Checking your words…"
+                    }
                 }
                 override fun onError(error: Int) {
                     if (active !== recognizer) return
@@ -79,13 +82,14 @@ internal class TutorMic(context: Context) {
 
                 override fun onResults(results: Bundle?) {
                     if (active !== recognizer) return
+                    speech(false)
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     if (text.isBlank()) return stop("I missed that. Try again or type your reply.")
                     stop("Check the words, then tap Send.")
                     onDraft(text)
                 }
-                override fun onBeginningOfSpeech() = Unit
+                override fun onBeginningOfSpeech() { if (active === recognizer) speech(true) }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onPartialResults(partialResults: Bundle?) = Unit

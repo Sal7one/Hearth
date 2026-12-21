@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hearth · Quest room simulator</title>
+<meta name="theme-color" content="#133443">
+<!--STYLE-->
+</head>
+<body>
+<main id="app" data-mode="explore">
+  <canvas id="scene" aria-label="Interactive 3D café. Drag to orbit, scroll or pinch to zoom."></canvas>
+  <video id="feed" playsinline hidden></video>
+  <div id="shade"></div><div id="pins"></div>
+  <div id="labels"></div>
+  <header>
+    <div id="brand"><svg viewBox="0 0 56 48" fill="none" aria-hidden="true">
+      <path fill="#9df5da" d="M23 13h23a8 8 0 0 1 8 8v24l-10-6H23a8 8 0 0 1-8-8V21a8 8 0 0 1 8-8Z"/>
+      <path fill="#ffad70" stroke="#182f3a" stroke-width="2" d="M10 2h22a8 8 0 0 1 8 8v11a8 8 0 0 1-8 8H13L2 36V10a8 8 0 0 1 8-8Z"/>
+      <path stroke="#263645" stroke-width="3.2" stroke-linecap="round" d="M12 14v2m6-7v12m6-10v8m6-5v1"/></svg>
+      <div>Hearth<small>QUEST SIMULATOR</small></div>
+    </div>
+    <nav class="glass" id="nav"></nav>
+    <div id="tools"></div>
+  </header>
+  <section id="info"></section>
+  <section id="overlay"></section>
+  <footer><div id="dock" class="glass"></div></footer>
+  <span id="toast" class="glass" role="status" hidden></span>
+  <div id="legend"></div>
+  <button id="return" class="glass" hidden>Exit preview</button>
+  <button id="end" class="glass" hidden>Exit tour</button>
+  <div id="filmBar"></div>
+  <div id="story"><small id="chapter"></small><div id="headline"></div></div>
+  <dialog id="dialog" class="glass"></dialog>
+  <input hidden type="file" id="file" accept="video/*">
+  <input hidden type="file" id="subs" accept=".srt,.vtt">
+</main>
+<!--NOTICES-->
+<!--APP-->
+</body>
+</html>

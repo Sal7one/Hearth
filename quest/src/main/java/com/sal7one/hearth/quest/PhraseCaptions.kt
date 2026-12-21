@@ -46,11 +46,19 @@ internal fun lookupPhrase(english: String, language: String, cards: List<WordCar
     var generation by remember { mutableIntStateOf(0) }
     val epoch = desk.sessionEpoch
     val current = desk.caption
-    DisposableEffect(epoch) { onDispose { mic.stop() } }
+    DisposableEffect(epoch) { onDispose { mic.stop(); desk.people.resetSpeech() } }
+    LaunchedEffect(mic.listening) {
+        desk.people.listening = mic.listening
+        if (!mic.listening && desk.caption == null) {
+            desk.room.speechWindow(false)
+            desk.people.estimate = null
+        }
+    }
     LaunchedEffect(generation, epoch) {
         if (desk.caption != null) {
             delay(20_000)
             desk.caption = null
+            desk.people.estimate = null
         }
     }
 
@@ -77,16 +85,22 @@ internal fun lookupPhrase(english: String, language: String, cards: List<WordCar
                 enabled = !waiting) {
                 desk.status = ""
                 desk.caption = null
-                if (mic.listening) mic.stop() else mic.listen("en", desk.room::requestMic) {
+                desk.people.estimate = null
+                if (mic.listening) mic.stop() else mic.listen("en", desk.room::requestMic, desk.room::speechWindow) {
                     if (desk.sessionEpoch == epoch) display(it.take(WordCards.MAX_TERM))
                 }
             }
             Action("Show", Icons.Rounded.Subtitles, selected = true,
-                enabled = draft.isNotBlank() && !mic.listening && !waiting) { display(draft) }
+                enabled = draft.isNotBlank() && !mic.listening && !waiting) {
+                desk.people.estimate = null
+                display(draft)
+            }
         }
+        SpeakerChoices(desk)
         if (current == null) {
             Tag(mic.status.ifBlank { "Speak once or type, then tap Show. Try “cup” or “Where is my cup?”" })
-            Tag("Offline translations use your saved words and the room vocabulary. Camera placement cannot tell who spoke.")
+            Tag(if (desk.people.placed.isEmpty()) "Open Room → People to add spatial name tags."
+                else "Face follow estimates one speaking seat during speech. Select a name to override it.")
         } else {
             Words(current.original, false, desk.font, 5)
             if (current.translation != null) Words(current.translation, desk.language == "ar", desk.font, 6, Mint)
