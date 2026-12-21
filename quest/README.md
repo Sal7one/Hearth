@@ -1,62 +1,131 @@
-# Hearth Quest
+# Hearth Quest 0.2
 
-This is a separate ARM64 Android app for Quest 3. It runs the
-[English–Arabic example](../docs/handoff/quest-3/session.jsonl) in an immersive
-passthrough activity. The five seconds of dialogue are prerecorded **events**.
-The APK has no network, microphone or camera permission. It needs no PC service,
-provider account or phone installation.
+A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
+The globe switches to Mandarin Chinese with simplified text and pinyin,
+Russian or Arabic. English is the prompt language. The headset remembers
+your choice. This is a local development build awaiting headset testing.
 
-## Try it
+## Try a session
 
-1. Open **Hearth Quest** and choose **Play demo**. “Where is the cup?” and
-   “On the shelf.” each gain an Arabic translation in place. Pause, resume,
-   stop or replay the sample. The voice indicator in this sample is simulated.
-2. Move the panel with a grab. The top row lets you recenter it, lock its
-   position and adjust the distance, contrast, text size and visible languages.
-3. Choose **Label “cup”**, correct either field, then choose **Save & place**.
-   For a different phrase, choose **Label** and **Clear**. Enter both languages
-   yourself. **Save card** keeps a word without a room position.
-4. Move the floating word over a wall or shelf and tap **Pin**. Room access
-   is optional. With permission and a mapped surface, Hearth stores the label
-   relative to that surface on the headset. Without a match, the position lasts
-   for this session. Use **Move** to try again. A word stays at its resting
-   place if someone picks up the object.
-5. Tap the speaker for an installed offline Arabic voice. The app reports if
-   none is available. Use **Review** to hide the answer, try saying it and
-   reveal it. **Practise again** and **I knew it** move the card to the back.
-   Detaching a word keeps the card. Deleting the card removes its placement.
+1. **Game** starts a five-word Daily hunt. Find the item, say its name,
+   then choose a translation. The answer shows a sentence and its meaning.
+   Finish once per local day to build your streak. Switch languages for
+   another daily set or choose **Play again** for unlimited extra practice.
+   Each language resumes its daily set. Missed words, saved cards and pins
+   influence future rounds.
+2. **Mark in room** makes the current prompt movable. Drag it over a wall
+   or shelf, then tap **Pin**. The translation stays hidden until you answer.
+   With scene permission and a matching surface, the label reappears when
+   that word returns. Use **Label → Pinned → Find** to revisit it. **Move**
+   changes its position and **Detach** forgets the pin.
+3. **Label** has 30 room words across five areas in each language. Choose
+   **New word or area** to mark a place like “reading corner”. Save an example
+   and optional Mandarin reading. **Review** lets you recall and grade saved
+   words. The speaker button uses an installed local voice.
+4. **Tutor** opens Pip’s café. Order a drink or plan a day trip. Choose a
+   reply, type it, or use **Speak** and check the draft before **Send**.
+   The lessons accept unaccented input and pinyin. Tap the speaker on an
+   answer to practise it, **Hear Pip** for the prompt or **Auto voice** for
+   replies. You can finish both lessons without speech services.
+5. **Listen → My phrase** accepts one short English utterance or typed
+   phrase. Try “cup” or “Where is my cup?”. Exact matches in saved words,
+   starter words and their English examples get local translations. You
+   can turn a phrase into an editable card. **Play demo** replays the
+   [five-second event trace](../docs/handoff/quest-3/session.jsonl) with
+   paired lines in each language. These are sample events.
+6. For a consenting practice partner, enable **Face follow** in Listen.
+   Play the demo or show a phrase. When exactly one stable frontal face
+   is detected, a second caption appears below or beside it. The main
+   panel stays readable if tracking is uncertain. The controls include
+   recentering, panel lock, distance, size, contrast and visible languages.
 
-Up to 256 cards are stored locally outside backup. One spatial label is shown
-at a time. A saved placement contains a card ID, room and surface identifiers,
-and a relative pose. The app hides an unresolved label. It never saves a room
-mesh, raw image or recording. Replay pauses on headset removal or backgrounding.
+The room model anchors words to surfaces. They stay put if someone moves
+the object. Multiple placements can be saved, with one visible word at a
+time. A failed pin is temporary. Previously saved locations survive a failed
+move. An unresolved surface hides its label until it can be located.
 
-## Build and check
+## Editions and plugins
 
-From the Hearth root with JDK 17, JDK 21 for unit tests and Android SDK 36
-available, run the following in PowerShell.
+**Hearth Quest** has no Internet permission. **Hearth Quest +** uses a separate
+app ID and private storage. Both start offline. No desktop server, provider
+account or paid model is required for the built-in activities. The two
+editions do not share decks or progress.
+
+- **Anki** works in both editions. The [editable desktop add-on](plugins/anki/README.md)
+  exports a deck to a local JSON file. **Settings → Plugins → Import file**
+  shows its language, count and removals before you confirm. One snapshot
+  controls imported text for one language. Stable IDs keep progress and
+  pins across edits. Re-export after changing the deck. Scheduling and
+  ratings remain independent. The [Anki source](https://github.com/ankitects/anki)
+  can use the same snapshot contract in a custom build.
+- **Hearth Quest + → Plugins → Configure** enables each service separately.
+  Free chat accepts a full HTTPS chat completions URL ending in
+  `/chat/completions`, a model ID and an optional key. Use a model able to
+  return the requested JSON. **Tutor → Free chat → Send** shares the new
+  message and up to ten recent chat messages with that endpoint.
+- **LibreTranslate** accepts an HTTPS root and a separate optional key.
+  **Translate** in the label editor or on an unmatched phrase sends the
+  English text to that service. It uses the
+  [same protocol code as the phone](../app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt).
+  Services can be self-hosted. They may charge for use or retain submitted
+  text. Keys stay in session memory. No redirects are followed and no
+  discovery or validation calls run on enable.
+
+### Privacy and limits
+
+- The camera is optional and off by default. The app requests headset
+  camera access on **Face follow**. It samples anonymous face positions
+  about six times per second during playback or for up to 20 seconds per
+  phrase. It uses a fixed 1.65 m reading plane. It does not identify people,
+  infer who is speaking, estimate face depth or follow bodies. The detector
+  can miss people. Frames are processed locally and discarded.
+- **Speak** requests microphone access only if on-device recognition is
+  available. Each tap captures one utterance. Availability of offline
+  recognition and voices depends on the installed headset services.
+  Neither service adapter receives audio, images, pins or the room map.
+  Headset removal or pause interrupts capture, replay and pronunciation.
+  A severe thermal signal disables face follow.
+- Private, backup-excluded storage holds up to 256 custom cards and 1,000
+  imported notes per language, daily progress, and surface-relative pins
+  keyed by card, room and surface IDs. The app reads v1 Arabic cards and
+  the previous single-pin format. Exported JSON is plain text.
+- No continuous speech stream, automatic object identification, active
+  speaker detection or PC pairing is included.
+
+## Build and verify
+
+From the Hearth root, use JDK 17, JDK 21 for host tests and Android SDK 36.
+The opt-in flag keeps this app separate from the phone and desktop builds.
 
 ```powershell
-.\gradlew.bat -PhearthQuest=true :quest:assembleDebug :quest:testDebugUnitTest :quest:lintDebug :hearth-core:desktopTest :hearth-core:testDebugUnitTest
+.\gradlew.bat -PhearthQuest=true :quest:testOfflineDebugUnitTest :quest:testConnectedDebugUnitTest :quest:assembleDebug :quest:lintOfflineDebug :quest:lintConnectedDebug :hearth-core:desktopTest :hearth-core:testDebugUnitTest
+python -B quest/plugins/anki/test_export.py -v
+python -B quest/plugins/anki/package.py
 ```
 
-The debug-signed APK is `quest/build/outputs/apk/debug/quest-debug.apk`.
-The opt-in flag keeps the Quest module out of phone and desktop builds.
-The app uses [Meta Spatial SDK 0.15.0 and MRUK](https://github.com/meta-quest/Meta-Spatial-SDK-Samples/tree/main/MrukSample).
-It renders Compose panels and loads the same JSONL file the shared replay tests read.
+APKs are under `quest/build/outputs/apk/{offline,connected}/debug/`.
+Set `HEARTH_QUEST_PREVIEWS` to an absolute directory and rerun the host UI
+tests with `--rerun` on the test task to capture actual Compose panels.
+The tests use fake room controls and HTTP responses. The app uses
+[Meta Spatial SDK 0.15.0 and MRUK](https://github.com/meta-quest/Meta-Spatial-SDK-Samples/tree/main/MrukSample).
+Hearth source and the add-on are covered by the [repository license](../LICENSE).
+Third-party SDKs and the headset runtime have their own terms.
 
-For PNGs of the actual panel content set `HEARTH_QUEST_PREVIEWS` to an absolute
-output directory and rerun `:quest:testDebugUnitTest --rerun` with the flag.
-The host UI test uses a stand-in for room tracking. It checks replay, layout
-controls, editing, saving, placement commands and hiding both copies of the answer.
+To change the built-in decks, edit `RoomWords.kt`. Add conversations in
+`TutorPractice.kt` or replace the `TutorConversation` and `LabelTranslator`
+adapters in the connected flavor. The offline flavor supplies neither
+network adapter. The file importer is independent of both.
 
-## Hardware checks still open
+## Checks on a connected headset
 
-- Verify passthrough, hand and controller grabs, the headset keyboard and text
-  size at each distance. Check the panel starts below eye level.
-- Test denied room access, an unmapped room and a mapped wall. Reopen the app,
-  leave the room and return. A lost surface must never show a misplaced word.
-- Check voice availability, immediate stop, headset removal, frame pacing,
-  comfort, battery and thermal telemetry. No hardware measurements are available.
-- Live speech, paired networking, object recognition and camera crops are outside
-  this build. See the [interaction brief](../docs/handoff/quest-3/meta.md).
+- Verify panel scale and hand/controller grabs, the keyboard, local file
+  picker and separate permission denials. Test a real exported deck twice
+  after an edit. Confirm retained progress and correct removal counts.
+- Pin two different words and restart. Check the correct location during
+  recall, hiding when leaving the room and recovery on returning.
+- Test one face, multiple people, no face, head turns, camera revocation
+  and low light. Check framing below the eyes, the panel fallback, and
+  whether the device exposes usable calibration and a working detector.
+- Check microphone and voice availability in every language, stop and
+  headset removal. Measure battery, heat and frame pacing before extending
+  session length. No hardware measurements are available yet.

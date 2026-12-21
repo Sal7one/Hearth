@@ -7,62 +7,140 @@ import com.sal7one.hearth.core.live.LiveReplay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.InputStream
+import java.time.LocalDate
 
 internal interface RoomControls {
     fun recenter(distance: Float)
     fun lock(locked: Boolean)
     fun place(id: String)
     fun pin()
-    fun detach()
+    fun hide()
+    fun restore(id: String)
+    fun forget(id: String)
+    fun prune(ids: Set<String>)
+    fun requestCamera()
+    fun requestMic()
+    fun camera(active: Boolean, hasText: Boolean)
+    fun chooseDeck()
 }
 
-internal enum class Page { Listen, Label, Review }
-internal enum class Lines { Both, English, Arabic }
+internal enum class Page { Game, Tutor, Label, Review, Listen }
+internal enum class Lines { Both, English, Target }
+internal enum class Overlay { Settings, Languages, Plugins, Services }
+internal val languageNames = mapOf("es" to "Spanish", "zh" to "Chinese", "ru" to "Russian", "ar" to "Arabic")
+internal val languageScripts = mapOf("es" to "Español", "zh" to "中文", "ru" to "Русский", "ar" to "العربية")
+internal data class Feedback(val card: WordCard, val right: Boolean)
 
 internal class QuestDesk(
     private val scope: CoroutineScope,
     val replay: LiveReplay,
     val room: RoomControls,
     val voice: Pronunciation,
+    initialLanguage: String = "es",
+    private val rememberLanguage: (String) -> Unit = {},
 ) {
     var store by mutableStateOf<WordCards?>(null)
     var status by mutableStateOf("")
-    var page by mutableStateOf(Page.Listen)
-    var settings by mutableStateOf(false)
+    var page by mutableStateOf(Page.Game)
+    var language by mutableStateOf(initialLanguage.takeIf { it in RoomWords.languages } ?: "es")
+        private set
+    val target get() = languageNames.getValue(language)
+    var overlay by mutableStateOf<Overlay?>(null)
+        private set
     var locked by mutableStateOf(false)
     var distance by mutableStateOf(1.5f)
     var font by mutableStateOf(32)
     var contrast by mutableStateOf(false)
     var lines by mutableStateOf(Lines.Both)
     var placedId by mutableStateOf<String?>(null)
+    var pins by mutableStateOf(emptySet<String>())
     var busy by mutableStateOf(false)
     var editing by mutableStateOf<String?>(null)
     var term by mutableStateOf("")
     var translation by mutableStateOf("")
     var example by mutableStateOf("")
+    var pinyin by mutableStateOf("")
+    var showLibrary by mutableStateOf(true)
     var revealed by mutableStateOf(false)
     var confirmDelete by mutableStateOf(false)
+    var round by mutableStateOf<DailyRound?>(null)
+    var feedback by mutableStateOf<Feedback?>(null)
+    var sessionEpoch by mutableStateOf(0)
+    var followFace by mutableStateOf(false)
+    var faceState by mutableStateOf(FaceState.OFF)
+    var phraseMode by mutableStateOf(false)
+    var caption by mutableStateOf<ShortCaption?>(null)
+    var snapshot by mutableStateOf<AnkiSnapshot?>(null)
+    var conversation by mutableStateOf<TutorConversation?>(null)
+    var translator by mutableStateOf<LabelTranslator?>(null)
+    private var translationJob: Job? = null
+    var translating by mutableStateOf(false)
+        private set
 
-    fun open(next: Page) {
-        settings = false
-        status = ""
+    val challenge get() = feedback?.card ?: round?.current?.card
+
+    fun suspendSession() {
+        caption = null
+        replay.pause()
         voice.stop()
-        page = next
-        revealed = false
-        confirmDelete = false
-        if (next == Page.Label && editing == null && term.isBlank() && translation.isBlank()) {
-            replay.state.value.suggestion?.let { term = it.original; translation = it.translation }
-        }
+        room.camera(false, false)
+        translationJob?.cancel()
+        sessionEpoch++
     }
 
-    fun edit(card: WordCard?) {
-        open(Page.Label)
-        editing = card?.id
+    fun show(next: Overlay?) {
+        suspendSession()
+        overlay = next
+        confirmDelete = false
+        if (next != Overlay.Plugins) snapshot = null
+        status = ""
+    }
+
+    fun open(next: Page) {
+        if (busy) return
+        show(null)
+        if (next != page) {
+            phraseMode = false
+            if (page == Page.Listen) replay.stop()
+            hide()
+        }
+        page = next
+        revealed = false
+        if (page == Page.Label) showLibrary = true
+    }
+
+    fun switchLanguage(code: String) {
+        if (busy || code !in RoomWords.languages) return
+        show(null)
+        if (language == code) return
+        replay.stop()
+        hide()
+        language = code
+        rememberLanguage(code)
+        feedback = null
+        round = null
+        revealed = false
+        fill(null)
+        showLibrary = true
+    }
+
+    private fun fill(card: WordCard?) {
+        editing = card?.takeUnless { it.imported || it.id.startsWith("seed:") }?.id
         term = card?.term.orEmpty()
         translation = card?.translation.orEmpty()
         example = card?.example.orEmpty()
+        pinyin = card?.pinyin.orEmpty()
+    }
+
+    fun edit(card: WordCard?) {
+        if (busy) return
+        open(Page.Label)
+        fill(card)
+        showLibrary = false
     }
 
     private fun <T> write(change: WordCards.() -> T, after: (T) -> Unit) {
@@ -72,22 +150,56 @@ internal class QuestDesk(
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { deck.change() }
+                busy = false
                 after(result)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {
-                status = if (error is IllegalArgumentException) error.message.orEmpty() else "Could not save this change."
+                status = if (error is IllegalArgumentException) error.message.orEmpty() else "Could not read or save this change."
             } finally { busy = false }
+        }
+    }
+
+    fun loadRound(practice: Boolean = false) {
+        val code = language
+        val marks = pins
+        write({ if (practice) practice(code, marks) else round(code, marks) }) {
+            feedback = null
+            round = it
+            status = ""
+        }
+    }
+
+    fun checkDay() {
+        if (round?.day != LocalDate.now().toEpochDay()) invalidateGame()
+    }
+
+    private fun invalidateGame() {
+        round = null
+        feedback = null
+    }
+
+    fun answer(choice: String) {
+        val game = round ?: return
+        val card = game.current?.card ?: return
+        if (feedback != null) return
+        if (game.day != LocalDate.now().toEpochDay()) return loadRound()
+        write({ answer(game, choice) }) {
+            feedback = if (it.answered == game.answered + 1) Feedback(card, card.translation == choice) else null
+            round = it
         }
     }
 
     fun save(place: Boolean) {
         val en = term
-        val ar = translation
+        val translated = translation
         val sample = example
+        val reading = pinyin
         val id = editing
-        write({ save(en, ar, sample, id) }) { card ->
-            edit(null)
+        val code = language
+        write({ save(en, translated, sample, id, code, reading) }) { card ->
+            invalidateGame()
+            fill(null)
             open(Page.Review)
             revealed = true
             status = "Saved on this headset."
@@ -96,13 +208,27 @@ internal class QuestDesk(
     }
 
     fun place(card: WordCard) {
-        if (placedId != null && placedId != card.id) room.detach()
         placedId = card.id
         room.place(card.id)
     }
 
+    private fun hide() {
+        if (placedId != null) room.hide()
+        placedId = null
+    }
+
+    fun focus(id: String?) {
+        if (id == placedId) return
+        hide()
+        if (id != null && id in pins) {
+            placedId = id
+            room.restore(id)
+        }
+    }
+
     fun detach() {
-        room.detach()
+        val id = placedId ?: return
+        room.forget(id)
         placedId = null
     }
 
@@ -116,13 +242,60 @@ internal class QuestDesk(
     }
 
     fun remove(card: WordCard) {
+        if (card.imported) return
         voice.stop()
         write({ remove(card.id) }) {
-            if (placedId == card.id) detach()
-            if (editing == card.id) { edit(null); open(Page.Review) }
+            room.forget(card.id)
+            if (placedId == card.id) placedId = null
+            if (editing == card.id) fill(null)
+            invalidateGame()
             revealed = false
             confirmDelete = false
             status = "Card removed."
+        }
+    }
+
+    fun previewDeck(input: () -> InputStream?) {
+        write({ requireNotNull(input()) { "Cannot open this file." }.use(AnkiSnapshot::read) }) {
+            if (overlay == Overlay.Plugins) {
+                snapshot = it
+                status = "Check the language and number of notes before replacing."
+            }
+        }
+    }
+
+    fun applyDeck(deck: AnkiSnapshot) {
+        write({ replaceImported(deck.language, deck.cards) }) { count ->
+            val saved = store?.cards?.value.orEmpty().mapTo(hashSetOf()) { it.id }
+            room.prune(pins.filterTo(hashSetOf()) { it !in saved && RoomWords.byId(it) == null })
+            hide()
+            invalidateGame()
+            switchLanguage(deck.language)
+            open(Page.Review)
+            status = "Anki · $count ${if (count == 1) "note" else "notes"} in $target. Local cards kept."
+        }
+    }
+
+    fun translate() {
+        val service = translator ?: return
+        val text = term.trim()
+        if (text.isEmpty() || translating) return
+        val code = language
+        translating = true
+        translationJob = scope.launch {
+            try {
+                val result = service.translate(text, code)
+                if (term.trim() == text && language == code && page == Page.Label && overlay == null) {
+                    require(result.isNotBlank() && result.length <= WordCards.MAX_TRANSLATION)
+                    translation = result
+                    pinyin = ""
+                    status = "Check the translation before saving."
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (e: Exception) {
+                status = (e as? ServiceFailure)?.message ?: "Translation failed. Check the address and language."
+            } finally { translating = false }
         }
     }
 }

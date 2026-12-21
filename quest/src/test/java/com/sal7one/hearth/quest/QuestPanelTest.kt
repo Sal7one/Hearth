@@ -62,12 +62,21 @@ class QuestPanelTest {
         var placed: String? = null
         var pins = 0
         val showWord = mutableStateOf(false)
+        val showFace = mutableStateOf(false)
+        var tracking = false
         val room = object : RoomControls {
             override fun recenter(distance: Float) {}
             override fun lock(locked: Boolean) {}
             override fun place(id: String) { placed = id }
             override fun pin() { pins++ }
-            override fun detach() { placed = null }
+            override fun hide() { placed = null }
+            override fun restore(id: String) { placed = id }
+            override fun forget(id: String) { if (id == placed) placed = null }
+            override fun prune(ids: Set<String>) { ids.forEach(::forget) }
+            override fun requestCamera() {}
+            override fun requestMic() {}
+            override fun chooseDeck() {}
+            override fun camera(active: Boolean, hasText: Boolean) { tracking = active && hasText }
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val activity = ui.activity
@@ -76,10 +85,67 @@ class QuestPanelTest {
         desk.store = WordCards(activity)
         try {
             ui.setContent {
-                if (showWord.value) Box(Modifier.size(440.dp, 240.dp)) { WordPanel(desk) }
+                if (showFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
+                else if (showWord.value) Box(Modifier.size(440.dp, 240.dp)) { WordPanel(desk) }
                 else Box(Modifier.size(1024.dp, 592.dp)) { HearthPanel(desk) }
             }
             fun tap(label: String) = ui.onNodeWithText(label).assertIsDisplayed().performClick()
+            ui.waitUntil(5_000) { desk.round != null && !desk.busy }
+            capture("game")
+            tap("Mark in room")
+            val question = desk.round!!.current!!
+            ui.runOnIdle { showWord.value = true }
+            ui.onNodeWithText(question.card.translation).assertDoesNotExist()
+            capture("challenge", 440, 240)
+            ui.runOnIdle { showWord.value = false }
+            tap(question.card.translation)
+            ui.waitUntil(5_000) { desk.feedback != null && !desk.busy }
+            assertEquals(1, desk.round!!.correct)
+            capture("answer")
+            tap("Next word")
+            repeat(4) {
+                tap(desk.round!!.current!!.card.translation)
+                ui.waitUntil(5_000) { desk.feedback != null && !desk.busy }
+                tap(if (it < 3) "Next word" else "See score")
+            }
+            ui.onNodeWithText("Perfect round!").assertIsDisplayed()
+            capture("score")
+            tap("Play again")
+            ui.waitUntil(5_000) { desk.round?.practice == true && !desk.busy }
+            tap("Spanish")
+            capture("languages")
+            tap("Chinese")
+            ui.waitForIdle()
+            assertEquals("zh", desk.language)
+            ui.waitUntil(5_000) { desk.round?.language == "zh" && !desk.busy }
+            capture("game-zh")
+            tap("Label")
+            capture("library")
+            tap("Plugins")
+            capture("plugins")
+            tap("Done")
+            tap("Tutor")
+            capture("pip")
+            tap("Listen")
+            tap("My phrase")
+            ui.onNodeWithText("Short English phrase").performTextInput("Where is my cup?")
+            ui.runOnIdle { desk.followFace = true }
+            tap("Show")
+            ui.onNodeWithText("我的杯子在哪儿？").assertIsDisplayed()
+            capture("phrase")
+            ui.runOnIdle { assertEquals(true, tracking); showFace.value = true }
+            ui.onNodeWithText("我的杯子在哪儿？").assertIsDisplayed()
+            capture("face-subtitle", 560, 170)
+            ui.runOnIdle { desk.suspendSession(); showFace.value = false }
+            ui.runOnIdle {
+                assertEquals(false, tracking)
+                assertEquals(null, desk.caption)
+                desk.followFace = false
+            }
+            tap("Back to demo")
+            tap("Chinese")
+            tap("Arabic")
+            tap("Listen")
             capture("listen")
             tap("Play demo")
             ui.waitUntil(10_000) { replay.state.value.finished || replay.state.value.error != null }
@@ -87,13 +153,13 @@ class QuestPanelTest {
                 ui.onNodeWithText(text).assertIsDisplayed()
             }
             capture("captions")
-            ui.onNodeWithContentDescription("Caption settings").performClick()
+            ui.onNodeWithContentDescription("Settings").performClick()
             tap("Large")
             tap("High contrast")
             capture("settings")
             tap("Done")
             capture("large")
-            ui.onNodeWithContentDescription("Caption settings").performClick()
+            ui.onNodeWithContentDescription("Settings").performClick()
             tap("High contrast")
             tap("Done")
             tap("Label “cup”")
@@ -119,6 +185,46 @@ class QuestPanelTest {
             ui.onNodeWithText("الكوب").assertIsDisplayed()
             tap("Detach")
             ui.runOnIdle { assertEquals(null, placed) }
+            tap("Plugins")
+            ui.runOnIdle {
+                desk.previewDeck {
+                    """{"version":1,"language":"ru","notes":[{"id":"abc","term":"morning","translation":"утро"}]}"""
+                        .byteInputStream()
+                }
+            }
+            ui.waitUntil(5_000) { desk.snapshot != null && !desk.busy }
+            capture("anki")
+            tap("Use this deck")
+            ui.waitUntil(5_000) { desk.page == Page.Review && desk.overlay == null && !desk.busy }
+            ui.onNodeWithText("morning").assertIsDisplayed()
+            tap("Reveal answer")
+            ui.onNodeWithText("утро").assertIsDisplayed()
+            capture("review-ru")
+            assertEquals(2, desk.store!!.cards.value.size)
+            tap("Plugins")
+            tap("Clear")
+            tap("Clear imports")
+            ui.waitUntil(5_000) { desk.overlay == null && !desk.busy }
+            assertEquals("ar", desk.store!!.cards.value.single().targetLanguage)
+            tap("Plugins")
+            if (services == null) {
+                ui.onNodeWithText("Configure").assertDoesNotExist()
+            } else {
+                tap("Configure")
+                capture("services")
+                ui.onNodeWithText("Full HTTPS URL ending in /chat/completions")
+                    .performTextInput("https://example.invalid/v1/chat/completions")
+                ui.onNodeWithText("Model ID").performTextInput("local")
+                tap("Enable")
+                tap("Done")
+                tap("Tutor")
+                tap("Free chat")
+                capture("chat")
+                tap("Plugins")
+                tap("Configure")
+                tap("Disconnect")
+                assertEquals(null, desk.conversation)
+            }
         } finally {
             scope.cancel()
             desk.voice.close()

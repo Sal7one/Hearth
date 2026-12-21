@@ -1,5 +1,9 @@
 package com.sal7one.hearth.quest
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.PowerManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.compose.runtime.Composable
@@ -29,9 +33,19 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private lateinit var mruk: MRUKFeature
     private var room: RoomPlacement? = null
     private var pinRequest: String? = null
+    private val power by lazy { getSystemService(PowerManager::class.java) }
+    private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
+        if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.followFace) {
+            desk.followFace = false
+            camera(false, false)
+            desk.status = "Face follow stopped while the headset cools."
+        }
+    }
     private val desk: QuestDesk by lazy {
         val replay = LiveReplay(scope) { assets.open("session.jsonl").bufferedReader(Charsets.UTF_8).use { it.readLines() } }
-        QuestDesk(scope, replay, this, Pronunciation(this) { message -> runOnUiThread { desk.status = message } })
+        val prefs = getSharedPreferences("practice", MODE_PRIVATE)
+        QuestDesk(scope, replay, this, Pronunciation(this) { message -> runOnUiThread { desk.status = message } },
+            prefs.getString("target", "es").orEmpty()) { code -> prefs.edit().putString("target", code).apply() }
     }
 
     override fun registerFeatures(): List<SpatialFeature> {
@@ -43,6 +57,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         super.onCreate(savedInstanceState)
         systemManager.findSystem<LocomotionSystem>().enableLocomotion(false)
         scene.enablePassthrough(true)
+        power.addThermalStatusListener(mainExecutor, heatListener)
         scope.launch {
             val store = withContext(Dispatchers.IO) { runCatching { WordCards(applicationContext) }.getOrNull() }
             desk.store = store
@@ -55,9 +70,11 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         super.onSceneReady()
         scene.setReferenceSpace(ReferenceSpace.LOCAL_FLOOR)
         room?.close()
-        room = RoomPlacement(this, mruk, R.id.caption_panel, R.id.word_panel) { message ->
+        room = RoomPlacement(this, mruk, R.id.caption_panel, R.id.word_panel, R.id.face_panel) { message ->
             runOnUiThread { desk.status = message }
         }
+        room?.onFaceState = { state -> runOnUiThread { desk.faceState = state } }
+        room?.onPinsChanged = { ids -> desk.pins = ids }
         recenter(desk.distance)
         lock(desk.locked)
         restorePlacement()
@@ -65,19 +82,16 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     private fun restorePlacement() {
         val placement = room ?: return
-        val cards = desk.store?.cards?.value ?: return
-        val id = placement.savedCardId ?: return
-        if (cards.none { it.id == id }) {
-            placement.removeLabel()
-            return
-        }
-        desk.placedId = id
-        if (checkSelfPermission(SCENE) == PackageManager.PERMISSION_GRANTED) placement.restoreLabel(id)
-        else desk.status = "Room access is off. Use Review to place the word again."
+        val saved = desk.store?.cards?.value?.mapTo(hashSetOf()) { it.id } ?: return
+        placement.forgetLabels(placement.savedCardIds.filterTo(hashSetOf()) { it !in saved && RoomWords.byId(it) == null })
+        desk.pins = placement.savedCardIds
+        val id = desk.placedId
+        if (id in desk.pins && id != null) restore(id)
     }
 
     override fun registerPanels(): List<PanelRegistration> = listOf(
         panel(R.id.caption_panel, 1.024f, .592f) { HearthPanel(desk) },
+        panel(R.id.face_panel, .56f, .17f) { FaceSubtitle(desk) },
         panel(R.id.word_panel, .44f, .24f) { WordPanel(desk) },
     )
 
@@ -93,7 +107,54 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     override fun recenter(distance: Float) { room?.recenter(distance) }
     override fun lock(locked: Boolean) { room?.pinCaptions(locked) }
     override fun place(id: String) { room?.placeLabel(id) }
-    override fun detach() { pinRequest = null; room?.removeLabel() }
+    override fun hide() { pinRequest = null; room?.hideLabel() }
+    override fun forget(id: String) = prune(setOf(id))
+    override fun prune(ids: Set<String>) {
+        if (pinRequest in ids) pinRequest = null
+        room?.forgetLabels(ids)
+    }
+    override fun restore(id: String) {
+        if (checkSelfPermission(SCENE) == PackageManager.PERMISSION_GRANTED) room?.restoreLabel(id)
+        else desk.status = "Room permission is off. Move and pin the word to enable it."
+    }
+    override fun requestCamera() {
+        if (checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED) desk.followFace = true
+        else requestPermissions(arrayOf(HEADSET_CAMERA), REQUEST_CAMERA)
+    }
+
+    override fun requestMic() {
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+    }
+
+    override fun camera(active: Boolean, hasText: Boolean) {
+        val allowed = active && desk.followFace && (desk.replay.state.value.running || desk.caption != null) &&
+            desk.page == Page.Listen && desk.overlay == null &&
+            checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE
+        room?.setFacePlacement(allowed)
+        room?.showFaceSubtitle(allowed && hasText)
+        if (active && !allowed) desk.faceState = FaceState.UNAVAILABLE
+    }
+
+    @Suppress("DEPRECATION")
+    override fun chooseDeck() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        try {
+            startActivityForResult(intent, REQUEST_FILE)
+        } catch (_: ActivityNotFoundException) {
+            desk.status = "No local document picker is installed on this headset."
+        }
+    }
+
+    @Deprecated("Spatial activity uses the platform result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_FILE || resultCode != RESULT_OK) return
+        val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
+        desk.previewDeck { contentResolver.openInputStream(uri) }
+    }
+
     override fun pin() {
         if (checkSelfPermission(SCENE) == PackageManager.PERMISSION_GRANTED) room?.pinLabel()
         else if (pinRequest == null) {
@@ -104,6 +165,14 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val allowed = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (requestCode == REQUEST_CAMERA) {
+            desk.followFace = allowed
+            desk.status = if (allowed) "Play the sample to try face follow." else "Camera off. Captions stay on the panel."
+        }
+        if (requestCode == REQUEST_MIC) {
+            desk.status = if (allowed) "Tap the microphone again to speak." else "Microphone off. Type or choose a reply."
+        }
         if (requestCode == REQUEST_SCENE) {
             val requested = pinRequest
             pinRequest = null
@@ -112,8 +181,12 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     private fun suspendPlayback() {
-        desk.replay.pause()
-        desk.voice.stop()
+        desk.suspendSession()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        desk.checkDay()
     }
 
     override fun onHMDUnmounted() {
@@ -138,6 +211,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun onDestroy() {
+        power.removeThermalStatusListener(heatListener)
         scope.cancel()
         desk.voice.close()
         super.onDestroy()
@@ -146,5 +220,8 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private companion object {
         const val SCENE = "com.oculus.permission.USE_SCENE"
         const val REQUEST_SCENE = 304
+        const val REQUEST_CAMERA = 305
+        const val REQUEST_MIC = 306
+        const val REQUEST_FILE = 307
     }
 }

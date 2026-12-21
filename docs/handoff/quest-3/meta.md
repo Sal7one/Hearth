@@ -1,8 +1,10 @@
 # Quest 3 interaction brief
 
-The [first Quest build](../../../quest/README.md) runs the synthetic session offline.
-It supports a movable panel and one word label at a time. The brief below
-also describes later work, including microphone input and PC inference.
+The [Quest 0.2 development build](../../../quest/README.md) adds daily room
+practice, saved surface pins, Pip, a local Anki importer, short utterances
+and experimental face placement. See that guide for the current controls,
+editions and device checklist. The original brief below describes the
+earlier handoff and future paired PC inference.
 
 [Windows handover](../../HANDOVER-WINDOWS-2026-12-21.md) · [Live contract](live-protocol.md) · [Demo events](session.jsonl)
 

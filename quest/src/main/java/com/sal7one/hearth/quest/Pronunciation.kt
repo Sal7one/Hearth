@@ -20,17 +20,17 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
     private var nextId = 0L
     private var current: String? = null
     private var closed = false
-    private val timeout = Runnable { end("Arabic pronunciation timed out.") }
+    private val timeout = Runnable { end("Pronunciation timed out.") }
 
     private val progress = object : UtteranceProgressListener() {
-        override fun onStart(id: String?) = forCurrent(id) { onStatus("Playing Arabic pronunciation.") }
+        override fun onStart(id: String?) = forCurrent(id) { onStatus("Playing pronunciation.") }
         override fun onDone(id: String?) = forCurrent(id) { end("Pronunciation finished.", release = false) }
         override fun onStop(id: String?, interrupted: Boolean) = forCurrent(id) { end("Pronunciation stopped.") }
         @Deprecated("Required by Android TTS")
-        override fun onError(id: String?) = forCurrent(id) { end("Arabic pronunciation failed.") }
+        override fun onError(id: String?) = forCurrent(id) { end("Pronunciation failed.") }
         override fun onError(id: String?, errorCode: Int) = forCurrent(id) {
-            if (errorCode == TextToSpeech.ERROR_NOT_INSTALLED_YET) end("No offline Arabic voice is installed on this headset.")
-            else end("Arabic pronunciation failed (voice error $errorCode).")
+            if (errorCode == TextToSpeech.ERROR_NOT_INSTALLED_YET) end("No offline voice for this language is installed on this headset.")
+            else end("Pronunciation failed (voice error $errorCode).")
         }
     }
 
@@ -39,21 +39,28 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
         if (id != null) main.post { if (current == id) action() }
     }
 
-    fun speak(arabic: String) = onMain {
+    fun speak(phrase: String, language: String) = onMain {
         if (closed) return@onMain
         if (current != null) end(null)
-        val text = arabic.trim()
-        if (text.isEmpty()) return@onMain onStatus("Enter an Arabic translation first.")
+        val text = phrase.trim()
+        val region = when (language) {
+            "es" -> "ES"
+            "zh" -> "CN"
+            "ru" -> "RU"
+            "ar" -> "SA"
+            else -> return@onMain onStatus("Unsupported voice language.")
+        }
+        if (text.isEmpty()) return@onMain onStatus("Enter a translation first.")
         val id = (++nextId).toString()
         current = id
         active.value = true
         main.postDelayed(timeout, 60_000)
-        if (engine != null) return@onMain play(id, text)
-        onStatus("Preparing the Arabic voice.")
+        if (engine != null) return@onMain play(id, text, language, region)
+        onStatus("Preparing the local voice.")
         try {
             engine = TextToSpeech(app) { status ->
                 forCurrent(id) {
-                    if (status == TextToSpeech.SUCCESS) play(id, text)
+                    if (status == TextToSpeech.SUCCESS) play(id, text, language, region)
                     else end("Text-to-speech is unavailable on this headset.")
                 }
             }
@@ -62,20 +69,20 @@ class Pronunciation(context: Context, private val onStatus: (String) -> Unit) {
         }
     }
 
-    private fun play(id: String, text: String) {
+    private fun play(id: String, text: String, language: String, region: String) {
         val tts = engine ?: return
         try {
             val voice = tts.voices.orEmpty().filter {
-                it.locale.language == "ar" && !it.isNetworkConnectionRequired &&
+                it.locale.language == language && (language != "zh" || it.locale.country in setOf("CN", "SG", "TW", "")) && !it.isNetworkConnectionRequired &&
                     TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-            }.maxWithOrNull(compareBy<Voice> { it.locale.country == "SA" }.thenBy { it.quality })
-                ?: return end("No offline Arabic voice is installed on this headset.")
+            }.maxWithOrNull(compareBy<Voice> { it.locale.country == region }.thenBy { it.quality })
+                ?: return end("No offline voice for this language is installed on this headset.")
             if (tts.setVoice(voice) != TextToSpeech.SUCCESS || tts.voice != voice ||
                 tts.setOnUtteranceProgressListener(progress) != TextToSpeech.SUCCESS ||
                 tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS
-            ) end("The offline Arabic voice could not start.")
+            ) end("The offline voice for this language could not start.")
         } catch (_: RuntimeException) {
-            end("The offline Arabic voice is unavailable.")
+            end("The offline voice for this language is unavailable.")
         }
     }
 

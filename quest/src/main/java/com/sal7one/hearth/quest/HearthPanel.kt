@@ -33,17 +33,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sal7one.hearth.core.live.ReplayState
 
-private val Ink = Color(0xFF101827)
-private val Mint = Color(0xFF94EFDC)
-private val Apricot = Color(0xFFFFBF90)
-private val BlueGrey = Color(0xFFBAC9DE)
-private val Soft = Color(0xFF233247)
-private val Edge = Color(0xFF405067)
-private val White = Color(0xFFF6FAFF)
-private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = Ink, onSurface = White,
+internal val Ink = Color(0xFF101827)
+internal val Mint = Color(0xFF94EFDC)
+internal val Apricot = Color(0xFFFFBF90)
+internal val BlueGrey = Color(0xFFBAC9DE)
+internal val Soft = Color(0xFF233247)
+internal val Edge = Color(0xFF405067)
+internal val White = Color(0xFFF6FAFF)
+internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = Ink, onSurface = White,
     outline = Edge, onSurfaceVariant = BlueGrey, error = Apricot)
 
-@Composable private fun Action(
+@Composable internal fun Action(
     title: String, icon: ImageVector? = null, selected: Boolean = false, compact: Boolean = false,
     enabled: Boolean = true, tint: Color = Mint, quiet: Boolean = false, onClick: () -> Unit,
 ) {
@@ -57,44 +57,85 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
     }
 }
 
-@Composable private fun Tag(title: String, color: Color = BlueGrey) {
+@Composable internal fun Tag(title: String, color: Color = BlueGrey) {
     Text(title, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, color = color)
 }
 
-@Composable private fun RowScope.Space() = Spacer(Modifier.weight(1f))
+@Composable internal fun RowScope.Space() = Spacer(Modifier.weight(1f))
 
-@Composable private fun Bar(content: @Composable RowScope.() -> Unit) {
+@Composable internal fun Bar(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 @Composable private fun MainBar(desk: QuestDesk) = Bar {
-    Icon(Icons.Rounded.Forum, null, Modifier.size(34.dp), tint = Apricot)
-    Text("Hearth", fontSize = 27.sp, fontWeight = FontWeight.SemiBold, color = White)
+    Icon(Icons.Rounded.Forum, "Hearth", Modifier.size(36.dp), tint = Apricot)
     Space()
     Row(Modifier.clip(CircleShape).background(Soft).padding(4.dp)) {
         for (page in Page.entries) {
+            val active = desk.page == page && desk.overlay == null
             val icon = when (page) {
+                Page.Game -> Icons.Rounded.SportsEsports
+                Page.Tutor -> Icons.Rounded.Pets
                 Page.Listen -> Icons.Rounded.GraphicEq
                 Page.Label -> Icons.Rounded.Sell
                 Page.Review -> Icons.Rounded.Style
             }
-            Action(page.name, icon, selected = desk.page == page && !desk.settings, quiet = true) { desk.open(page) }
+            Action(page.name, if (active) icon else null, selected = active, quiet = true, enabled = !desk.busy) {
+                desk.open(page)
+            }
         }
     }
     Space()
+    Action(desk.target, Icons.Rounded.Language, selected = desk.overlay == Overlay.Languages, enabled = !desk.busy) {
+        desk.show(if (desk.overlay == Overlay.Languages) null else Overlay.Languages)
+    }
     Action("Recenter", Icons.Rounded.CenterFocusStrong, compact = true) { desk.room.recenter(desk.distance) }
-    Action(if (desk.locked) "Unlock panel" else "Lock panel", Icons.Rounded.PushPin,
-        selected = desk.locked, compact = true) { desk.locked = !desk.locked; desk.room.lock(desk.locked) }
-    Action("Caption settings", Icons.Rounded.Tune, selected = desk.settings, compact = true) {
-        desk.settings = !desk.settings
+    Action("Settings", Icons.Rounded.Tune, selected = desk.overlay != null && desk.overlay != Overlay.Languages,
+        compact = true, enabled = !desk.busy) { desk.show(if (desk.overlay == null) Overlay.Settings else null) }
+}
+
+@Composable private fun Languages(desk: QuestDesk) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Words("What would you like to practise?", false, 32)
+        Spacer(Modifier.height(30.dp))
+        Bar {
+            for (code in RoomWords.languages) {
+                val selected = desk.language == code
+                val color = if (selected) Ink else White
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (selected) Mint else Soft)
+                    .clickable { desk.switchLanguage(code) }.padding(vertical = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(languageScripts.getValue(code), color = color, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                    Text(languageNames.getValue(code), color = color, fontSize = 20.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Words("Each language has its own daily round and saved cards.", false, 20, color = BlueGrey)
     }
 }
 
 @Composable internal fun HearthPanel(desk: QuestDesk) {
     val playback by desk.replay.state.collectAsState()
-    val cards = desk.store?.cards?.collectAsState()?.value.orEmpty()
+    val cards = desk.store?.cards?.collectAsState()?.value.orEmpty().filter { it.targetLanguage == desk.language }
     val speaking by desk.voice.playing.collectAsState()
+    val listen = desk.page == Page.Listen && desk.overlay == null
+    val camera = listen && desk.followFace && (playback.running || desk.caption != null)
+    val hasText = if (desk.phraseMode) desk.caption != null else playback.presentation.turns.isNotEmpty()
+    LaunchedEffect(camera, hasText, desk.sessionEpoch) { desk.room.camera(camera, hasText) }
+    DisposableEffect(desk) { onDispose { desk.room.camera(false, false) } }
+    LaunchedEffect(desk.page, desk.store, desk.language, desk.round == null) {
+        if (desk.page == Page.Game && desk.round == null && desk.store != null) desk.loadRound()
+    }
+    val focused = when (desk.page) {
+        Page.Game -> desk.challenge?.id
+        Page.Review -> cards.firstOrNull()?.id
+        else -> null
+    }
+    LaunchedEffect(desk.page, focused, desk.pins) {
+        if (desk.page == Page.Game || desk.page == Page.Review) desk.focus(focused)
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         MaterialTheme(colorScheme = theme) {
             val shape = RoundedCornerShape(38.dp)
@@ -104,34 +145,60 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = Edge)
                 Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 14.dp)) {
-                    when {
-                        desk.settings -> Settings(desk)
-                        desk.page == Page.Label -> Editor(desk)
-                        desk.page == Page.Review -> Review(desk, cards, speaking)
-                        else -> Listen(desk, playback)
+                    when (desk.overlay) {
+                        Overlay.Settings -> Settings(desk)
+                        Overlay.Languages -> Languages(desk)
+                        Overlay.Plugins -> Plugins(desk, cards)
+                        Overlay.Services -> Services(desk)
+                        null -> when (desk.page) {
+                            Page.Game -> GamePanel(desk, speaking)
+                            Page.Tutor -> TutorPanel(desk.language, desk.voice, desk.room::requestMic, desk.conversation, desk.sessionEpoch)
+                            Page.Label -> if (desk.showLibrary) Library(desk, cards) else Editor(desk)
+                            Page.Review -> Review(desk, cards, speaking)
+                            Page.Listen -> Listen(desk, playback)
+                        }
                     }
                 }
                 HorizontalDivider(color = Edge)
                 Spacer(Modifier.height(14.dp))
                 Bar {
-                    Box(Modifier.size(10.dp).background(Mint, CircleShape))
-                    Tag("Offline demo", Mint)
-                    val message = playback.error ?: desk.status.ifBlank {
+                    val connected = desk.conversation != null || desk.translator != null
+                    val tint = if (connected) Apricot else Mint
+                    Box(Modifier.size(10.dp).background(tint, CircleShape))
+                    Tag(if (connected) "Services on" else "Offline", tint)
+                    val message = desk.status.ifBlank {
                         when {
-                            playback.paused -> "Paused"
-                            playback.running && playback.presentation.playing != null -> "Voice preview · simulated"
-                            playback.running -> "Playing sample captions"
-                            desk.page == Page.Listen -> "Mic off  ·  Nothing leaves the headset"
-                            else -> "Cards stay on this headset"
+                            listen && desk.phraseMode -> "Short phrases · Face follow uses the camera locally for 20 seconds."
+                            listen -> playback.error ?: when {
+                                playback.paused -> "Sample paused"
+                                playback.running -> "Sample captions · Mic off"
+                                else -> "Sample dialogue · Mic off"
+                            }
+                            desk.overlay != null -> "Hearth Quest   ·   Settings"
+                            desk.page == Page.Game -> "Find the item, say its name, then pick a translation."
+                            desk.page == Page.Tutor -> "Practise with Pip   ·   Voice availability depends on your headset."
+                            desk.page == Page.Label -> "Drag a label to the item or area, then tap Pin."
+                            else -> "Cards and progress stay on this headset."
                         }
                     }
                     Text(message, color = BlueGrey, modifier = Modifier.weight(1f), fontSize = 17.sp, lineHeight = 21.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (speaking) Action("Silence", Icons.AutoMirrored.Rounded.VolumeOff, compact = true) { desk.voice.stop() }
-                    if (playback.running || playback.paused) {
+                    if (listen && (playback.running || playback.paused)) {
                         Action("Stop", Icons.Rounded.Stop) { desk.replay.stop(); desk.voice.stop() }
                     }
-                    if (desk.page == Page.Listen || playback.paused || playback.running) {
+                    if (listen && desk.phraseMode) {
+                        Action("Back to demo", Icons.Rounded.GraphicEq) {
+                            desk.suspendSession()
+                            desk.phraseMode = false
+                            desk.status = ""
+                        }
+                    } else if (listen) {
+                        if (!playback.running && !playback.paused) Action("My phrase", Icons.Rounded.Mic) {
+                            desk.replay.stop()
+                            desk.status = ""
+                            desk.phraseMode = true
+                        }
                         val label = when {
                             playback.running -> "Pause"
                             playback.paused -> "Resume"
@@ -146,14 +213,21 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
                                 else -> desk.replay.start()
                             }
                         }
-                    }
+                    } else if (desk.overlay == null && desk.page == Page.Game) {
+                        Spacer(Modifier.height(56.dp))
+                        val streak = desk.round?.streak ?: 0
+                        Icon(Icons.Rounded.LocalFireDepartment, null, tint = Apricot, modifier = Modifier.size(27.dp))
+                        Tag(if (streak == 0) "Start a streak" else "$streak day streak", Apricot)
+                    } else if (desk.overlay == null) {
+                        Action("Plugins", Icons.Rounded.Extension, quiet = true, enabled = !desk.busy) { desk.show(Overlay.Plugins) }
+                    } else Spacer(Modifier.height(56.dp))
                 }
             }
         }
     }
 }
 
-@Composable private fun Words(text: String, arabic: Boolean, size: Int, lines: Int = 1, color: Color = if (arabic) Mint else White) {
+@Composable internal fun Words(text: String, arabic: Boolean, size: Int, lines: Int = 1, color: Color = if (arabic) Mint else White) {
     Text(text, Modifier.fillMaxWidth(), color = color, fontSize = size.sp, fontWeight = FontWeight.Medium,
         lineHeight = (size * 1.34f).sp, textAlign = TextAlign.Center, maxLines = lines, overflow = TextOverflow.Ellipsis,
         style = TextStyle(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr))
@@ -165,17 +239,28 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
         Bar {
             Tag("English", White)
             Icon(Icons.Rounded.East, null, tint = BlueGrey)
-            Tag("العربية", Mint)
+            Tag(languageScripts.getValue(desk.language), Mint)
             Space()
-            state.suggestion?.let {
+            Tag(if (!desk.followFace) "Camera off" else when (desk.faceState) {
+                FaceState.OFF -> if (desk.phraseMode) "Ready for a phrase" else "Ready for sample"
+                FaceState.SEARCHING -> "Looking for a face"
+                FaceState.FOLLOWING -> "One face in view"
+                FaceState.AMBIGUOUS -> "Multiple faces · Panel only"
+                FaceState.UNAVAILABLE -> "Unavailable · Panel only"
+            })
+            Action("Face follow", Icons.Rounded.Face, selected = desk.followFace) {
+                desk.status = ""
+                if (desk.followFace) desk.followFace = false else desk.room.requestCamera()
+            }
+            if (!desk.phraseMode) state.suggestion?.let {
                 Action("Label “${it.original}”", Icons.Rounded.Add, quiet = true) {
-                    desk.edit(null)
-                    desk.term = it.original
-                    desk.translation = it.translation
+                    desk.edit(RoomWords.forLanguage(desk.language).first { word -> word.term == it.original })
                 }
             } ?: Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) { Tag("5-second sample") }
         }
-        if (turns.isEmpty()) {
+        if (desk.phraseMode) {
+            key(desk.language) { PhraseCaptions(desk) }
+        } else if (turns.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Canvas(Modifier.size(208.dp, 84.dp)) {
@@ -190,7 +275,7 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
                 Spacer(Modifier.height(16.dp))
                 Words("Captions in your room", false, 39)
                 Spacer(Modifier.height(9.dp))
-                Text("Play a short conversation, then pin a word to a surface.", color = BlueGrey, fontSize = 22.sp)
+                Text("Face follow uses the headset camera locally during playback.", color = BlueGrey, fontSize = 22.sp)
             }
         } else for ((index, turn) in turns.withIndex()) {
             if (index > 0) HorizontalDivider(Modifier.fillMaxWidth(.65f), color = Edge)
@@ -198,12 +283,12 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 segment.speaker?.let { Tag("Speaker $it", Apricot) }
-                if (desk.lines != Lines.Arabic) Words(segment.original, false, desk.font,
+                if (desk.lines != Lines.Target) Words(segment.original, false, desk.font,
                     color = if (segment.final || desk.contrast) White else BlueGrey)
                 if (desk.lines != Lines.English) {
-                    segment.translation?.let { Words(it, true, desk.font + 4) }
+                    segment.translation?.let { Words(sample(desk.language, segment.original, it), desk.language == "ar", desk.font + 4, color = Mint) }
                         ?: Box(Modifier.height((desk.font * 1.4).dp), contentAlignment = Alignment.Center) {
-                            if (desk.lines == Lines.Arabic) Tag(if (segment.final) "Translating…" else "Listening to sample…")
+                            if (desk.lines == Lines.Target) Tag(if (segment.final) "Translating…" else "Listening to sample…")
                         }
                 }
             }
@@ -216,7 +301,7 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
         Bar {
             Tag("Show")
             Space()
-            for (mode in Lines.entries) Action(mode.name, selected = desk.lines == mode) { desk.lines = mode }
+            for (mode in Lines.entries) Action(if (mode == Lines.Target) desk.target else mode.name, selected = desk.lines == mode) { desk.lines = mode }
         }
         Bar {
             Tag("Caption size")
@@ -235,8 +320,13 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
         }
         Bar {
             Action("High contrast", Icons.Rounded.Contrast, selected = desk.contrast) { desk.contrast = !desk.contrast }
+            Action("Lock panel", Icons.Rounded.PushPin, selected = desk.locked) {
+                desk.locked = !desk.locked
+                desk.room.lock(desk.locked)
+            }
             Space()
-            Action("Done", Icons.Rounded.Check, selected = true) { desk.settings = false }
+            Action("Plugins", Icons.Rounded.Extension) { desk.show(Overlay.Plugins) }
+            Action("Done", Icons.Rounded.Check, selected = true) { desk.show(null) }
         }
     }
 }
@@ -246,23 +336,29 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
         Bar {
             Text(if (desk.editing == null) "New word or phrase" else "Edit card", fontSize = 28.sp, color = White)
             Space()
+            Action("Library", Icons.Rounded.Style, quiet = true, enabled = !desk.translating) { desk.showLibrary = true }
             Action("Clear", Icons.Rounded.Refresh, quiet = true) { desk.edit(null) }
         }
         Bar {
             OutlinedTextField(desk.term, { desk.term = it.take(WordCards.MAX_TERM) }, Modifier.weight(1f).height(82.dp),
-                label = { Text("English") }, singleLine = true, enabled = !desk.busy,
+                label = { Text("English") }, singleLine = true, enabled = !desk.busy && !desk.translating,
                 textStyle = TextStyle(fontSize = 26.sp, textDirection = TextDirection.Ltr))
             Icon(Icons.Rounded.East, null, tint = Apricot)
             OutlinedTextField(desk.translation, { desk.translation = it.take(WordCards.MAX_TRANSLATION) }, Modifier.weight(1f).height(82.dp),
-                label = { Text("العربية") }, singleLine = true, enabled = !desk.busy,
-                textStyle = TextStyle(fontSize = 28.sp, textDirection = TextDirection.Rtl, textAlign = TextAlign.Right))
+                label = { Text(desk.target) }, singleLine = true, enabled = !desk.busy && !desk.translating,
+                textStyle = TextStyle(fontSize = 28.sp, textDirection = if (desk.language == "ar") TextDirection.Rtl else TextDirection.Ltr))
         }
-        OutlinedTextField(desk.example, { desk.example = it.take(WordCards.MAX_EXAMPLE) }, Modifier.fillMaxWidth(),
-            label = { Text("Example sentence (optional)") }, singleLine = true, enabled = !desk.busy,
-            textStyle = TextStyle(fontSize = 23.sp))
-        Tag("Place one label at a time. Move it over a surface, then tap Pin.")
-        val valid = !desk.busy && desk.store != null && desk.term.isNotBlank() && desk.translation.isNotBlank()
         Bar {
+            OutlinedTextField(desk.example, { desk.example = it.take(WordCards.MAX_EXAMPLE) }, Modifier.weight(2f),
+                label = { Text("Example sentence (optional)") }, singleLine = true, enabled = !desk.busy,
+                textStyle = TextStyle(fontSize = 23.sp))
+            if (desk.language == "zh") OutlinedTextField(desk.pinyin, { desk.pinyin = it.take(WordCards.MAX_PINYIN) },
+                Modifier.weight(1f), label = { Text("Pinyin") }, singleLine = true, enabled = !desk.busy && !desk.translating)
+        }
+        val valid = !desk.busy && !desk.translating && desk.store != null && desk.term.isNotBlank() && desk.translation.isNotBlank()
+        Bar {
+            if (desk.translator != null) Action(if (desk.translating) "Translating…" else "Translate", Icons.Rounded.Translate,
+                enabled = !desk.busy && !desk.translating && desk.term.isNotBlank()) { desk.translate() }
             Space()
             Action("Save card", Icons.Rounded.Bookmark, enabled = valid) { desk.save(false) }
             Action("Save & place", Icons.Rounded.Place, selected = true, enabled = valid) { desk.save(true) }
@@ -270,9 +366,9 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
     }
 }
 
-@Composable private fun Pronounce(desk: QuestDesk, card: WordCard, speaking: Boolean) {
-    Action(if (speaking) "Stop voice" else "Hear Arabic", if (speaking) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-        compact = true) { if (speaking) desk.voice.stop() else desk.voice.speak(card.translation) }
+@Composable internal fun Pronounce(desk: QuestDesk, card: WordCard, speaking: Boolean) {
+    Action(if (speaking) "Stop voice" else "Hear ${desk.target}", if (speaking) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+        compact = true) { if (speaking) desk.voice.stop() else desk.voice.speak(card.translation, card.targetLanguage) }
 }
 
 @Composable private fun Review(desk: QuestDesk, cards: List<WordCard>, speaking: Boolean) {
@@ -296,8 +392,10 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
             } else {
                 if (desk.placedId == card.id) Action("Detach", Icons.Rounded.LinkOff) { desk.detach() }
                 Action(if (desk.placedId == card.id) "Move" else "Place", Icons.Rounded.Place) { desk.place(card) }
-                Action("Edit card", Icons.Rounded.Edit, compact = true) { desk.edit(card) }
-                Action("Remove card", Icons.Rounded.DeleteOutline, compact = true) { desk.confirmDelete = true }
+                if (card.imported) Action("Copy", Icons.Rounded.ContentCopy) { desk.edit(card) } else {
+                    Action("Edit card", Icons.Rounded.Edit, compact = true) { desk.edit(card) }
+                    Action("Remove card", Icons.Rounded.DeleteOutline, compact = true) { desk.confirmDelete = true }
+                }
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 14.dp),
@@ -305,9 +403,10 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
             Words(card.term, false, 36, 4)
             Spacer(Modifier.height(8.dp))
             if (desk.revealed) {
-                Words(card.translation, true, 40, 5)
+                Words(card.translation, desk.language == "ar", 40, 5, Mint)
+                if (card.pinyin.isNotBlank()) Words(card.pinyin, false, 22, 4, Apricot)
                 if (card.example.isNotEmpty()) Words(card.example, false, 21, 6, BlueGrey)
-            } else Tag("Can you say it in Arabic?")
+            } else Tag("Can you say it in ${desk.target}?")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (desk.revealed) {
@@ -321,24 +420,56 @@ private val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = I
 
 @Composable internal fun WordPanel(desk: QuestDesk) {
     val cards = desk.store?.cards?.collectAsState()?.value.orEmpty()
-    val card = cards.find { it.id == desk.placedId } ?: return
+    val card = cards.find { it.id == desk.placedId } ?: desk.placedId?.let(RoomWords::byId) ?: return
     val speaking by desk.voice.playing.collectAsState()
-    val quiz = desk.page == Page.Review && !desk.revealed && cards.firstOrNull()?.id == card.id
+    val game = desk.page == Page.Game && desk.feedback == null
+    val quiz = game || (desk.page == Page.Review && !desk.revealed &&
+        cards.firstOrNull { it.targetLanguage == desk.language }?.id == card.id)
     MaterialTheme(colorScheme = theme) {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Ink).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center) {
                 Words(card.term, false, 31, 8)
-                if (!quiz) Words(card.translation, true, 36, 10)
+                if (!quiz) {
+                    Words(card.translation, desk.language == "ar", 36, 10, Mint)
+                    if (card.pinyin.isNotEmpty()) Words(card.pinyin, false, 19, 4, Apricot)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!quiz) Pronounce(desk, card, speaking)
-                else Action("Reveal", Icons.Rounded.Visibility, compact = true) { desk.revealed = true }
+                else if (!game) Action("Reveal", Icons.Rounded.Visibility, compact = true) { desk.revealed = true }
                 Action("Pin", Icons.Rounded.PushPin, selected = true) { desk.room.pin() }
                 Action("Move", Icons.Rounded.OpenWith, compact = true) { desk.place(card) }
                 Action("Detach", Icons.Rounded.Close, compact = true) { desk.detach() }
             }
         }
+    }
+}
+
+// The event trace is English–Arabic. Only display a paired line after its translation event.
+private fun sample(language: String, original: String, arabic: String): String {
+    val question = original == "Where is the cup?"
+    return when (language) {
+        "es" -> if (question) "¿Dónde está la taza?" else "En el estante."
+        "zh" -> if (question) "杯子在哪里？" else "在架子上。"
+        "ru" -> if (question) "Где чашка?" else "На полке."
+        else -> arabic
+    }
+}
+
+@Composable internal fun FaceSubtitle(desk: QuestDesk) {
+    val replay by desk.replay.state.collectAsState()
+    val caption = if (desk.phraseMode) desk.caption ?: return else {
+        val segment = replay.presentation.turns.values.lastOrNull()?.caption?.segment ?: return
+        ShortCaption(segment.original, segment.translation?.let { sample(desk.language, segment.original, it) })
+    }
+    val text = caption.translation
+    if (text == null && desk.lines == Lines.Target) return
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(if (desk.contrast) Color.Black else Ink)
+        .padding(12.dp), verticalArrangement = Arrangement.Center) {
+        val size = if (maxOf(caption.original.length, text.orEmpty().length) > 24) 23 else desk.font
+        if (desk.lines != Lines.Target) Words(caption.original, false, size, 2)
+        if (desk.lines != Lines.English && text != null) Words(text, desk.language == "ar", size, 2, Mint)
     }
 }

@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Reuse the phone's pure LibreTranslate request/response code without packaging phone services.
+val questTranslation by tasks.registering(Sync::class) {
+    from(rootProject.file("app/src/main/java/com/sal7one/transiber/translation/CloudTranslationProtocol.kt"))
+    into(layout.buildDirectory.dir("generated/questTranslation"))
+}
+
 android {
     namespace = "com.sal7one.hearth.quest"
     compileSdk = 36
@@ -11,10 +17,19 @@ android {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += "arm64-v8a" }
     }
+    flavorDimensions += "services"
+    productFlavors {
+        create("offline") { dimension = "services" }
+        create("connected") {
+            dimension = "services"
+            applicationIdSuffix = ".connected"
+        }
+    }
+    sourceSets["connected"].java.srcDir(layout.buildDirectory.dir("generated/questTranslation"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,8 +50,12 @@ val demoAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("demo"))
 }
 tasks.named("preBuild") { dependsOn(demoAssets) }
+tasks.matching { it.name.startsWith("preConnected") && it.name.endsWith("Build") }
+    .configureEach { dependsOn(questTranslation) }
 
 dependencies {
+    implementation(libs.kotlinx.serialization.json)
+    "connectedImplementation"(libs.okhttp)
     implementation(project(":hearth-core"))
     val spatial = "0.15.0"
     for (suffix in listOf("", "-toolkit", "-vr", "-compose", "-mruk")) {
