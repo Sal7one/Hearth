@@ -3,7 +3,20 @@
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
 Russian or Arabic. English is the prompt language. The headset remembers
-your choice. This is a local development build awaiting headset testing.
+your choice.
+
+## Download for Quest 3 and 3S
+
+The [0.5.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.5.0) includes
+two debug-signed APKs for sideloading. Both bundle Vosk and SMaLL-100,
+start offline and await headset testing.
+
+| Edition | Download |
+| --- | --- |
+| **Hearth Quest +** · local and optional cloud services | [Quest + APK · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-connected-debug.apk) |
+| **Hearth Quest Offline** · no internet permission | [Offline APK · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-offline-debug.apk) |
+
+[USB setup and installation](#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/SHA256SUMS) · [Model notices](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/MODEL-NOTICES.txt)
 
 The [interactive café simulator](showcase/README.md) runs in a browser.
 Its 3D café, family, scan sweep, day and night lighting and narrated tour
@@ -12,8 +25,8 @@ components rendered with sample data on the development machine.
 
 ## Live English to Spanish
 
-1. Install the native APK with both model packs. **Hearth Quest +** includes
-   all five speech choices. **Hearth Quest** has no Internet permission.
+1. [Download](#download-for-quest-3-and-3s) and [install](#usb-testing-on-windows)
+   either edition. **Hearth Quest +** includes all five speech choices.
 2. With your partner's agreement, open **Listen**, select **Spanish**,
    **Hearth · Vosk**, **SMaLL-100** and **Face follow**. For hands-free
    use, enable **Head aim** once. Aim the dot at the middle of the panel,
@@ -113,6 +126,17 @@ debugging** in the headset only for a trusted computer. File transfer alone
 does not authorize ADB. No API key, account password or network ADB port
 is needed for USB testing.
 
+If you downloaded an APK, connect only your Quest and open a terminal in
+the download folder. With Android Platform Tools on your PATH, run
+`adb devices -l` and check that the headset is listed as `device`.
+Run the command for your edition, then open Hearth Quest from **Unknown Sources**.
+
+| Edition | Install command |
+| --- | --- |
+| Quest + | `adb install -r hearth-quest-0.5.0-connected-debug.apk` |
+| Offline | `adb install -r hearth-quest-0.5.0-offline-debug.apk` |
+
+If you have the source checkout, you can also use the Windows helper.
 From the Hearth root, the first command checks ADB and the authorized
 device. The second installs the local, checksum-verified Quest + package
 and starts the app. It requires a single connected Quest 3 or 3S, preserves

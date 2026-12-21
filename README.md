@@ -10,10 +10,11 @@ The available engines depend on your platform, edition and installed models.
 Explore the [interactive architecture map](docs/hearth-architecture.html) by
 opening the downloaded file in a browser. It works offline. See
 [what each build supports and how to add an engine](docs/engine-coverage.md).
-The [native Quest app](quest/README.md) and provider updates on this branch
-are in development. Downloads below refer to earlier releases.
+The [Hearth Quest 0.5.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.5.0)
+brings live subtitles and language practice to Quest 3 and 3S.
+The Android and desktop downloads below predate the latest provider changes on main.
 
-[Download](#download) · [Android 0.30.6](#android-0306) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
+[Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.5.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download
 
@@ -27,6 +28,8 @@ Cohere, Nemotron and QuickMT require ARM64.
 | **Android · most phones** | **[Play ARM64 · 0.30.6](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-play-arm64-v8a-qa.apk)** |
 | Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-foss-arm64-v8a-qa.apk) |
 | Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6) |
+| **Quest 3 / 3S · Quest +** | **[Quest + APK · 0.5.0 prerelease · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-connected-debug.apk)** · local and optional cloud services |
+| Quest 3 / 3S · Offline | [Offline APK · 0.5.0 prerelease · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-offline-debug.apk) · no internet permission |
 | **Mac · Apple silicon** | **[Desktop 1.0.7 DMG](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-1.0.7-macos-arm64.dmg)** |
 | **Windows · x64** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
 | Browser companion | [Website text extension](https://github.com/Sal7one/Hearth/releases/download/v0.30.0-rc.8/hearth-browser-extension-0.1.0.zip) · [setup](integrations/browser-extension/README.md) |
@@ -37,6 +40,9 @@ Cohere, Nemotron and QuickMT require ARM64.
   separately. [Choosing, installing and checking an APK](docs/installing-qa.md).
 - **Android TV** uses cloud speech and translation with the TV's installed voices. Local
   models are blocked on TVs. FOSS stays offline there.
+- **Quest 3 and 3S** builds include English speech recognition and local translation.
+  Both are debug-signed for sideloading and await headset testing.
+  [Install on Quest](quest/README.md#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/SHA256SUMS)
 - **Mac**: Apple silicon on macOS 13.3+. Ad hoc signed, not notarized.
 - **Windows**: Windows 10 and 11 on x64. Not code-signed, so Windows asks before running it.
   Captions what the PC plays or a microphone and
@@ -137,6 +143,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 | Find the best models for your device | [Benchmark lab](docs/local-benchmark.md) |
 | Desktop, OBS and external apps | [Desktop](docs/desktop.md) · [OBS setup](docs/obs-setup.md) · [NVIDIA GPUs](docs/desktop-cuda.md) · [Service for other apps](docs/service-api.md) |
 | Android TV | [TV setup and controls](docs/android-abi-support.md) |
+| Quest subtitles and language practice | [Live translation](quest/README.md#live-english-to-spanish) · [Room labels and daily practice](quest/README.md#try-a-session) · [Café simulator](quest/showcase/README.md) |
 
 ## Build
 
