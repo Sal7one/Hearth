@@ -595,10 +595,10 @@ class CaptionEngineController(
                 .map { ModelOption(it.id, it.profile.label) }
             val runtime = com.sal7one.common_jni.speech.SpeechRuntime()
             CaptionDiagnostics.record(context, "${model.profile.label}: probing runtime")
-            val availability = runtime.availability(model.profile.backend)
+            val acceleration = SpeechAccelerationStore.device(context, config.effectiveEngine)
+            val availability = runtime.availability(model.profile, acceleration)
             check(availability.available) { availability.error ?: "${model.profile.label} runtime unavailable" }
             val tuning = SpeechTuningStore.current(context, model.profile.id)
-            val acceleration = SpeechAccelerationStore.current(context, config.effectiveEngine)
             // A local CT2 worker can verify and open its own weights while ASR initializes.
             // Keep other providers and large generative translators on the serial startup path.
             if (activeRoute == CaptionTranslationRoute.TEXT_TRANSLATOR &&
@@ -611,9 +611,7 @@ class CaptionEngineController(
                     sourceLanguage = spokenLanguage,
                     maxUtteranceMs = tuning.maxUtteranceMs,
                     silenceMs = tuning.silenceMs,
-                    acceleration = com.sal7one.common_jni.speech.SpeechAcceleration.entries.first {
-                        it.id == acceleration
-                    },
+                    acceleration = acceleration,
                     gpuCacheDirectory = java.io.File(context.cacheDir, "speech-opencl"),
                 ),
                 onStage = { stage -> CaptionDiagnostics.record(context, "${model.profile.label}: $stage") },
@@ -626,7 +624,7 @@ class CaptionEngineController(
             _state.update { it.copy(
                 modelName = model.profile.label,
                 supportsSpeakerLabels = model.profile == com.sal7one.common_jni.speech.SpeechProfile.COHERE_NEMOTRON_SPEAKERS,
-                engineLabel = model.profile.label + when (acceleration) { "vulkan" -> " · Vulkan"; "opencl" -> " · OpenCL"; else -> "" },
+                engineLabel = model.profile.label + when (acceleration.id) { "vulkan" -> " · Vulkan"; "opencl" -> " · OpenCL"; else -> "" },
                 availableModels = modelOptions,
             ) }
             return@withContext LoadedCaptionEngine(speech = processor)

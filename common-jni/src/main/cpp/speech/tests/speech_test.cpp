@@ -1,4 +1,5 @@
 #include "../speech_session.h"
+#include "../backend_registry.h"
 #include "../qwen_language.h"
 #include "../endpoint_budget.h"
 #include "../source_language.h"
@@ -39,6 +40,32 @@ std::vector<Segment> segmented(const std::vector<float>& audio, size_t chunk) {
 }
 }
 int main() {
+    for (const auto& spec : speechBackends) {
+        check(&backendSpec(spec.id, "cpu") == &spec);
+        check(spec.speakerLabelLimit == (std::string(spec.id) == "cohere_v2" ? 8 : 0));
+        check(spec.supports("opencl") == (std::string(spec.id) == "transcribepsy"));
+        check(!spec.supports("../../plugin"));
+        auto candidate = api;
+        candidate.id = spec.id;
+        candidate.revision = spec.revision;
+        check(spec.accepts(&candidate));
+        check(!spec.accepts(nullptr));
+        candidate.id = "other";
+        check(!spec.accepts(&candidate));
+        candidate.id = spec.id;
+        candidate.revision = "wrong revision";
+        check(!spec.accepts(&candidate));
+        candidate.revision = spec.revision;
+        candidate.execution_info = nullptr;
+        check(!spec.accepts(&candidate));
+        candidate.execution_info = api.execution_info;
+        candidate.abi_version++;
+        check(!spec.accepts(&candidate));
+    }
+    check(backendSpec("cohere_v2", "vulkan").speakerLabelLimit == 8);
+    fails([] { loadBackend("cohere_v2", "opencl"); }, "Unsupported speech backend acceleration");
+    fails([] { loadBackend("nemotron_3_5", "vulkan"); }, "Unsupported speech backend acceleration");
+    fails([] { loadBackend("transcribepsy", "cpu/../plugin"); }, "Unsupported speech backend acceleration");
     check(primaryLanguageCode("ru-RU") == "ru");
     check(samePrimaryLanguage("ru-RU", "RU"));
     check(!samePrimaryLanguage("ru-RU", "en-US"));

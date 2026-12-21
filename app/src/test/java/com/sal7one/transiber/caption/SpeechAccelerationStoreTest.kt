@@ -1,6 +1,7 @@
 package com.sal7one.transiber.caption
 
 import android.app.Application
+import com.sal7one.common_jni.speech.SpeechAcceleration
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,6 +34,7 @@ class SpeechAccelerationStoreTest {
         assertEquals(listOf("cpu", "vulkan"), SpeechAccelerationStore.choices(CaptionEngineChoice.COHERE_V2))
         SpeechAccelerationStore.save(context, CaptionEngineChoice.COHERE_V2, "vulkan")
         assertEquals("vulkan", SpeechAccelerationStore.current(context, CaptionEngineChoice.COHERE_V2))
+        assertEquals(SpeechAcceleration.VULKAN, SpeechAccelerationStore.device(context, CaptionEngineChoice.COHERE_V2))
         SpeechAccelerationStore.save(context, CaptionEngineChoice.COHERE_V2, "cpu")
     }
 }

@@ -12,6 +12,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class SttPcmInputTest {
+    @Test fun compiledEngineProbeIsSafeWithoutAndroidLibrariesOnHost() {
+        val factory = SttEngineFactoryImpl.getInstance()
+        val linked = factory.getCapabilities()
+        assertEquals(linked.availableEngines, factory.availableEngines())
+        for (type in SttEngineType.entries) assertEquals(linked.hasEngine(type), factory.isAvailable(type))
+    }
+
     private open class ArrayEngine : SttEngine {
         override val engineType = SttEngineType.ONNX
         override val isInitialized = true

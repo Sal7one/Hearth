@@ -3,7 +3,15 @@ package com.sal7one.common_jni.speech
 /** Runtime identity is separate from model format: arbitrary ONNX/GGUF files are not ASR models. */
 enum class SpeechBackend(val id: String) {
     MOONSHINE("moonshine"), QWEN3_ASR("qwen3_asr"), OMNILINGUAL_CTC("omnilingual_ctc"), PHONON("phonon"), TRANSCRIBEPSY("transcribepsy"), NEMOTRON_3_5("nemotron_3_5"),
-    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm")
+    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm");
+
+    /** Declared adapter combinations. Call SpeechRuntime.availability to check the installed build. */
+    fun supports(acceleration: SpeechAcceleration): Boolean = when (acceleration) {
+        SpeechAcceleration.CPU -> true
+        SpeechAcceleration.VULKAN -> this == TRANSCRIBEPSY || this == COHERE || this == COHERE_V2 ||
+            this == FUNASR_MLT || this == VOXTRAL_REALTIME
+        SpeechAcceleration.OPENCL -> this == TRANSCRIBEPSY
+    }
 }
 enum class SpeechStreamingKind { UTTERANCE_WINDOWED, CACHE_AWARE }
 enum class SpeechAcceleration(val id: String) { CPU("cpu"), VULKAN("vulkan"), OPENCL("opencl") }
@@ -155,8 +163,7 @@ data class SpeechOptions(
         require(maxUtteranceMs in 1000..15000 && maxUtteranceMs % 20 == 0) { "maxUtteranceMs must be 1000..15000 in 20ms frames" }
         require(silenceMs in 200..2000 && silenceMs % 20 == 0) { "silenceMs must be 200..2000 in 20ms frames" }
         require(silenceThresholdDb.isFinite() && silenceThresholdDb in -100f..-10f) { "Invalid silenceThresholdDb" }
-        require(acceleration == SpeechAcceleration.CPU || profile.backend == SpeechBackend.TRANSCRIBEPSY ||
-            (acceleration == SpeechAcceleration.VULKAN && profile.backend in setOf(SpeechBackend.COHERE, SpeechBackend.COHERE_V2, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME))) {
+        require(profile.backend.supports(acceleration)) {
             "Unsupported speech backend acceleration"
         }
         val source = SpeechLanguage.normalize(sourceLanguage)
@@ -185,7 +192,17 @@ object SpeechLanguage {
     }
 }
 
-data class SpeechAvailability(val backend: SpeechBackend, val available: Boolean, val revision: String?, val error: String?)
+/** A successfully linked adapter still needs a verified model and a successful [SpeechRuntime.open]. */
+data class SpeechAvailability @JvmOverloads constructor(
+    val backend: SpeechBackend,
+    val available: Boolean,
+    val revision: String?,
+    val error: String?,
+    val acceleration: SpeechAcceleration = SpeechAcceleration.CPU,
+    val abiVersion: Int? = null,
+    /** Contract of a paired profile only. Zero for plain ASR, backend-only probes or a failed probe. */
+    val speakerLabelLimit: Int = 0,
+)
 data class SpeechTranscript(
     val utteranceId: Long,
     val revision: Long,

@@ -14,7 +14,7 @@ class SpeechDeliveryTest {
         var accepted = 0L
         var id = 0L
         val destroyed = AtomicInteger()
-        override fun probe(backend: String) = error("Not used")
+        override fun probeRuntime(backend: String, acceleration: String) = error("Not used")
         override fun create(config: String) = error("Not used")
         private fun update(value: String?): String {
             val events = JSONArray()

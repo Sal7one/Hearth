@@ -14,7 +14,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal interface SpeechDriver {
-    fun probe(backend: String): String
+    fun probeRuntime(backend: String, acceleration: String): String
     fun create(config: String): Long
     // Null acknowledges the whole block with no new transcript. Native errors throw.
     fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
@@ -25,7 +25,7 @@ internal interface SpeechDriver {
 }
 internal object SpeechNative : SpeechDriver {
     init { System.loadLibrary("common_jni") }
-    external override fun probe(backend: String): String
+    external override fun probeRuntime(backend: String, acceleration: String): String
     external override fun create(config: String): Long
     external override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
     external override fun finish(handle: Long): String
@@ -37,11 +37,35 @@ internal object SpeechNative : SpeechDriver {
 /** Local-only entry point. UI and downloaders supply a verified, app-private package directory. */
 class SpeechRuntime internal constructor(private val driver: () -> SpeechDriver) {
     constructor() : this({ SpeechNative })
-    fun availability(backend: SpeechBackend): SpeechAvailability = try {
-        val p = JSONObject(driver().probe(backend.id))
-        SpeechAvailability(backend, p.getBoolean("available"), p.getString("revision").ifBlank { null }, p.getString("error").ifBlank { null })
-    } catch (e: LinkageError) {
-        SpeechAvailability(backend, false, null, e.message ?: e.toString())
+    fun availability(backend: SpeechBackend): SpeechAvailability = probe(backend, SpeechAcceleration.CPU, null)
+
+    /** On a worker thread, link just this adapter and validate its ABI and pinned revision, without opening weights. */
+    fun availability(profile: SpeechProfile, acceleration: SpeechAcceleration = SpeechAcceleration.CPU): SpeechAvailability =
+        probe(profile.backend, acceleration, profile)
+
+    private fun probe(backend: SpeechBackend, acceleration: SpeechAcceleration, profile: SpeechProfile?): SpeechAvailability {
+        fun unavailable(message: String) = SpeechAvailability(backend, false, null, message, acceleration)
+        if (!backend.supports(acceleration)) return unavailable("Unsupported speech backend acceleration")
+        val response = try {
+            JSONObject(driver().probeRuntime(backend.id, acceleration.id))
+        } catch (e: LinkageError) {
+            return unavailable(e.message ?: e.toString())
+        } catch (_: org.json.JSONException) {
+            return unavailable("Invalid native speech probe response")
+        }
+        if (response.opt("available") != true) {
+            return unavailable((response.opt("error") as? String)?.takeIf { it.isNotBlank() } ?: "Speech adapter unavailable")
+        }
+        val revision = response.opt("revision") as? String
+        val abi = response.opt("abiVersion") as? Int
+        val limit = response.opt("speakerLabelLimit") as? Int
+        if (response.opt("backend") != backend.id || response.opt("acceleration") != acceleration.id ||
+            revision.isNullOrBlank() || abi == null || abi <= 0 || limit == null || limit !in 0..8) {
+            return unavailable("Invalid native speech adapter metadata")
+        }
+        val paired = profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS
+        if (paired && limit != 8) return unavailable("Speech adapter lacks eight-speaker support")
+        return SpeechAvailability(backend, true, revision, null, acceleration, abi, if (paired) limit else 0)
     }
 
     suspend fun open(packageDirectory: File, options: SpeechOptions = SpeechOptions(), onStage: (String) -> Unit = {}): SpeechSession {

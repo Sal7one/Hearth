@@ -1,8 +1,6 @@
 #include "speech_session.h"
 #include "../common/pcm_validation.h"
-#include "backend_versions.h"
-#include "expansion/versions.h"
-#include "modern_cpu/versions.h"
+#include "backend_registry.h"
 #include "qwen_language.h"
 #include <cmath>
 #include <cstring>
@@ -31,11 +29,7 @@ SpeechConfig::SpeechConfig(const std::string& json) {
     if (!JsonUtils::validateObjectKeys(j, {"backend", "acceleration", "gpuCacheDirectory", "model", "frontend", "encoder", "decoder", "tokenizer", "language", "numThreads", "rightContext", "maxUtteranceMs", "silenceMs", "silenceThresholdDb"}, &error)) throw std::invalid_argument(error);
     backend = stringField(j, "backend");
     acceleration = j.find("acceleration") ? stringField(j, "acceleration") : "cpu";
-    if (acceleration != "cpu" && acceleration != "vulkan" && acceleration != "opencl")
-        throw std::invalid_argument("Unsupported speech acceleration: " + acceleration);
-    if (acceleration != "cpu" && backend != "transcribepsy" &&
-        !(acceleration == "vulkan" && (backend == "cohere_asr" || backend == "cohere_v2" || backend == "funasr_mlt_nano" || backend == "voxtral_realtime")))
-        throw std::invalid_argument("Unsupported speech backend acceleration");
+    backendSpec(backend, acceleration);
     const char* names[] = {"model", "frontend", "encoder", "decoder", "tokenizer", "language"};
     for (size_t i = 0; i < 6; ++i) paths[i] = stringField(j, names[i]);
     paths[6] = stringField(j, "gpuCacheDirectory", false);
@@ -101,19 +95,8 @@ SpeechConfig::SpeechConfig(const std::string& json) {
 }
 
 const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration) {
-    if (acceleration != "cpu" && acceleration != "vulkan" && acceleration != "opencl")
-        throw std::invalid_argument("Unsupported speech acceleration: " + acceleration);
-    if (acceleration != "cpu" && id != "transcribepsy" &&
-        !(acceleration == "vulkan" && (id == "cohere_asr" || id == "cohere_v2" || id == "funasr_mlt_nano" || id == "voxtral_realtime")))
-        throw std::invalid_argument("Unsupported speech backend acceleration");
-    std::string name, revision;
-    if (id == "qwen3_asr" || id == "moonshine" || id == "omnilingual_ctc" || id == "phonon") { name = "libhearth_qwen"; revision = HEARTH_QWEN_REVISION; }
-    else if (id == "transcribepsy") { name = "libhearth_transcribepsy"; revision = HEARTH_TRANSCRIBEPSY_REVISION; }
-    else if (id == "cohere_asr" || id == "cohere_v2" || id == "funasr_mlt_nano" || id == "voxtral_realtime") { name = "libhearth_transcribe_cpp"; revision = HEARTH_TRANSCRIBE_CPP_REVISION; }
-    else if (id == "owsm") { name = "libhearth_owsm"; revision = HEARTH_OWSM_REVISION; }
-    else if (id == "audar_mtmd") { name = "libhearth_audar"; revision = HEARTH_AUDAR_REVISION; }
-    else if (id == "nemotron_3_5") { name = "libhearth_nemotron"; revision = HEARTH_NEMO_REVISION; }
-    else throw std::invalid_argument("Unknown speech backend: " + id);
+    const auto& spec = backendSpec(id, acceleration);
+    std::string name = spec.library;
     if (acceleration != "cpu") name += "_" + acceleration;
 #ifdef __APPLE__
     name += ".dylib";
@@ -129,20 +112,9 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
     if (auto it = loaded.find(key); it != loaded.end()) return *it->second;
     void* library = dlopen(name.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!library) { const char* e = dlerror(); throw std::runtime_error(e ? e : "dlopen failed without an error string"); }
-    const char* symbol = id == "moonshine" ? "hearth_moonshine_backend_v1" :
-        id == "omnilingual_ctc" ? "hearth_omnilingual_backend_v1" :
-        id == "phonon" ? "hearth_phonon_backend_v1" :
-        id == "cohere_asr" ? "hearth_cohere_backend_v1" :
-        id == "cohere_v2" ? "hearth_cohere_v2_backend_v1" :
-        id == "funasr_mlt_nano" ? "hearth_funasr_backend_v1" :
-        id == "owsm" ? "hearth_owsm_backend_v1" :
-        id == "audar_mtmd" ? "hearth_audar_backend_v1" :
-        id == "voxtral_realtime" ? "hearth_voxtral_backend_v1" : "hearth_speech_backend_v1";
-    auto entry = reinterpret_cast<HearthSpeechEntry>(dlsym(library, symbol));
+    auto entry = reinterpret_cast<HearthSpeechEntry>(dlsym(library, spec.symbol));
     const auto* api = entry ? entry() : nullptr;
-    if (!api || api->abi_version != HEARTH_SPEECH_ABI_VERSION || api->size != sizeof(HearthSpeechBackend) ||
-        !api->id || id != api->id || !api->revision || revision != api->revision || !api->create || !api->destroy ||
-        !api->push || !api->next || !api->finish || !api->reset || !api->last_error || !api->execution_info) {
+    if (!spec.accepts(api)) {
         dlclose(library); throw std::runtime_error("Speech backend ABI/revision mismatch: " + id);
     }
     loaded.emplace(key, api);

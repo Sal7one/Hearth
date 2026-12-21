@@ -1,4 +1,5 @@
 #include "speech_session.h"
+#include "backend_registry.h"
 #include "../common/lease_registry.h"
 #include "../common/pcm_buffer_range.h"
 #include "../jni/jni_helper.h"
@@ -24,13 +25,21 @@ void throwSpeechError(JNIEnv* env, const char* text) {
 }
 }
 extern "C" {
-JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_probe(JNIEnv* env, jobject, jstring backend) {
+JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_probeRuntime(
+    JNIEnv* env, jobject, jstring backend, jstring acceleration) {
     JNI_TRY_CATCH_BEGIN
     jni::JStringGuard id(env, backend);
     if (!id.valid()) return nullptr;
+    jni::JStringGuard device(env, acceleration);
+    if (!device.valid()) return nullptr;
     try {
-        const auto& api = stt::speech::loadBackend(id.str());
-        return jni::utf8ToJString(env, JsonUtils::stringify(JsonValue::object({{"available", true}, {"revision", api.revision}, {"error", ""}})));
+        const auto& api = stt::speech::loadBackend(id.str(), device.str());
+        const auto& spec = stt::speech::backendSpec(id.str(), device.str());
+        return jni::utf8ToJString(env, JsonUtils::stringify(JsonValue::object({
+            {"available", true}, {"backend", api.id}, {"acceleration", device.str()},
+            {"abiVersion", static_cast<int>(api.abi_version)}, {"revision", api.revision},
+            {"speakerLabelLimit", spec.speakerLabelLimit},
+        })));
     } catch (const std::exception& e) {
         return jni::utf8ToJString(env, JsonUtils::stringify(JsonValue::object({{"available", false}, {"revision", ""}, {"error", e.what()}})));
     }

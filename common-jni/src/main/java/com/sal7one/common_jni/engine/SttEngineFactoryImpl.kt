@@ -38,6 +38,9 @@ class SttEngineFactoryImpl : SttEngineFactory {
     private val capabilityMask: Int by lazy {
         try {
             nativeGetCapabilityMask()
+        } catch (_: LinkageError) {
+            // An absent common_jni or an older bridge cannot advertise any linked engines.
+            0
         } catch (e: Exception) {
             0
         }

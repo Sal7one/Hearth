@@ -68,7 +68,8 @@ internal suspend fun overlayPreflight(context: Context, shortcut: OverlayShortcu
                 config.engine.speechBackend != null -> {
                     val model = LocalSpeechModels(File(context.filesDir, "speech-models")).select(config.engine, config.modelId)
                     checkSpeechAssetPresence(model.root)
-                    val available = SpeechRuntime().availability(model.profile.backend)
+                    val device = SpeechAccelerationStore.device(context, config.engine)
+                    val available = SpeechRuntime().availability(model.profile, device)
                     check(available.available) { available.error ?: "${model.profile.label} runtime unavailable" }
                     // Full asset checksums remain at SpeechRuntime.open; don't hash gigabytes on every tile tap.
                     "${model.profile.label} · package registered"

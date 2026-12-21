@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sal7one.common_jni.speech.SpeechAcceleration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -11,11 +12,10 @@ import kotlinx.coroutines.flow.map
 internal object SpeechAccelerationStore {
     private val Context.accelerationDataStore by preferencesDataStore(name = "speech_acceleration")
 
-    fun choices(engine: CaptionEngineChoice): List<String> = when (engine) {
-        CaptionEngineChoice.WHISPER, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2,
-        CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL -> listOf("cpu", "vulkan")
-        CaptionEngineChoice.TRANSCRIBEPSY -> listOf("cpu", "vulkan", "opencl")
-        else -> listOf("cpu")
+    fun choices(engine: CaptionEngineChoice): List<String> {
+        if (engine == CaptionEngineChoice.WHISPER) return listOf("cpu", "vulkan")
+        val backend = engine.speechBackend ?: return listOf("cpu")
+        return SpeechAcceleration.entries.filter(backend::supports).map { it.id }
     }
 
     fun selected(context: Context, engine: CaptionEngineChoice) =
@@ -24,6 +24,11 @@ internal object SpeechAccelerationStore {
         }
 
     suspend fun current(context: Context, engine: CaptionEngineChoice): String = selected(context, engine).first()
+
+    suspend fun device(context: Context, engine: CaptionEngineChoice): SpeechAcceleration {
+        val selected = current(context, engine)
+        return SpeechAcceleration.entries.first { it.id == selected }
+    }
 
     suspend fun save(context: Context, engine: CaptionEngineChoice, id: String) {
         require(id in choices(engine)) { "Unsupported ${engine.name} acceleration: $id" }

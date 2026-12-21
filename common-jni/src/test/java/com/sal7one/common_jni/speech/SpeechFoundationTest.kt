@@ -371,7 +371,12 @@ class SpeechFoundationTest {
         var id = 0
         var config: JSONObject? = null
         val audio = mutableListOf<Short>()
-        override fun probe(backend: String) = """{"available":false,"revision":"","error":"dlopen 原因"}"""
+        var probeResponse = """{"available":false,"revision":"","error":"dlopen 原因"}"""
+        var probed: Pair<String, String>? = null
+        override fun probeRuntime(backend: String, acceleration: String): String {
+            probed = backend to acceleration
+            return probeResponse
+        }
         override fun create(config: String): Long { this.config = JSONObject(config); onCreate?.invoke(); return 1 }
         override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String? {
             onPush?.invoke(); failPush?.let { throw it }
@@ -417,6 +422,30 @@ class SpeechFoundationTest {
     @Test fun missingRuntimePreservesLoaderReason() {
         val availability = SpeechRuntime { FakeDriver() }.availability(SpeechBackend.NEMOTRON_3_5)
         assertFalse(availability.available); assertEquals("dlopen 原因", availability.error)
+    }
+    @Test fun probeChecksSelectedAdapterAndReportsLabelsOnlyForPairedProfile() {
+        val driver = FakeDriver()
+        val runtime = SpeechRuntime { driver }
+        val paired = SpeechProfile.COHERE_NEMOTRON_SPEAKERS
+        assertFalse(runtime.availability(paired, SpeechAcceleration.OPENCL).available)
+        assertNull(driver.probed)
+        val metadata = JSONObject().put("available", true).put("backend", "cohere_v2")
+            .put("acceleration", "vulkan").put("abiVersion", 2).put("revision", "pinned").put("speakerLabelLimit", 8)
+        driver.probeResponse = metadata.toString()
+        val result = runtime.availability(paired, SpeechAcceleration.VULKAN)
+        assertEquals("cohere_v2" to "vulkan", driver.probed)
+        assertTrue(result.available)
+        assertEquals(2, result.abiVersion)
+        assertEquals(8, result.speakerLabelLimit)
+        assertEquals(0, runtime.availability(SpeechProfile.COHERE_TRANSCRIBE_2_NANO, SpeechAcceleration.VULKAN).speakerLabelLimit)
+        assertFalse(runtime.availability(paired).available) // A Vulkan response cannot satisfy a CPU probe.
+        driver.probeResponse = metadata.put("acceleration", "cpu").put("speakerLabelLimit", 0).toString()
+        assertFalse(runtime.availability(paired).available)
+        assertTrue(runtime.availability(SpeechBackend.COHERE_V2).available)
+        assertFalse(runtime.availability(SpeechProfile.NEMOTRON_3_5_ASR_0_6B).available)
+        driver.probeResponse = "{"
+        assertFalse(runtime.availability(paired).available)
+        assertFalse(SpeechRuntime { throw UnsatisfiedLinkError("missing JNI") }.availability(paired).available)
     }
     @Test fun quietBlocksAdvanceTheClockAndDoNotHideTheNextFinal() = runBlocking {
         val driver = FakeDriver().apply { quiet = true }

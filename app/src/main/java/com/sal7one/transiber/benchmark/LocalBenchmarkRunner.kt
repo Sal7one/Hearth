@@ -314,7 +314,10 @@ internal class LocalBenchmarkRunner(private val context: Context) {
                         }
                         candidate.profile != null -> {
                             val backend = SpeechRuntime()
-                            val availability = backend.availability(candidate.profile.backend)
+                            val acceleration = candidate.acceleration ?: SpeechAccelerationStore.current(context, candidate.profile.captionEngine)
+                            val device = SpeechAcceleration.entries.first { it.id == acceleration }
+                            executedAcceleration = acceleration
+                            val availability = backend.availability(candidate.profile, device)
                             check(availability.available) { availability.error ?: "Speech runtime unavailable" }
                             runtime = availability.revision ?: "Runtime revision unavailable"
                             val manifestHash = withContext(Dispatchers.IO) {
@@ -327,11 +330,9 @@ internal class LocalBenchmarkRunner(private val context: Context) {
                                 "The installed speech package changed while queued. Refresh models before benchmarking it."
                             }
                             runtime += "; ${candidate.profile.id}; package manifest SHA-256 $manifestHash; defaults: threads 4 where supported, right context 3, utterance 4000 ms"
-                            val acceleration = candidate.acceleration ?: SpeechAccelerationStore.current(context, candidate.profile.captionEngine)
-                            executedAcceleration = acceleration
                             runtime += "; requested $acceleration; initialization did not complete"
                             speech = backend.open(checkNotNull(candidate.file), SpeechOptions(sourceLanguage = recognitionLanguage,
-                                acceleration = SpeechAcceleration.entries.first { it.id == acceleration },
+                                acceleration = device,
                                 gpuCacheDirectory = File(context.cacheDir, "speech-opencl")))
                             runtime = runtime.removeSuffix("; initialization did not complete") + "; ${speech?.executionInfo}"
                             actualAcceleration = BenchmarkExecutionMetadata.actualAcceleration(speech?.executionInfo)
