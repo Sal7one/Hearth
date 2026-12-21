@@ -40,9 +40,10 @@ if not sdk:
 if not sdk:
     raise SystemExit('Set ANDROID_HOME or sdk.dir in local.properties')
 sdk = Path(sdk)
-readelf = next((sdk/'ndk/27.0.12077973/toolchains/llvm/prebuilt').glob('*/bin/llvm-readelf'))
-aapt = sorted((sdk/'build-tools').glob('*/aapt2'))[-1]
-apksigner = aapt.with_name('apksigner')
+exe = '.exe' if os.name == 'nt' else ''
+readelf = next((sdk/'ndk/27.0.12077973/toolchains/llvm/prebuilt').glob(f'*/bin/llvm-readelf{exe}'))
+aapt = sorted((sdk/'build-tools').glob(f'*/aapt2{exe}'))[-1]
+apksigner = aapt.with_name('apksigner.bat' if os.name == 'nt' else 'apksigner')
 assert apksigner.is_file(), f'Android build-tools apksigner missing: {apksigner}'
 record = json.loads((root/'common-jni/src/main/assets/licenses/translation/runtime-build.json').read_text())
 assert record['llama_revision'] == '64e9bceb2c3a856efed96feda784a50947049feb', 'Translation source pin changed'

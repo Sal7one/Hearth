@@ -1,3 +1,19 @@
+# The setup page pins the SHA-256 of both bundled files on every build host.
+app/src/main/assets/phone-setup/forge.min.js text eol=lf
+app/src/main/assets/phone-setup/FORGE-LICENSE.txt text eol=lf
+
+# Native runtime manifests pin source bytes. Keep Windows checkouts reproducible.
+common-jni/src/main/cpp/** text=auto eol=lf
+common-jni/src/main/assets/ocr/*.json text eol=lf
+hearth-tts-*/src/main/cpp/** text=auto eol=lf
+hearth-tts-chatterbox/src/main/java/**/Chatterbox*.kt text eol=lf
+hearth-tts-chatterbox/src/main/assets/licenses/chatterbox/perth-conversion.json text eol=lf
+scripts/native_abis.py text eol=lf
+scripts/speech/** text=auto eol=lf
+scripts/voice/** text=auto eol=lf
+scripts/translation/** text=auto eol=lf
+scripts/whisper/** text=auto eol=lf
+
 # Preserve the exact upstream license bytes, including their whitespace.
 common-jni/src/main/assets/licenses/**/SPIRV-Headers/** whitespace=-blank-at-eol,-blank-at-eof
 common-jni/src/main/assets/licenses/ct2/CTranslate2/third_party/spdlog/LICENSE whitespace=-blank-at-eol,-blank-at-eof
