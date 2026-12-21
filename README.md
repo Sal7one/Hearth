@@ -7,7 +7,9 @@
 Hearth captions speech, translates text on screen and reads text aloud.
 The available engines depend on your platform, edition and installed models.
 
-See [what each build supports and how to add an engine](docs/engine-coverage.md).
+Explore the [interactive architecture map](docs/hearth-architecture.html) by
+opening the downloaded file in a browser. It works offline. See
+[what each build supports and how to add an engine](docs/engine-coverage.md).
 The [native Quest app](quest/README.md) and provider updates on this branch
 are in development. Downloads below refer to earlier releases.
 

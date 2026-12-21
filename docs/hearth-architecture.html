@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>Hearth architecture</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: Canvas;
+      --foreground: CanvasText;
+      --muted-foreground: color-mix(in srgb, CanvasText 72%, Canvas);
+      --border: color-mix(in srgb, CanvasText 22%, Canvas);
+      --viz-series-1: light-dark(#006b67, #70e3ce);
+      --viz-series-2: light-dark(#aa5104, #ffb87e);
+      --viz-series-3: light-dark(#5c45ae, #b5a8ff);
+    }
+    * { box-sizing: border-box }
+    body { margin: auto; max-width: 820px; padding: clamp(12px, 3vw, 28px); font: 14px/1.5 system-ui, sans-serif }
+    h1 { margin: 0; font-size: 23px }
+    .text-small { font-size: 12px }
+    .text-muted { color: var(--muted-foreground) }
+    .viz-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 10px }
+    .form-label { display: grid; gap: 3px; flex: 1 1 200px; min-width: 0 }
+    .form-select, .btn {
+      font: inherit; padding: 7px 12px; border-radius: 20px; cursor: pointer;
+      color: CanvasText; background: Canvas; border: 1px solid var(--border);
+    }
+    .form-select { width: 100%; min-width: 0; border-radius: 10px }
+    .btn:hover { border-color: var(--viz-series-1) }
+    .btn[aria-pressed="true"] { background: var(--viz-series-1); color: Canvas }
+    .form-check { display: flex; align-items: center; gap: 5px; cursor: pointer }
+    .form-check-input { width: 18px; height: 18px; accent-color: var(--viz-series-1) }
+    hr { border: none; border-top: 1px solid var(--border) }
+    @media (pointer: coarse) { button, select, .form-check { min-height: 44px } }
+  </style>
+</head>
+<body>
+<noscript>Enable JavaScript to explore the map or read the engine coverage guide in the docs folder.</noscript>
+<div id="hearth-architecture">
+  <h1>Hearth architecture</h1>
+  <div class="text-small text-muted">codex/quest-meta · 0bef14b · 21 Dec 2026</div>
+  <div class="viz-controls" role="group" aria-label="Architecture view" id="ha-views">
+    <button class="btn" type="button" data-view="system" aria-pressed="true">System</button>
+    <button class="btn" type="button" data-view="paths" aria-pressed="false">Client paths</button>
+    <button class="btn" type="button" data-view="live" aria-pressed="false">Live subtitles</button>
+    <button class="btn" type="button" data-view="room" aria-pressed="false">Room &amp; tutor</button>
+    <button class="btn" type="button" data-view="native" aria-pressed="false">JNI &amp; C++</button>
+    <button class="btn" type="button" data-view="support" aria-pressed="false">Coverage</button>
+  </div>
+  <div id="ha-options"></div>
+  <div id="ha-drawing"></div>
+  <div id="ha-drill"></div>
+  <div id="ha-details" aria-live="polite"></div>
+</div>
+<style>
+#hearth-architecture{--edge:color-mix(in srgb,var(--foreground) 54%,var(--background));--rule:color-mix(in srgb,var(--foreground) 23%,var(--background));--side:color-mix(in srgb,var(--foreground) 7%,var(--background));--local:var(--viz-series-1);--net:var(--viz-series-2);--sensor:var(--viz-series-3);overflow-wrap:anywhere}
+#ha-views{margin-block:14px 9px}
+#ha-drawing svg{display:block;width:100%}
+#ha-drawing svg :is(path,line,polygon,rect,ellipse,circle){vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+#ha-drawing svg text{font-family:inherit;fill:var(--foreground);font-weight:500;font-size:14px}
+#ha-drawing svg .ha-sub{font-size:12px;fill:var(--muted-foreground);font-weight:400}
+#ha-drawing svg .ha-title{font-size:15px}
+#ha-drawing .ha-link{fill:none;stroke-width:1.55}
+#ha-drawing .ha-object{stroke:var(--edge);stroke-width:1.05;fill:var(--background)}
+#ha-drawing .ha-mark{stroke:var(--tone);fill:var(--tint)}
+#ha-drawing .ha-ink{stroke:var(--tone);fill:none;stroke-width:1.6}
+#ha-drawing .ha-rule{stroke:var(--rule);fill:none}
+#ha-drawing .ha-side{fill:var(--side)}
+#ha-details{margin-top:10px}
+#hearth-architecture .ha-facts{display:grid;grid-template-columns:minmax(94px,24%) minmax(0,1fr);column-gap:12px;row-gap:6px;margin:0}
+#hearth-architecture .ha-facts dt{font-size:12px;color:var(--muted-foreground);line-height:1.8}
+#hearth-architecture .ha-facts dd{font-size:13px;line-height:1.55;margin:0}
+#hearth-architecture .ha-facts code{font-size:12px;white-space:normal}
+#ha-drill:not(:empty){border-top:1px solid var(--border);padding-top:10px}
+#hearth-architecture .ha-proof{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:6px 0 12px;font-size:12px}
+#hearth-architecture .ha-proof span{display:flex;align-items:center;gap:5px}
+#hearth-architecture .ha-proof b{width:18px;border-top:2px solid var(--tone)}
+#hearth-architecture .ha-proof b.ha-dashed{border-top-style:dashed}
+#hearth-architecture .ha-section{margin:14px 0 6px}
+</style>
+<script>
+(()=>{
+const host=document.getElementById("hearth-architecture")
+const part=id=>host.querySelector("#ha-"+id)
+const drawing=part("drawing"), options=part("options"), detail=part("details"), drill=part("drill")
+const paint={local:"var(--local)",net:"var(--net)",sensor:"var(--sensor)",unavailable:"var(--edge)"}
+const art={
+  headset:'<path class="ha-side" d="M-61 5Q-69-26-29-39Q8-54 50-27L60-6 47 6Q38-21 8-24Q-31-29-45 8Z"/><path d="M-53-15L-29-32Q-13-40 18-30L49-20Q68-14 62 9L53 27Q49 38 28 38L-30 23Q-56 17-53-15Z"/><path class="ha-side" d="M-58-16Q-64 10-50 22L17 41Q39 45 51 26L57 3Q58-10 44-14L-38-33Q-55-33-58-16Z"/><g transform="rotate(13)"><rect x="-60" y="-23" width="112" height="57" rx="21"/><rect class="ha-mark" x="-52" y="-16" width="96" height="43" rx="16"/><path d="M-6-23V-35L8-38L10-25"/>'+[-34,-5,24].map(x=>'<rect x="'+x+'" y="-9" width="10" height="29" rx="5"/><circle class="ha-mark" cx="'+(x+5)+'" cy="-2" r="2.6"/><circle class="ha-mark" cx="'+(x+5)+'" cy="12" r="2.6"/>').join("")+'</g>',
+  phone:'<g transform="matrix(.93 .22 -.45 .81 0 -2)"><rect class="ha-side" x="-31" y="-48" width="68" height="106" rx="10"/><rect x="-33" y="-52" width="68" height="106" rx="10"/><path d="M-8-45H10M-9 46H11"/><circle class="ha-mark" cx="0" cy="-14" r="17"/><path class="ha-ink" d="M-12-14h4l2-7 4 14 4-17 4 16 2-6h4"/><rect class="ha-mark" x="-24" y="10" width="50" height="12" rx="4"/><path class="ha-rule" d="M-22 28H21M-22 34H10"/></g>',
+  desktop:'<path class="ha-side" d="M-9 11L8 15 10 34 29 41 15 48-30 36-14 28Z"/><path d="M-9 11L3 16 4 34-13 30Z"/><g transform="matrix(.97 .24 0 .92 0 -9)"><rect x="-53" y="-32" width="111" height="66" rx="5" class="ha-side"/><rect x="-57" y="-30" width="111" height="66" rx="4"/><rect x="-51" y="-24" width="99" height="51" rx="1" class="ha-side"/><path class="ha-rule" d="M-29-24V27M-51-14H48M-47-3H-35M-47 3H-35M-47 9H-38"/><path class="ha-ink" d="M-21-1h9l2-5 4 12 4-14 4 9h7l3-7 3 8h21"/><rect class="ha-mark" x="-21" y="10" width="58" height="10" rx="2"/></g>',
+  mic:'<g transform="rotate(15)"><path class="ha-side" d="M-26 37L-8 29 26 34 9 43Z"/><path d="M-4 16V34L5 36V16M-27-10V-3A27 25 0 0 0 27-3V-10H23V-3A23 21 0 0 1-23-3V-10Z"/><rect x="-17" y="-43" width="35" height="55" rx="17" class="ha-mark"/><path class="ha-ink" d="M-12-29H-4M-12-22H-2M-12-15H-4M3-29H13M3-22H13M3-15H13"/><circle cx="0" cy="0" r="3"/></g><path class="ha-ink" d="M34-14Q44-5 33 7M40-21Q59-6 40 13M-31-24Q-42-16-37-5M-38-29Q-53-21-45-1"/>',
+  camera:'<path class="ha-side" d="M-54-22L-34-34 52-15 52 24 30 37-54 17Z"/><path d="M-54-22L31-3V37L-54 17Z"/><path d="M-54-22L-34-34 52-15 31-3Z"/><path class="ha-mark" d="M-3-30L8-35 30-30 19-25Z"/><circle cx="-42" cy="-9" r="3" class="ha-mark"/><ellipse cx="-9" cy="8" rx="23" ry="24"/><path class="ha-side" d="M-22-12L-35-4Q-55 24-21 39L3 29Q11 25 10 13Z"/><ellipse cx="-23" cy="16" rx="21" ry="23"/><ellipse class="ha-mark" cx="-23" cy="16" rx="16" ry="17"/><ellipse class="ha-ink" cx="-23" cy="16" rx="8" ry="9"/><path class="ha-ink" d="M28-36h18v9M58-4V10H45"/>',
+  face:'<g transform="translate(0 -11)"><path class="ha-side" d="M-39 35Q-31 15-14 15H14Q31 15 39 35Z"/><ellipse cx="0" cy="-4" rx="20" ry="25"/><path class="ha-side" d="M-19-4Q-26-31 0-32Q27-30 20-4L11-18Q-6-14-19-4Z"/><path d="M-9-4v2M9-4v2M-4 7Q0 10 5 7" fill="none"/><path class="ha-ink" d="M-35-19V-31H-23M23-31H35V-19M-35 8V20H-23M23 20H35V8"/></g><rect class="ha-mark" x="-61" y="18" width="122" height="26" rx="7"/><path class="ha-ink" d="M-47 28H-7M1 28H46M-30 35H30"/>',
+  cloud:'<path class="ha-mark" d="M-40 19A19 19 0 0 1-40-19A30 30 0 0 1 16-27A24 24 0 0 1 48-7Q71 2 56 21L44 26H-33Z"/><path class="ha-ink" d="M-34-5H-14L-5-14H16M-36 8H9L19-2H37"/><circle cx="-35" cy="-5" r="3"/><circle cx="18" cy="-14" r="3"/><circle cx="37" cy="-2" r="3"/><g transform="matrix(1 .24 -.53 .68 -3 27)"><rect x="-38" y="-12" width="76" height="26" class="ha-side"/><rect x="-40" y="-16" width="76" height="26"/><path class="ha-ink" d="M-31-3H-9M-1-3H7M12-3H23"/></g>',
+  room:'<path class="ha-side" d="M-65 11L-12-17 66 4 11 39Z"/><path d="M-65 11V-17L-12-46V-17Z"/><path d="M-12-46L66-24V4L-12-17Z"/><path class="ha-rule" d="M-36 19L17-9M-11 30L40-3M-39-3L39 20M-12-17L62 5"/><path class="ha-mark" d="M-40 1L-13-13 21-4-5 12Z"/><path d="M-40 1V12M-6 12V24M21-4V7"/><path class="ha-ink" d="M-10-5V-27"/><circle class="ha-mark" cx="-10" cy="-30" r="7"/><path class="ha-mark" d="M24 27L25 13 38 21Z"/>',
+  pip:'<path class="ha-side" d="M-33 38L-22 20H22L33 38 20 46H-20Z"/><path d="M0-26V-38"/><circle cx="0" cy="-40" r="5" class="ha-mark"/><rect x="-45" y="-12" width="90" height="27" rx="10" class="ha-side"/><rect x="-37" y="-28" width="74" height="58" rx="21"/><rect x="-28" y="-18" width="56" height="37" rx="13" class="ha-mark"/><path class="ha-ink" d="M-13-6v7M13-6v7M-6 6Q0 13 6 6M-8 37H8M51-8Q61 1 51 10M58-13Q73 1 58 15"/>'
+}
+
+const oblique=(body,depth=1)=>'<g transform="matrix(1 .25 -.55 .68 0 '+(depth*3)+')">'+Array.from({length:depth},(_,i)=>'<rect class="ha-side" x="'+(-44+i*1.6)+'" y="'+(-31+i*6)+'" width="90" height="62" rx="4"/>').reverse().join("")+'<rect x="-46" y="-35" width="90" height="62" rx="4"/>'+body+'</g>'
+const pins=Array.from({length:7},(_,i)=>'<path d="M'+(-33+i*11)+'-35v-8M'+(-33+i*11)+' 27v8M-46 '+(-27+i*8)+'h-8M44 '+(-27+i*8)+'h8"/>').join("")
+art.chip=oblique(pins+'<rect class="ha-mark" x="-29" y="-25" width="56" height="42" rx="3"/><path class="ha-ink" d="M-20-15H-2V-1H-20ZM5-15H18V6H5ZM-20 7H-2"/><circle cx="-37" cy="-25" r="2"/>')
+art.code=oblique('<path class="ha-rule" d="M-46-23H44M-32-23V27M-38-29H-22"/><path class="ha-ink" d="M-15-12L-25 0-15 10M20-12L30 0 20 10M11-16L-4 15"/>',3)
+art.queue=oblique('<path class="ha-rule" d="M-37-23H32M-37-13H19M-37-3H32"/><rect x="-37" y="5" width="72" height="13" rx="2" class="ha-mark"/><path class="ha-ink" d="M-30 12H5M19 11L23 15 29 8"/>',3)
+art.cards=oblique('<rect x="-36" y="-26" width="38" height="44" rx="2" class="ha-mark"/><path d="M-28-14H-10V1Q-19 12-28 1ZM-10-10Q0-10-10-2" /><path class="ha-ink" d="M11-16H35M11-7H29M11 5H34M11 12H25"/>',3)
+art.speech=oblique('<path class="ha-rule" d="M-40-4H39"/>'+[8,19,11,29,47,15,9,27,20,37,14,10,24,35,12,8].map((h,i)=>'<path class="ha-ink" d="M'+(-37+i*5)+' '+(-4-h/2)+'v'+h+'"/>').join(""),2)
+art.rack=[0,1,2].map((n)=>'<g transform="translate(0 '+(18-n*18)+')"><path class="ha-side" d="M-58-8L-14-31 57-14 57 0 13 23-58 6Z"/><path d="M-58-8L-14-31 57-14 13 9Z"/><path class="ha-ink" d="M-50 1L-34 5M-27 7L-13 10M-7 11L0 13"/><path class="ha-rule" d="M-33-9L-13-19M-25-7L-5-17M-17-5L3-15M-9-3L11-13"/></g>').join("")
+art.bridge=oblique('<rect x="-40" y="-25" width="30" height="42" rx="4" class="ha-mark"/><rect x="8" y="-25" width="29" height="42" rx="4" class="ha-mark"/><path class="ha-ink" d="M-25-15H22M-25-5H22M-25 5H22"/><path d="M-5-32V24" stroke-dasharray="3 4" fill="none"/>',2)
+art.library=oblique('<path class="ha-rule" d="M-33-21H32V12H-33ZM-33-10H32M-33 1H32M-11-21V12M11-21V12"/><path class="ha-mark" d="M-11-10H11V1H-11Z"/><path class="ha-ink" d="M-32 19H-7M1 19H32"/>',3)
+const modules={
+":hearth-core":["Shared Kotlin","PipelineContract · EngineRegistry · HearthPipeline · LiveConversation","Common Kotlin and JVM shared sources","SpeechRecognizer · TextTranslator · VoiceSynthesizer"],
+":quest":["Android ARM64 · Meta Spatial SDK","HearthQuestActivity → QuestDesk → HandsFree → LiveConversation",":hearth-core · :common-jni","LiveInput · LabelTranslator · ServiceFactory · NetworkVoiceFactory"],
+":app":["Android phone and TV","MainActivity · CaptionEngineController · TypedTranslationController · OCR",":common-jni · :hearth-tts","CancellableTextTranslator · NetworkCaptionTranslator · CaptionSpeaker"],
+"android-shared":["Shared source directory","AudioUpload · StreamingSttClient · ScribeStream · CloudTranslationProtocol","Compiled by :app and :quest connected only","OkHttp requests · Scribe WebSocket · four text APIs"],
+":common-jni":["Android library","SpeechRuntime · SpeechNative · Ct2TranslationSession · VoskEngine",":hearth-core · :hearth-onnx-runtime","TranslationAdapter · backend_abi.h · backend_registry.h"],
+":hearth-tts":["Android local voice library","Model-specific sources, voices and native assets",":hearth-onnx-runtime","Phone only · Quest uses installed voices or a connected adapter"],
+":hearth-onnx-runtime":["Android native dependency","ONNX Runtime shared libraries","No project dependency","Used by :hearth-tts and :common-jni"],
+":desktopApp":["Compose Desktop · JVM","Main → HearthPipeline → DesktopEngines",":hearth-core · :desktop-runtime · :desktop-media · :desktop-data · :desktop-integration · :desktop-service","Connections · Voices · engine selection"],
+":desktop-runtime":["Desktop inference","DesktopEngines · DesktopCloud · DesktopCloudRoutes",":hearth-core · :desktop-media","PipelineEngines · native helpers · HTTP client"],
+":desktop-media":["Audio I/O","DesktopSystemAudioRecorder · DesktopMediaDecoder","No project dependency","Windows and macOS native capture and decoding"],
+":desktop-data":["Model and setup storage","DesktopModelLibrary · DesktopSettingsStore · DesktopCredentialStore",":hearth-core · :desktop-media","Credential references · verified model files"],
+":desktop-service":["Worker process","ServiceWorker → HearthPipeline → DesktopEngines",":hearth-core · :desktop-runtime · :desktop-data · :desktop-media","Separate worker resources and outputs"],
+":desktop-integration":["External apps and OBS","DesktopIntegrationServer · IntegrationAudio · RegionOverlay",":hearth-core","Loopback interface · no Quest LAN client"]
+}
+const builds={
+"Quest+":["English Vosk or Meta · OpenAI and OpenRouter clips · ElevenLabs Scribe stream","SMaLL-100 · Google · Azure · DeepL · LibreTranslate","Installed voice · OpenAI · OpenRouter Gemini · ElevenLabs","Session keys · camera stays on headset","63 host tests passed · ARM64 debug APK verified"],
+"Quest offline":["English Vosk · optional Meta recognizer","SMaLL-100 · English to Spanish, Chinese, Russian or Arabic","Installed offline voice if present","No Internet permission · two bundled model packs","46 host tests passed · ARM64 debug APK verified"],
+"Android Play":["Local models · OpenAI batch and live · OpenRouter batch · Scribe, Soniox, Deepgram, AssemblyAI","Local models · Google · Azure · DeepL · LibreTranslate","Local and system · OpenAI · OpenRouter · ElevenLabs · Gemini · custom","Provider and endpoint credentials · per-stage selection","Kotlin compiled · provider tests passed with downloader staging excluded · Play packaging blocked"],
+"Android FOSS":["Local models imported by user","Local models only","Local or installed offline voices","No Internet permission","QA APK built · 7 pre-existing host test failures"],
+"Android TV":["Play cloud recognition · local models blocked","Play network routes","Installed voices","FOSS stays offline","Device check pending"],
+"Windows x64":["Whisper, Vosk, Nemotron and packaged helpers · cloud clips from all three speech providers","Local helpers · OpenAI-compatible and OpenRouter chat","System and local models · OpenAI-compatible · OpenRouter Gemini WAV · ElevenLabs · Ming","No paired eight-speaker backend in Windows build","Desktop suite passed with skips · installer not exercised"],
+"macOS ARM64":["Whisper, Vosk and packaged helpers · cloud clips from all three speech providers","Local helpers · OpenAI-compatible and OpenRouter chat","System and local models · OpenAI-compatible · OpenRouter Gemini WAV · ElevenLabs · Ming","Model and helper availability varies by build","Shared JVM code checked · macOS runtime untested"]
+}
+const asr={
+"Vosk":["HearthMic","VoskEngine","English · local","speech","No audio upload"],
+"Meta":["LiveMic","Meta recognizer","System service","speech","Headset speech service"],
+"OpenAI":["CloudMic","OpenAI","WAV clips · ≤6 s","cloud","Audio clips to OpenAI"],
+"OpenRouter":["CloudMic","OpenRouter","WAV clips · ≤6 s","cloud","Audio clips to OpenRouter"],
+"ElevenLabs":["ScribeMic","ScribeStream","Live WebSocket","cloud","Continuous audio to ElevenLabs, including silence"]
+}
+const mt=["SMaLL-100","Google","Azure","DeepL","LibreTranslate"]
+const nativeModes={
+"Android · paired speakers":["Cohere + Nemotron","cohere_v2","transcribe_cpp","CPU or Vulkan","Up to 8 labels","ABI probe fixture passed · paired weights and recorded voices still required"],
+"Android · Nemotron ASR":["Nemotron 3.5","nemotron_3_5","nemotron","CPU","Speech only","No speaker labels from this ASR profile"],
+"Android · TranscribePsy":["TranscribePsy","transcribepsy","transcribepsy","CPU, Vulkan or OpenCL","Speech only","Only the selected accelerator is probed"],
+"Android · Moonshine":["Moonshine","moonshine","qwen","CPU","Speech only","Model-specific languages and package checks"]
+}
+const learning=["Room & review","Pip conversation","People & captions"]
+const paths=["Android · Live captions","Android · Camera OCR","Android · Typed translation","Desktop · Speech and translation","Desktop · Integration and OBS","Desktop · Headless service","Fork · Add an engine"]
+const examples={"Spanish":"¿Dónde está la mesa?","Mandarin":"桌子在哪里？","Russian":"Где стол?","Arabic":"أين الطاولة؟"}
+const defaults={view:"system",module:":hearth-core",asr:"Vosk",mt:mt[0],face:true,room:learning[0],profile:Object.keys(nativeModes)[0],build:"Quest+",route:paths[0],language:"Spanish"}
+let s={...defaults},current
+const norm=(input={})=>{
+  const next={...defaults}
+  for(const [k,values] of Object.entries({view:["system","paths","live","room","native","support"],module:Object.keys(modules),asr:Object.keys(asr),mt,room:learning,profile:Object.keys(nativeModes),build:Object.keys(builds),route:paths,language:Object.keys(examples)}))if(values.includes(input?.[k]))next[k]=input[k]
+  if(typeof input?.face==="boolean")next.face=input.face
+  return next
+}
+const escape=t=>String(t).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+const select=(key,label,items)=>'<label class="form-label">'+label+'<select class="form-select" data-key="'+key+'">'+items.map(v=>'<option'+(s[key]===v?" selected":"")+'>'+escape(v)+'</option>').join("")+'</select></label>'
+const facts=rows=>'<dl class="ha-facts">'+rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+escape(v)+'</dd>').join("")+'</dl>'
+const controls=t=>'<div class="viz-controls">'+t+'</div>'
+const legend=rows=>'<div class="ha-proof">'+rows.map(([tone,label])=>'<span><b style="--tone:'+paint[tone]+'" class="'+(tone==="net"?"ha-dashed":"")+'"></b>'+label+'</span>').join("")+'</div>'
+const n=(a,b,c,d="local")=>({art:a,title:b,sub:c,color:d})
+function content(){
+ let nodes=[],mode="flow",links=[[0,1],[1,2],[2,3],[3,4],[4,5]],items=[],head="",foot="",key="",extra=""
+ if(s.view==="system"){
+   const m=modules[s.module]
+   mode="bus"
+   nodes=[n("phone","Android",":app · Play / FOSS"),n("headset","Quest 3 / 3S",":quest · Spatial SDK"),n("desktop","Windows / Mac",":desktopApp · JVM"),n("chip","Android native",":common-jni · C++"),n("cloud","Remote adapters","HTTP · WebSocket","net"),n("rack","Desktop helpers","Native I/O · inference")]
+   key=legend([["local","Local code and system services"],["net","Optional network paths"]])
+   foot=controls(select("module","Inspect a module",Object.keys(modules)))
+   items=[["Role",m[0]],["Entry points",m[1]],["Depends on",m[2]],["Interfaces",m[3]]]
+ }else if(s.view==="paths"){
+   head=controls(select("route","Execution path",paths))
+   switch(paths.indexOf(s.route)){
+   case 0:
+    nodes=[n("mic","AudioRecord","Mic or playback"),n("phone","Capture service","CaptionCaptureService"),n("speech","Recognition","Selected STT engine"),n("queue","Caption state","Final + speaker ID"),n("bridge","Text translator","Optional stage"),n("desktop","Overlay","Text + optional voice")]
+    items=[["Owner","CaptionEngineController.kt · Android foreground service"],["Speech","Local model, streaming client or batch upload · Play only for network"],["Translation","CaptionTranslationBridge → local or network translator"],["Integrity","Keep speaker numbers out of translation input · preserve source and target roles"],["Display","CaptionOverlayController · CaptionOverlayWindow · CaptionSpeechQueue"]]
+    break
+   case 1:
+    nodes=[n("camera","Camera preview","Phone camera"),n("phone","Frame controller","CameraOcrController"),n("chip","Local OCR","OcrEngine"),n("queue","Detected lines","Text + regions"),n("bridge","Translation","Selected text route"),n("desktop","Region overlay","Translated text")]
+    items=[["Input","CameraTranslateScreen.kt → CameraOcrController.kt"],["Processing","Local recognition · stability and translation cache"],["Output","OcrTranslationWork rejects stale results · DrawOcrRegion"],["Boundary","Optional remote text translation · independent from Quest face tracking"]]
+    break
+   case 2:
+    nodes=[n("phone","Typed text","Latest revision"),n("queue","Controller","Debounce · conflate"),n("library","Saved route","Model or service"),n("code","EngineRegistry","includeTranslator"),n("bridge","Translation","Explicit language pair"),n("phone","Current result","Reject stale revisions")]
+    items=[["Owner","TypedTranslationController.kt · one resident translator"],["Selection","ConversationTranslatorSnapshot · local workload lease or Play service"],["Shared adapter","TranslationAdapter.kt · CancellableTextTranslator"],["Policy","NetworkCaptionTranslator blocked by a local selection · close on route changes"]]
+    break
+   case 3:
+    nodes=[n("desktop","Audio source","File, mic or system"),n("speech","Desktop media","Decode or capture"),n("code","HearthPipeline","Snapshot + queue"),n("chip","DesktopEngines","Speech segments"),n("bridge","Translation","Optional text route"),n("queue","Session outputs","Captions or audio")]
+    items=[["Ownership","Main.kt → HearthPipeline → DesktopEngines · also available in the service worker"],["Audio format","16 kHz mono PCM16 · platform helper or cloud windows"],["Stages","STT → optional translation → optional synthesis · independent selections"],["Backpressure","One active downstream final + eight queued · microphone overflow fails visibly"],["Storage","DesktopModelLibrary · DesktopCredentialStore · output artifacts"]]
+    break
+   case 4:
+    nodes=[n("desktop","External app","Explicit API token"),n("bridge","Loopback server","DesktopIntegrationServer"),n("code","HearthPipeline","Desktop app instance"),n("rack","DesktopEngines","Selected routes"),n("queue","Pipeline events","Captions + speaker IDs"),n("desktop","OBS overlay","Read-only access")]
+    items=[["Entry","DesktopWorkspaceController starts the local server on request"],["Permissions","External API and OBS use separate capabilities"],["Presentation","IntegrationEvents.kt · OverlayPage.kt · RegionOverlay.kt"],["Missing","Direct Quest audio uplink and PC caption return protocol"]]
+    break
+   case 5:
+    nodes=[n("desktop","Approved client","Per-client token"),n("bridge","Loopback HTTP","127.0.0.1 only"),n("code","Supervisor","DesktopServiceHost"),n("rack","Worker process","ServiceWorker"),n("chip","HearthPipeline","DesktopEngines"),n("queue","Job results","Private output files")]
+    items=[["Boundary","Separate headless service · independent of the OBS server"],["Supervisor","Routes and capabilities · no loaded model"],["Worker","Owns inference and private outputs · no provider credential resolver configured"],["Contract","docs/service-api.md · EngineWorker.kt · ServiceWorker.kt"]]
+    break
+   default:
+    nodes=[n("code","EngineDescriptor","Stable ID + stage"),n("bridge","Typed adapter","One interface"),n("library","engineRegistry","Bind handlers"),n("queue","EngineSelection","Route + key reference"),n("chip","HearthPipeline","Validate and run"),n("desktop","Host interface","Settings + results")]
+    items=[["Interfaces","SpeechRecognizer · TextTranslator · VoiceSynthesizer"],["Reuse","include(runtime) retains existing stages · defaults to cloud off"],["Failure","Wrong stage, unknown ID or disabled engine → explicit error"],["Source","hearth-core / EngineRegistry.kt · EngineRegistryTest.kt"],["Example","table → mesa · 桌子 · стол · no JNI required for the glossary"]]
+   }
+ }else if(s.view==="live"){
+   const [input,engine,sub,icon,payload]=asr[s.asr],cloud=icon==="cloud"?"net":"local",remote=s.mt!==mt[0]
+   head=controls(select("asr","Quest+ speech",Object.keys(asr))+select("mt","Text translation",mt))+controls(select("language","Output language",Object.keys(examples))+'<label class="form-check form-switch"><input class="form-check-input" type="checkbox" data-key="face" '+(s.face?"checked":"")+'><span class="form-check-label">Face follow</span></label>')
+   nodes=[n("mic","Microphone",input),n(icon,engine,sub,cloud),n("queue","LiveConversation","Drafts → final turns"),n(remote?"cloud":"chip",s.mt,remote?"Final text · HTTPS":"Local CT2 · INT8",remote?"net":"local"),n(s.face?"face":"desktop",s.language+" subtitle",s.face?"One face or panel":"Panel only"),n(s.face?"camera":"headset",s.face?"Camera2":"Camera off",s.face?"Local FaceDetector":"No frame access",s.face?"sensor":"unavailable")]
+   links=[[0,1,cloud],[1,2,cloud],[2,3,remote?"net":"local"],[3,4,remote?"net":"local"]]
+   if(s.face)links.push([5,4,"sensor"])
+   key=legend([["local","Local stage"],["net","Remote request or reply"],["sensor","Placement only"]])
+   items=[["Audio",payload],["English text",remote?"Completed lines to "+s.mt:"On-device translation"],["Example","Where is the table? → "+examples[s.language]],["Backlog","1 active + 2 queued · oldest waiting line skipped on overflow"],["Timing","4-second translation deadline including queue time · no measured latency"],["Source","HandsFree.kt → LiveConversation.kt → LabelTranslator → "+(remote?"Connected.kt":"LiveModel.kt")],["Placement",s.face?"FaceGeometry + FaceOverlay · no identity or speaker match":"LivePanel.kt · hands-free Start and Stop available"]]
+ }else if(s.view==="room"){
+   head=controls(select("room","Quest feature",learning))
+   if(s.room===learning[0]){
+    nodes=[n("room","Space Setup","Saved MRUK scene"),n("library","Room surface","Room + surface IDs"),n("bridge","Word pin","Pose + card ID"),n("cards","Daily round","Pinned words + deck"),n("library","WordCards","Local progress"),n("queue","Anki snapshot","Optional JSON import")]
+    links=[[0,1],[1,2],[2,3],[4,3],[5,4]]
+    items=[["Storage","RoomPins.kt · word-cards.bin · stable card IDs"],["Deck","RoomWords.kt + imported text → DailyRound.kt"],["Anki","Desktop add-on → local export → confirm import · one-way"],["Separate state","Anki ratings and schedules stay independent · no live sync"]]
+   }else if(s.room===learning[1]){
+    nodes=[n("mic","Learner","Typed or spoken turn"),n("pip","Pip","TutorPanel · practice"),n("cloud","Free chat","Optional HTTPS","net"),n("queue","Bilingual reply","Line + feedback"),n("speech","Pronunciation","Hear Pip · Auto voice"),n("rack","Voice engine","Installed or remote")]
+    links=[[0,1],[1,2,"net"],[2,3,"net"],[3,4],[4,5],[1,4]]
+    items=[["Offline","Built-in café and travel lessons · no LLM request"],["Free chat","User-selected chat completions endpoint · JSON reply"],["Shared text","New message and up to 10 recent chat messages"],["Reading voice","OpenAI, OpenRouter Gemini or ElevenLabs · separate session key"],["Source","TutorPractice.kt · PipAvatar.kt · Connected.kt · Pronunciation.kt"]]
+   }else{
+    nodes=[n("room","Place tags","Up to 3 nicknames"),n("headset","Select a seat","Manual override"),n("face","Phrase caption","Selected tag or panel"),n("queue","Estimate","Experimental","sensor"),n("camera","Mouth contrast","Face camera","sensor"),n("mic","Speech interval","One phrase","sensor")]
+    links=[[0,1],[1,2],[3,2,"sensor"],[4,3,"sensor"],[5,4,"sensor"]]
+    items=[["Manual mode","Camera optional · move each tag as people change seats"],["Estimate","Speech timing and local mouth changes · unclear result stays on panel"],["Limits","No persistent identity, beamforming or automatic family recognition"],["Session","Names and tag positions clear on headset removal"],["Source","RoomPeople.kt · SpeechEvidence.kt · PhraseCaptions.kt"]]
+   }
+ }else if(s.view==="native"){
+   const [profile,id,lib,accel,labels,verdict]=nativeModes[s.profile]
+   head=controls(select("profile","Optional Android speech adapter",Object.keys(nativeModes)))
+   nodes=[n("phone",profile,"Profile + device"),n("code","SpeechRuntime","availability(…)"),n("bridge","JNI boundary","probeRuntime"),n("library","C++ registry","Trusted ID + symbol"),n("chip","Adapter ABI","Revision + callbacks"),n("queue","Availability",labels)]
+   items=[["Backend",id+" · libhearth_"+lib+" · "+accel],["Probe",verdict],["Next step","Verify model package → open session → process PCM → finish → close"],["Fork point","backend_abi.h → backend_registry.h → SpeechModels.kt → SpeechModelPackage.kt"],["Quest","Optional libhearth plugins excluded · built-in Vosk and CT2 paths"],["Windows","Separate native build · transcribe_cpp missing for paired speaker labels"]]
+ }else{
+   mode="support"
+   head=controls(select("build","Platform and edition",Object.keys(builds)))
+   const b=builds[s.build]
+   items=[["Speech input",b[0]],["Translation",b[1]],["Read aloud",b[2]],["Boundary",b[3]],["Evidence",b[4]]]
+   extra='<hr><h3 class="ha-section">Verification and open work</h3>'+facts([["Quest 0.5.0","109 host tests passed · lint passed · both APKs signed and aligned · 18 model files verified per APK"],["Desktop + core","417 JVM tests passed · 51 skipped · Windows and macOS installers untested"],["Android","Both Kotlin variants compiled · FOSS QA built · Play blocked by aria2 staging"],["Native","ARM64 NDK build · Clang sanitizer tests · JNI test plugin"],["Open failures","7 FOSS QA tests and 1 JNI test · symbolic links and benchmark storage"],["Unverified","Headset capture, active speaker accuracy, latency and paid provider responses"],["Missing","Quest ↔ PC live transport · iOS and browser inference clients"],["OpenAI","REST voice models retire 6 Jan 2027 · replacement transport pending"]])
+ }
+ return {nodes,mode,links,items,head,foot,key,extra}
+}
+function draw(){
+ if(!current)return
+ if(current.mode==="support"){drawing.replaceChildren();return}
+ const W=Math.round(drawing.getBoundingClientRect().width)
+ if(W<100)return
+ const thin=W<580
+ const sys=current.mode==="bus"
+ const nodes=current.nodes
+ const H=thin?(sys?609:562):sys?416:336
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escape(nodes.map(t=>t.title+" · "+t.sub).join(". "))+'"><defs>'
+ for(const [id,stroke] of Object.entries(paint)){
+  svg+='<marker id="ha-arrow-'+id+'" orient="auto" markerUnits="userSpaceOnUse" refX="8" refY="5" markerWidth="10" markerHeight="10"><path d="M1 1L8 5 1 9" fill="none" stroke="'+stroke+'" stroke-width="1.5"/></marker>'
+ }
+ svg+='</defs>'
+ const txt=(x,y,t,cl="",align="middle")=>'<text x="'+x+'" y="'+y+'" class="'+cl+'" text-anchor="'+align+'">'+escape(t)+'</text>'
+ const wire=(path,tone="local",arrow=true)=>'<path class="ha-link" d="'+path+'" stroke="'+paint[tone]+'" '+(tone==="net"?'stroke-dasharray="5 4" ':'')+(arrow?'marker-end="url(#ha-arrow-'+tone+')"':'')+'/>'
+ const obj=(p,t)=>'<g transform="translate('+p.x+' '+p.y+') scale('+p.k+')" class="ha-object" style="--tone:'+paint[t.color]+';--tint:color-mix(in srgb,var(--tone) 15%,var(--background))">'+art[t.art]+'</g>'
+ const cols=[Math.round(W*.163),W/2,Math.round(W*.837)]
+ const narrowX=Math.min(75,W*.215)
+ const spots=nodes.map((t,i)=>{
+   if(thin)return {x:narrowX,y:48+92*i+(sys&&i>=3?54:0),k:Math.min(.71,W/465)}
+   return {x:cols[i<3?i:sys?i-3:5-i],y:i<3?99:H-94,k:Math.min(1.05,(W/3-64)/134)}
+ })
+ const half={mic:46,headset:57,desktop:56,phone:47,room:54,pip:54,camera:54,face:38,rack:57,cloud:54}
+ const bounds=t=>half[t.art]||57
+ if(sys){
+   if(!thin){
+     for(let i=0;i<3;i++){
+       const x=cols[i],d=i===1
+       const end=H-94-50*spots[i].k-8
+       svg+=wire("M"+x+" "+(99+50*spots[i].k+6)+"V175L"+(x+(1-i)*16)+" 191H"+(W/2+(i-1)*40),"local",false)
+       svg+=wire("M"+(W/2+(i-1)*40)+" 229H"+(x+(1-i)*16)+"L"+x+" 245V"+end,d?"net":"local",false)
+     }
+     const cx=W/2
+     svg+='<g transform="translate(0 11)"><rect x="'+(cx-144)+'" y="163" width="288" height="72" rx="12" fill="var(--background)" stroke="var(--rule)"/>'
+     svg+='<g transform="translate('+(cx-100)+' 198) scale(.48)" class="ha-object" style="--tone:var(--local);--tint:color-mix(in srgb,var(--local) 14%,var(--background))">'+art.code+'</g>'
+     svg+=txt(cx-59,194,":hearth-core · KMP","ha-title","start")+txt(cx-59,213,"Contracts, turns, wire formats","ha-sub","start")+"</g>"
+   }else{
+     svg+=wire("M8 48V562","local",false)
+     for(const [i,p] of spots.entries())svg+=wire("M8 "+p.y+"H"+(p.x-43),i===4?"net":"local",false)
+     svg+='<rect x="2" y="277" rx="9" width="'+(W-6)+'" height="53" stroke="var(--rule)" fill="var(--background)"/>'
+     svg+=txt(W/2,298,":hearth-core · KMP","ha-title")+txt(W/2,316,"Contracts, turns, wire formats","ha-sub")
+   }
+ }else for(const [a,b,color="local"] of current.links){
+   const p=spots[a],q=spots[b],dir=Math.sign(q.y-p.y)
+   if(thin){
+      if(Math.abs(b-a)===1){
+       svg+=wire("M"+p.x+" "+(p.y+dir*37)+"V"+(q.y-dir*37),color)
+      }else{
+       svg+=wire("M"+(p.x-40)+" "+p.y+"H8V"+q.y+"H"+(p.x-40),color)
+      }
+   }else if(dir){
+      svg+=wire("M"+p.x+" "+(p.y+dir*(49*p.k+8))+"V"+(q.y-dir*(49*q.k+8)),color)
+   }else{
+      const sign=Math.sign(q.x-p.x)
+      svg+=wire("M"+(p.x+sign*(bounds(nodes[a])*p.k+12))+" "+p.y+"H"+(q.x-sign*(bounds(nodes[b])*q.k+12)),color)
+   }
+ }
+ const wrap=(str,max)=>{
+  const lines=[]
+  for(const word of str.split(" ")){
+    const last=lines.length-1
+    if(last>=0&&lines[last].length+word.length+1<=max)lines[last]+=" "+word
+    else lines.push(word)
+  }
+  return lines
+ }
+ nodes.forEach((t,i)=>{
+  const p=spots[i]
+  svg+=obj(p,t)
+  if(thin){
+   const x=narrowX+64,a=wrap(t.title,Math.floor((W-x-5)/7.85)),b=wrap(t.sub,Math.floor((W-x-5)/6.7))
+   let y=p.y-(a.length+b.length-1)*9+4
+   for(const word of a){svg+=txt(x,y,word,"","start");y+=19}
+   for(const word of b){svg+=txt(x,y,word,"ha-sub","start");y+=16}
+  }else{
+   const y=i<3?19:H-28
+   svg+=txt(p.x,y,t.title)+txt(p.x,y+18,t.sub,"ha-sub")
+  }
+ })
+ drawing.innerHTML=svg+'</svg>'
+}
+function render(replaceControls){
+ current=content()
+ for(const button of part("views").querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.view===s.view))
+ if(replaceControls){options.innerHTML=current.head;drill.innerHTML=current.foot}
+ detail.innerHTML=current.key+facts(current.items)+current.extra
+ draw()
+}
+part("views").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-view]")
+ if(!button||button.dataset.view===s.view)return
+ s={...s,view:button.dataset.view}
+ render(true)
+})
+host.addEventListener("change",event=>{
+ const el=event.target,key=el.dataset.key
+ if(!key)return
+ s=norm({...s,[key]:el.type==="checkbox"?el.checked:el.value})
+ render(false)
+})
+render(true)
+let lastWidth=0
+new ResizeObserver(entries=>{const w=entries[0].contentRect.width;if(w!==lastWidth){lastWidth=w;draw()}}).observe(drawing)
+})()
+</script>
+</body>
+</html>
