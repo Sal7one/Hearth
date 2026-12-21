@@ -24,6 +24,8 @@ internal interface RoomControls {
     fun prune(ids: Set<String>)
     fun requestCamera()
     fun requestMic()
+    fun authorizeLive(follow: Boolean): Boolean = false
+    fun liveLayout(enabled: Boolean) {}
     fun camera(active: Boolean, hasText: Boolean)
     fun chooseDeck()
     fun scan(capture: Boolean) {}
@@ -35,7 +37,7 @@ internal interface RoomControls {
 
 internal enum class Page { Room, Listen, Game, Tutor, Label, Review }
 internal enum class Lines { Both, English, Target }
-internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services }
+internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services, Speech }
 internal val languageNames = mapOf("es" to "Spanish", "zh" to "Chinese", "ru" to "Russian", "ar" to "Arabic")
 internal val languageScripts = mapOf("es" to "Español", "zh" to "中文", "ru" to "Русский", "ar" to "العربية")
 internal data class Feedback(val card: WordCard, val right: Boolean)
@@ -83,6 +85,9 @@ internal class QuestDesk(
     var feedback by mutableStateOf<Feedback?>(null)
     var sessionEpoch by mutableStateOf(0)
     var followFace by mutableStateOf(false)
+    val live = HandsFree(scope, room)
+    var configureSpeech by mutableStateOf(SpeechProvider.OpenAI)
+    val speech = androidx.compose.runtime.mutableStateMapOf<SpeechProvider, SpeechConnection>()
     var faceState by mutableStateOf(FaceState.OFF)
     var phraseMode by mutableStateOf(false)
     var caption by mutableStateOf<ShortCaption?>(null)
@@ -102,6 +107,7 @@ internal class QuestDesk(
     }
 
     fun suspendSession() {
+        live.stop()
         room.speechWindow(false)
         people.resetSpeech()
         caption = null

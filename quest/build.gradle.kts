@@ -17,8 +17,8 @@ android {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "services"
@@ -36,11 +36,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging.resources.excludes += setOf("META-INF/LICENSE", "/META-INF/{AL2.0,LGPL2.1}")
+    // Use Hearth's Vosk and CT2 engines, plus libcommon_jni's dynamic dependencies.
+    packaging.jniLibs.excludes += setOf(
+        "**/libhearth_*.so", "**/libtransiber_translation*.so",
+    )
+    androidResources.noCompress += listOf("bin")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("demo"))
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+            it.systemProperty("hearth.live.models", providers.gradleProperty("questLiveModels").orElse("false").get())
         }
     }
 }
@@ -48,6 +54,30 @@ android {
 val demoAssets by tasks.registering(Sync::class) {
     from(rootProject.file("docs/handoff/quest-3/session.jsonl"))
     into(layout.buildDirectory.dir("demo"))
+}
+// Model weights are optional local build inputs. Never fetch from Gradle or from a running APK.
+if (providers.gradleProperty("questLiveModels").orNull == "true") {
+    val model = rootProject.file("build/quest-models")
+    val speech = "vosk-model-small-en-us-0.15"
+    val translation = "ct2-small100-int8"
+    val components = listOf("model.bin", "config.json", "sentencepiece.bpe.model", "shared_vocabulary.json")
+    val liveAssets by tasks.registering(Sync::class) {
+        from(model) {
+            include(components.map { "$translation/$it" })
+            include("$speech/README", "$speech/am/**", "$speech/conf/**", "$speech/graph/**", "$speech/ivector/**")
+        }
+        into(layout.buildDirectory.dir("liveAssets"))
+    }
+    val verifyLiveAssets by tasks.registering {
+        doLast {
+            check(components.all { model.resolve("$translation/$it").isFile } && model.resolve("$speech/am/final.mdl").isFile) {
+                "Run python quest/tools/prepare_live_model.py before using -PquestLiveModels=true"
+            }
+        }
+    }
+    liveAssets.configure { dependsOn(verifyLiveAssets) }
+    android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("liveAssets"))
+    tasks.named("preBuild") { dependsOn(liveAssets) }
 }
 tasks.named("preBuild") { dependsOn(demoAssets) }
 tasks.matching { it.name.startsWith("preConnected") && it.name.endsWith("Build") }
@@ -57,6 +87,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     "connectedImplementation"(libs.okhttp)
     implementation(project(":hearth-core"))
+    implementation(project(":common-jni"))
     val spatial = "0.15.0"
     for (suffix in listOf("", "-toolkit", "-vr", "-compose", "-mruk")) {
         implementation("com.meta.spatial:meta-spatial-sdk$suffix:$spatial")

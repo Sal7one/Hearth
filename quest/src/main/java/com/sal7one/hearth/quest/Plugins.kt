@@ -21,9 +21,18 @@ fun interface LabelTranslator {
 
 internal class ServiceFailure(message: String) : Exception(message)
 
+internal enum class SpeechProvider(val defaultModel: String, val host: String) {
+    OpenAI("gpt-transcribe", "api.openai.com"),
+    OpenRouter("openai/whisper-large-v3-turbo", "openrouter.ai"),
+}
+
+/** Session-only credentials stay in the connected client, never in Compose saved state. */
+internal class SpeechConnection(val model: String, val input: (android.content.Context) -> LiveInput)
+
 internal interface ServiceFactory {
     fun chat(endpoint: String, model: String, key: String): TutorConversation
     fun labels(endpoint: String, key: String): LabelTranslator
+    fun speech(provider: SpeechProvider, model: String, key: String): SpeechConnection
 }
 
 @Composable internal fun Plugins(desk: QuestDesk, cards: List<WordCard>) {
@@ -69,7 +78,7 @@ internal interface ServiceFactory {
                 else Tag("Available in Hearth Quest +", Apricot)
             }
             Tag(if (services == null) "This build works offline. Pip’s lessons, daily games and the Anki importer are included."
-                else "Opt in separately to free chat and word translation. Only text you submit goes to your chosen service.")
+                else "Configure chat or text translation here. Choose OpenAI or OpenRouter in Listen for network speech.")
             Bar {
                 Space()
                 Action("Done", Icons.Rounded.Check, selected = true) { desk.show(null) }
@@ -80,7 +89,7 @@ internal interface ServiceFactory {
 
 @Composable internal fun Services(desk: QuestDesk) {
     val factory = services ?: return
-    var chat by remember { mutableStateOf(true) }
+    var chat by remember { mutableStateOf(desk.page != Page.Listen) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Bar {
             Action("Free chat", selected = chat) { chat = true }
@@ -96,7 +105,7 @@ internal interface ServiceFactory {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Tag(if (chat) "Send shares the last 10 chat messages and your new reply. Choose a trusted chat completions endpoint."
-                    else "Translate shares your English word with the chosen LibreTranslate server. Enter the root URL without /translate.")
+                    else "Translate sends text to LibreTranslate. Choosing it in Live sends each final English line. Enter the root URL without /translate.")
                 if (!enabled) {
                     OutlinedTextField(url, { url = it.take(512); token = "" }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(if (chat) "Full HTTPS URL ending in /chat/completions" else "HTTPS API root") },
@@ -114,7 +123,10 @@ internal interface ServiceFactory {
                 Tag("Session only · Your provider may charge for requests.", Apricot)
                 Space()
                 if (enabled) Action("Disconnect", Icons.Rounded.LinkOff) {
-                    if (chat) desk.conversation = null else desk.translator = null
+                    if (chat) desk.conversation = null else {
+                        desk.translator = null
+                        desk.live.useService = false
+                    }
                     desk.status = "Disconnected."
                 } else Action("Enable", Icons.Rounded.Link, selected = true,
                     enabled = url.isNotBlank() && (!chat || model.isNotBlank())) {

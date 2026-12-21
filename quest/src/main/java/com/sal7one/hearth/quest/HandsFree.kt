@@ -1,0 +1,148 @@
+package com.sal7one.hearth.quest
+
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.sal7one.hearth.core.live.LiveConversation
+import com.sal7one.hearth.core.live.LivePresentation
+import com.sal7one.hearth.core.live.LiveTranslationFailure
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+internal data class LiveReading(
+    val line: ShortCaption? = null,
+    val partial: String? = null,
+    val pending: Boolean = false,
+    val notice: String? = null,
+)
+
+private const val LINGER_MS = 7_000L
+
+// Vosk's raw lowercase words stay on screen. Give the sentence-trained model a punctuated copy.
+private val likelyQuestion = Regex(
+    "^(?:(?:what|where|why|when|how|who) )?(?:can|could|would|will|did|do|does|are|is|have|has|should) (?:you|we|i|he|she|they|it|this|that) ",
+)
+
+internal fun forTranslation(text: String): String {
+    if (text.isBlank() || text.last() in ".!?") return text
+    val ending = if (likelyQuestion.containsMatchIn(text)) "?" else "."
+    return text.replaceFirstChar { it.uppercaseChar() } + ending
+}
+
+/** Pair a translation only with its own source. Keep it readable while the next turn is arriving. */
+internal fun LivePresentation.reading(now: Long): LiveReading {
+    val last = turns.values.lastOrNull()
+    val partial = last?.caption?.segment?.takeUnless { it.final }?.original
+    val recent = turns.values.filter {
+        it.finalAtMs != null && now - (it.translatedAtMs ?: it.finalAtMs ?: 0) < LINGER_MS
+    }
+    val final = recent.lastOrNull()
+    val translated = recent.lastOrNull { it.caption.segment.translation != null }
+    val selected = if (final?.caption?.settled == false) translated ?: final else final
+    val segment = selected?.caption?.segment
+    return LiveReading(
+        line = segment?.let { ShortCaption(it.original, it.translation) } ?: partial?.let { ShortCaption(it, null) },
+        partial = partial ?: final?.caption?.segment?.original?.takeIf { final != selected },
+        pending = final?.caption?.settled == false,
+        notice = lastError?.reason,
+    )
+}
+
+/** Owned by QuestDesk. All state and speech callbacks run on main, independent of Compose lifetimes. */
+internal class HandsFree(
+    private val scope: CoroutineScope,
+    private val room: RoomControls,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+) {
+    var follow by mutableStateOf(true)
+    var useMeta by mutableStateOf(false)
+    var provider by mutableStateOf<SpeechProvider?>(null)
+    val sourceLabel get() = provider?.name ?: if (useMeta) "Meta" else "Hearth"
+    var useService by mutableStateOf(false)
+    var active by mutableStateOf(false)
+        private set
+    var microphone by mutableStateOf(false)
+        private set
+    var status by mutableStateOf("")
+        private set
+    var reading by mutableStateOf(LiveReading())
+        private set
+    private var session: Job? = null
+    private var source: LiveInput? = null
+    private var stream: LiveConversation? = null
+
+    fun start(
+        input: LiveInput, target: String, service: LabelTranslator?,
+        openLocal: suspend () -> LiveModel,
+    ) {
+        if (active) return
+        active = true
+        status = if (service == null) "Preparing offline translation…" else "Preparing speech…"
+        room.liveLayout(true)
+        val task = scope.launch(start = CoroutineStart.LAZY) {
+            var model: LiveModel? = null
+            try {
+                if (service == null) model = openLocal()
+                ensureActive()
+                val local = model
+                val conversation = LiveConversation(this, target, clock) { text ->
+                    if (local != null) local.translate(if (input is HearthMic) forTranslation(text) else text, target)
+                    else try {
+                        if (text.length > 3000) throw LiveTranslationFailure("Try a shorter sentence.")
+                        checkNotNull(service).translate(text, target)
+                    } catch (error: ServiceFailure) {
+                        throw LiveTranslationFailure(error.message ?: "Translation service unavailable.")
+                    }
+                }
+                stream = conversation
+                source = input
+                status = "Starting microphone…"
+                input.start(conversation::partial, conversation::finish, conversation::discardPartial,
+                    { if (stream === conversation) status = it },
+                    { if (stream === conversation) stop(it) },
+                    { if (stream === conversation) microphone = true })
+                conversation.state.collectLatest { presentation ->
+                    reading = presentation.reading(clock())
+                    // Clear old text in silence. A later revision cancels this timer.
+                    delay(LINGER_MS)
+                    reading = LiveReading()
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                stop((failure as? LiveTranslationFailure)?.message ?: "Live stopped. Check offline models and permissions.")
+            } finally {
+                model?.close()
+            }
+        }
+        session = task
+        task.start()
+    }
+
+    fun stop(message: String = "") {
+        if (!active) return
+        active = false
+        microphone = false
+        val conversation = stream
+        stream = null
+        val input = source
+        source = null
+        input?.stop()
+        conversation?.stop()
+        session?.cancel()
+        session = null
+        room.camera(false, false)
+        room.liveLayout(false)
+        reading = LiveReading()
+        status = message
+        useService = false
+        provider = null
+    }
+}

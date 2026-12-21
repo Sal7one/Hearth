@@ -1,4 +1,4 @@
-# Hearth Quest 0.3
+# Hearth Quest 0.4
 
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
@@ -9,6 +9,83 @@ The [interactive café simulator](showcase/README.md) runs in a browser.
 Its 3D café, family, scan sweep, day and night lighting and narrated tour
 are simulations. **Quest UI** in the simulator shows the actual Compose
 components rendered with sample data on the development machine.
+
+## Live English to Spanish
+
+1. Install the native APK with both model packs. **Hearth Quest +** includes
+   all four speech choices. **Hearth Quest** has no Internet permission.
+2. With your partner's agreement, open **Listen**, select **Spanish**,
+   **Hearth · Vosk**, **SMaLL-100** and **Face follow**, then **Start live**.
+   On the first run, grant the microphone and headset camera permissions
+   and tap **Start live** again. Wait for **Listening in English** before
+   speaking. The models unpack and verify locally on first use.
+3. Face one person in good light. English drafts appear as speech comes
+   in. Spanish appears after pauses or a bounded speech window. Continue
+   speaking without tapping per sentence. Try “Where did you leave the
+   keys?” and “Do you want coffee or tea?” The Settings panel lets you
+   choose Spanish alone or both languages before you start.
+4. The desk moves lower during Live. Look down for **Stop live**, which
+   restores the desk, cancels work and clears the conversation. Pausing
+   the app, removing the headset or severe heat also stops Live. Restart
+   explicitly. The browser simulator has no role in this path.
+
+The camera places a caption near one stable visible face. It cannot verify
+who spoke. The microphone also hears the wearer, bystanders and TV audio.
+If the camera is off, unavailable, loses the face or sees multiple faces,
+read the main panel. Live and manually assigned seats are separate modes.
+No face recognition, speaker isolation or body tracking is implied.
+
+### Speech and translation choices
+
+| Speech in Listen | What happens |
+| --- | --- |
+| Hearth · Vosk | Continuous 16 kHz audio through Hearth's Android recorder and local English model. Uses neither a PC nor the OS speech service. |
+| Meta | Optional [English on-device recognition](https://developers.meta.com/vr/documentation/android-apps/speech-recognition/) on supported Horizon OS v210+ headsets. Automatically rearms between requests, so gaps are possible. |
+| OpenAI | In Quest +, select [OpenAI transcription](https://developers.openai.com/api/docs/guides/speech-to-text) and enter an OpenAI API key. Uses `gpt-transcribe`. |
+| OpenRouter | In Quest +, enter the separate [OpenRouter transcription](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) key. Choose Whisper Turbo, Whisper 1 or type another supported speech model ID. |
+
+Both network choices use a local speech activity estimate and send short WAV
+clips, up to six seconds each, to the selected provider. Background sound
+can trigger uploads. The provider may retain or charge for clips. Only
+start with everyone's consent. No camera images are sent. One request may
+run and one wait. A network error or sustained backlog stops the session
+without silently retrying, changing providers or uploading a final tail.
+Select the same provider again to disconnect. Speech keys stay in memory
+and clear when the headset comes off. Choose network speech explicitly for
+each session.
+
+Translation is independent. Use the included SMaLL-100 model even with
+cloud speech. In Quest +, choose **LibreTranslate** to configure a server,
+then choose it for Live to send each completed English line for translation.
+Hearth's [KMP conversation](../hearth-core/src/commonMain/kotlin/com/sal7one/hearth/core/live/LiveConversation.kt)
+keeps drafts separate from confirmed text, bounds recent history, and
+applies a four-second translation deadline including queue time. Late text
+cannot overwrite another turn. Translations can be wrong.
+
+### USB testing on Windows
+
+Follow [Meta's device setup](https://developers.meta.com/vr/documentation/native/android/mobile-device-setup/?device=QUEST)
+for the developer organization, account verification and USB driver. In the
+Meta Horizon phone app select the headset, **Headset settings → Developer
+Mode**. Enable it, connect a data-capable USB cable and accept **Allow USB
+debugging** in the headset only for a trusted computer. File transfer alone
+does not authorize ADB. No API key, account password or network ADB port
+is needed for USB testing.
+
+From the Hearth root, the first command checks ADB and the authorized
+device. The second installs the local, checksum-verified Quest + package
+and starts the app. It requires a single connected Quest 3 or 3S, preserves
+app data, and leaves camera and microphone consent to the wearer.
+
+```powershell
+.\quest\tools\quest-live.ps1
+.\quest\tools\quest-live.ps1 -Install -Edition connected
+```
+
+The helper expects the prepared APK and SHA256SUMS in `build/quest-0.4`.
+For a fresh Gradle checkout, use `adb devices -l` and install the build
+output with `adb -s SERIAL install -r PATH_TO_APK` instead. Disconnect the
+cable after setup. Local translation and speech run on the headset.
 
 ## Map a room and place subtitles
 
@@ -62,8 +139,8 @@ components rendered with sample data on the development machine.
    can turn a phrase into an editable card. **Play demo** replays the
    [five-second event trace](../docs/handoff/quest-3/session.jsonl) with
    paired lines in each language. These are sample events.
-6. With no seats placed and a consenting practice partner, enable **Face follow** in Listen.
-   Play the demo or show a phrase. When exactly one stable frontal face
+6. With no seats placed and a consenting practice partner, enable **Face follow**
+   during the demo or in **My phrase**. When exactly one stable frontal face
    is detected, a second caption appears below or beside it. The main
    panel stays readable if tracking is uncertain. The controls include
    recentering, panel lock, distance, size, contrast and visible languages.
@@ -102,9 +179,9 @@ editions do not share decks or progress.
 
 ### Privacy and limits
 
-- The camera is optional and off by default. The app requests headset
-  camera access on **Face follow**. It samples anonymous face positions
-  about six times per second during playback or for up to 20 seconds per
+- Camera capture is optional. Live starts with **Face follow** selected.
+  Starting Live requests access if needed. The app samples anonymous face
+  positions about six times per second in Live, in replay or for up to 20 seconds per
   phrase. The single-face overlay uses a fixed 1.65 m reading plane. The
   detector can miss people. Frames are processed locally and discarded.
   No face templates, identity recognition, depth estimation or body tracking
@@ -113,23 +190,30 @@ editions do not share decks or progress.
 - **Speak** requests microphone access only if on-device recognition is
   available. Each tap captures one utterance. Availability of offline
   recognition and voices depends on the installed headset services.
-  Neither service adapter receives audio, images, pins or the room map.
+  Only the selected cloud speech service can receive audio. Chat and text
+  services receive no audio, images, pins or room map.
   Headset removal or pause interrupts capture, replay and pronunciation.
   A severe thermal signal disables face follow.
 - Private, backup-excluded storage holds up to 256 custom cards and 1,000
   imported notes per language, daily progress, and surface-relative pins
   keyed by card, room and surface IDs. The app reads v1 Arabic cards and
   the previous single-pin format. Exported JSON is plain text.
-- Continuous speech streaming, automatic object identification and PC
-  pairing remain future work.
+- Automatic object identification and paired PC streaming remain future work.
 
 ## Build and verify
 
-From the Hearth root, use JDK 17, JDK 21 for host tests and Android SDK 36.
+From the Hearth root, use JDK 17, JDK 21 for host tests, Android SDK 36,
+NDK 27.0.12077973, CMake 3.22.1 and Python 3.11+. The model preparation
+script fetches and checks the existing Hearth catalogue pins for
+[Vosk US English 0.15](https://alphacephei.com/vosk/models) and
+[SMaLL-100 INT8](https://huggingface.co/solavr/small100-ctranslate2-int8).
+Keep these build inputs and APKs outside Git. Omitting the preparation
+step and the model flag produces a smaller build without the local models.
 The opt-in flag keeps this app separate from the phone and desktop builds.
 
 ```powershell
-.\gradlew.bat -PhearthQuest=true :quest:testOfflineDebugUnitTest :quest:testConnectedDebugUnitTest :quest:assembleDebug :quest:lintOfflineDebug :quest:lintConnectedDebug :hearth-core:desktopTest :hearth-core:testDebugUnitTest
+python -B quest/tools/prepare_live_model.py
+.\gradlew.bat -PhearthQuest=true -PhearthAbis=arm64-v8a -PquestLiveModels=true :quest:testOfflineDebugUnitTest :quest:testConnectedDebugUnitTest :quest:assembleDebug :quest:lintOfflineDebug :quest:lintConnectedDebug :hearth-core:desktopTest :hearth-core:testDebugUnitTest
 python -B quest/plugins/anki/test_export.py -v
 python -B quest/plugins/anki/package.py
 ```
@@ -149,6 +233,10 @@ network adapter. The file importer is independent of both.
 
 ## Checks on a connected headset
 
+- Verify first-run model installation, five successive English turns and
+  Spanish placement with the network off. Check silence, interruptions,
+  standby, removal, permission loss and severe heat. Time speech end to
+  visible caption. Test cloud routes only with permission to submit audio.
 - Load an existing space, cancel a rescan, deny scene permission and
   complete a fresh scan. Compare the floor outline and heading with the
   real room. Check a doorway crossing and return to a saved surface.

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.unit.dp
@@ -64,7 +65,9 @@ class QuestPanelTest {
         val showWord = mutableStateOf(false)
         val showFace = mutableStateOf(false)
         val showSeat = mutableStateOf(false)
+        val showLiveFace = mutableStateOf(false)
         var tracking = false
+        var accessChecks = 0
         val room = object : RoomControls {
             override fun recenter(distance: Float) {}
             override fun lock(locked: Boolean) {}
@@ -76,6 +79,7 @@ class QuestPanelTest {
             override fun prune(ids: Set<String>) { ids.forEach(::forget) }
             override fun requestCamera() {}
             override fun requestMic() {}
+            override fun authorizeLive(follow: Boolean): Boolean { accessChecks++; return false }
             override fun seat(index: Int) = true
             override fun chooseDeck() {}
             override fun camera(active: Boolean, hasText: Boolean) { tracking = active && hasText }
@@ -92,10 +96,95 @@ class QuestPanelTest {
                 if (showSeat.value) Box(Modifier.size(560.dp, 170.dp)) { SeatSubtitle(desk, 0) }
                 else if (showFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
                 else if (showWord.value) Box(Modifier.size(440.dp, 240.dp)) { WordPanel(desk) }
-                else Box(Modifier.size(1024.dp, 592.dp)) { HearthPanel(desk) }
+                else Box(Modifier.size(1024.dp, 592.dp).alpha(if (showLiveFace.value) 0f else 1f)) { HearthPanel(desk) }
+                if (showLiveFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
             }
             fun tap(label: String) = ui.onNodeWithText(label).assertIsDisplayed().performClick()
             capture("scan-empty")
+            tap("Listen")
+            ui.onNodeWithText("Start live").assertIsDisplayed()
+            if (System.getProperty("hearth.live.models") == "true") {
+                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                    val directory = liveSpeechDirectory(activity)
+                    assertEquals(directory, liveSpeechDirectory(activity))
+                    val model = checkNotNull(com.sal7one.common_jni.translation.Ct2Catalog.find("ct2-small100-int8"))
+                    model.verify(LiveModel.install(activity.noBackupFilesDir, model, {}) { part ->
+                        activity.assets.open("${model.id}/$part")
+                    })
+                }
+                ui.onNodeWithText("Start live").assertIsEnabled()
+                tap("Start live")
+                assertEquals(1, accessChecks)
+                assertEquals(false, desk.live.active)
+            }
+            capture(if (services == null) "live-offline" else "live-start")
+            if (services == null) {
+                ui.onNodeWithText("OpenRouter").assertDoesNotExist()
+                ui.onNodeWithText("OpenAI").assertDoesNotExist()
+            } else {
+                tap("OpenRouter")
+                capture("live-router")
+                ui.onNodeWithText("OpenRouter API key").performTextInput("fixture-router")
+                tap("Use OpenRouter")
+                assertEquals(SpeechProvider.OpenRouter, desk.live.provider)
+                ui.onNodeWithText("Audio to OpenRouter", substring = true).assertIsDisplayed()
+                tap("OpenAI")
+                ui.onNodeWithText("Use OpenAI").assertIsNotEnabled()
+                ui.onNodeWithText("OpenAI API key").performTextInput("fixture-openai")
+                tap("Use OpenAI")
+                assertEquals(SpeechProvider.OpenAI, desk.live.provider)
+                tap("OpenRouter")
+                tap("Disconnect")
+                assertEquals(setOf(SpeechProvider.OpenAI), desk.speech.keys.toSet())
+                tap("OpenAI")
+                tap("Disconnect")
+                assertEquals(null, desk.live.provider)
+                assertEquals(0, desk.speech.size)
+                tap("LibreTranslate")
+                ui.onNodeWithText("HTTPS API root").assertIsDisplayed()
+                tap("Done")
+            }
+            val speech = TestUtterances()
+            ui.runOnIdle {
+                desk.live.start(speech, "es", LabelTranslator { input, target ->
+                    check(target == "es")
+                    when (input) {
+                        "Where did you leave the keys?" -> "¿Dónde dejaste las llaves?"
+                        "Do you want coffee or tea?" -> "¿Quieres café o té?"
+                        else -> error("Unexpected translation request")
+                    }
+                }) { error("The test uses an injected translator") }
+            }
+            ui.waitUntil(5_000) { desk.live.microphone }
+            ui.runOnIdle {
+                desk.faceState = FaceState.FOLLOWING
+                speech.emit("Where did you leave the keys?")
+            }
+            ui.waitUntil(5_000) { desk.live.reading.line?.translation == "¿Dónde dejaste las llaves?" }
+            ui.onNodeWithText("¿Dónde dejaste las llaves?").assertIsDisplayed()
+            capture("live")
+            ui.runOnIdle {
+                assertEquals(true, tracking)
+                showLiveFace.value = true
+            }
+            ui.onAllNodesWithText("¿Dónde dejaste las llaves?").assertCountEquals(2)
+            capture("live-face", 560, 170)
+            ui.runOnIdle { speech.preview("Do you want") }
+            ui.waitUntil(5_000) { desk.live.reading.partial == "Do you want" }
+            ui.onAllNodesWithText("¿Dónde dejaste las llaves?").assertCountEquals(2)
+            ui.runOnIdle { speech.emit("Do you want coffee or tea?") }
+            ui.waitUntil(5_000) { desk.live.reading.line?.translation == "¿Quieres café o té?" }
+            ui.onAllNodesWithText("¿Quieres café o té?").assertCountEquals(2)
+            ui.runOnIdle { showLiveFace.value = false }
+            tap("Stop live")
+            ui.runOnIdle {
+                assertEquals(false, tracking)
+                assertEquals(1, speech.stops)
+                speech.emit("Where did you leave the keys?")
+                assertEquals(null, desk.live.reading.line)
+                desk.faceState = FaceState.OFF
+            }
+            tap("Room")
             ui.runOnIdle { desk.scanState = sampleScanForPreview() }
             capture("scan")
             ui.runOnIdle { desk.scanState = RoomScanState() }

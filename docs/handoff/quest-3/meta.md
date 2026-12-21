@@ -1,6 +1,7 @@
 # Quest 3 interaction brief
 
-The [Quest 0.3 development build](../../../quest/README.md) includes Space
+The [Quest 0.4 development build](../../../quest/README.md) includes continuous
+local English subtitles and translation, optional cloud speech, Space
 Setup, an MRUK room map, movable name tags, an experimental speaker estimate
 and independent panel sizing. The [browser simulator](../../../quest/showcase/README.md)
 has a synthetic 3D café, a local media mode and a gallery of host-rendered

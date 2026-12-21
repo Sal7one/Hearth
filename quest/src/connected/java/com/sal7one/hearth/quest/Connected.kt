@@ -19,13 +19,18 @@ internal val services: ServiceFactory? = ConnectedServices()
 
 /** Only installed in the connected app. Neither keys nor history have a disk cache. */
 internal class ConnectedServices(private val post: suspend (Request) -> String = ::postText) : ServiceFactory {
+    override fun speech(provider: SpeechProvider, model: String, key: String): SpeechConnection {
+        val client = CloudTranscription(provider, model, key, post)
+        return SpeechConnection(model) { context -> CloudMic(context, client::transcribe) }
+    }
+
     override fun labels(endpoint: String, key: String): LabelTranslator {
         val provider = TextTranslationProvider.LIBRETRANSLATE
         val connection = CloudTranslationConnection(provider, endpoint, key)
         // Build but never dispatch a validation request. Credentials are bound to this URL.
         CloudTranslationProtocol.translateRequest(connection, "check", "en", "es")
         return LabelTranslator { english, language ->
-            require(language in RoomWords.languages && english.length in 1..WordCards.MAX_TERM)
+            require(language in RoomWords.languages && english.length in 1..3000)
             val response = post(CloudTranslationProtocol.translateRequest(connection, english, "en", language))
             try {
                 CloudTranslationProtocol.parseTranslation(provider, response)
@@ -81,7 +86,7 @@ private val http by lazy {
         .callTimeout(24, TimeUnit.SECONDS).build()
 }
 
-private suspend fun postText(request: Request): String = suspendCancellableCoroutine { continuation ->
+internal suspend fun postText(request: Request): String = suspendCancellableCoroutine { continuation ->
     val call = http.newCall(request)
     continuation.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {

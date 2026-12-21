@@ -3,6 +3,8 @@
 - [x] Build the [offline Quest demo](../quest/README.md) with bilingual replay, editable word cards, room placement and review. Verify the panels on the host.
 - [x] Add Spanish, Mandarin, Russian and Arabic daily hunts, multiple room pins, Pip’s conversations, short phrase captions, optional face placement, Anki import and a separate connected edition.
 - [x] Add Space Setup, a room map, manual seats, local speaker estimates, panel sizing and a [3D browser simulator](../quest/showcase/README.md) with local video captions.
+- [x] Add native [hands-free subtitles](../quest/README.md#live-english-to-spanish) with Hearth KMP, Vosk, SMaLL-100, optional Meta speech and connected-only OpenAI, OpenRouter and LibreTranslate.
+- [ ] Validate Live on a Quest 3 and measure end-of-speech to visible Spanish, heat, accuracy and dropouts. Verify paid routes separately with owner consent.
 - [ ] Run the [headset checklist](../quest/README.md#checks-on-a-connected-headset) including room scans, speaker accuracy, manual placement, thermal load, voice availability, headset removal, Anki and surface recovery.
 - [ ] Add continuous paired streaming separately when an approved live route exists.
 

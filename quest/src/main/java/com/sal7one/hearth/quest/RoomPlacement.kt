@@ -48,6 +48,7 @@ internal class RoomPlacement(
     private var card: String? = null
     private var canPin = false
     private var pendingDistance: Float? = 1.5f
+    private var beforeLive: Pose? = null
     private var anchor: Placement? = null
     private var request = 0L
     private var closed = false
@@ -121,6 +122,20 @@ internal class RoomPlacement(
     fun recenter(distanceMeters: Float = 1.5f) {
         if (closed) return
         pendingDistance = distanceMeters.takeIf { it.isFinite() }?.coerceIn(0.8f, 3f) ?: 1.5f
+    }
+
+    /** Park the desk below the conversation, then restore the user's exact placement. */
+    fun liveLayout(enabled: Boolean, distance: Float) {
+        if (closed) return
+        if (enabled && beforeLive == null) {
+            beforeLive = getAbsoluteTransform(captions)
+            recenter(distance)
+        } else if (!enabled) {
+            val previous = beforeLive ?: return
+            beforeLive = null
+            pendingDistance = null
+            captions.setComponents(Transform(previous), Visible(true))
+        }
     }
 
     fun pinCaptions(pinned: Boolean) {
@@ -270,7 +285,7 @@ internal class RoomPlacement(
         pendingDistance?.let { distance ->
             val head = viewer()
             if (head != null) {
-                val aim = head.removePitchAndRoll() * Pose(q = Quaternion.fromEuler(13f, 0f, 0f))
+                val aim = head.removePitchAndRoll() * Pose(q = Quaternion.fromEuler(if (beforeLive == null) 13f else 30f, 0f, 0f))
                 captions.setComponents(Transform(aim * Pose(Vector3(0f, 0f, distance))), Visible(true))
                 pendingDistance = null
             }

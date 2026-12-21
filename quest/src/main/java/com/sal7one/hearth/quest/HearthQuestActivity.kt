@@ -39,7 +39,9 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private var pinRequest: String? = null
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
-        if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.followFace) {
+        if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.live.active) {
+            desk.live.stop("Live stopped while the headset cools.")
+        } else if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.followFace) {
             desk.followFace = false
             camera(false, false)
             desk.status = "Face follow stopped while the headset cools."
@@ -87,6 +89,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onSceneReady() {
         super.onSceneReady()
+        desk.live.stop()
         scene.setReferenceSpace(ReferenceSpace.LOCAL_FLOOR)
         room?.close()
         scanner?.close()
@@ -168,8 +171,28 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
     }
 
+    override fun liveLayout(enabled: Boolean) { room?.liveLayout(enabled, desk.distance) }
+
+    override fun authorizeLive(follow: Boolean): Boolean {
+        if (!resumed || room == null) {
+            desk.status = "Wait for headset tracking, then start Live."
+            return false
+        }
+        if (power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+            desk.status = "Let the headset cool before starting Live."
+            return false
+        }
+        val required = listOfNotNull(Manifest.permission.RECORD_AUDIO, HEADSET_CAMERA.takeIf { follow })
+        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) return true
+        requestPermissions(missing.toTypedArray(), REQUEST_LIVE)
+        return false
+    }
+
     override fun camera(active: Boolean, hasText: Boolean) {
-        val allowed = active && desk.followFace && (desk.replay.state.value.running || desk.caption != null || desk.people.listening) &&
+        val requested = if (desk.live.active) desk.live.microphone && desk.live.follow
+            else desk.followFace && (desk.replay.state.value.running || desk.caption != null || desk.people.listening)
+        val allowed = active && requested &&
             desk.page == Page.Listen && desk.overlay == null &&
             checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED &&
             power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE
@@ -208,6 +231,16 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val allowed = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (requestCode == REQUEST_LIVE && desk.page == Page.Listen) {
+            val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val camera = checkSelfPermission(HEADSET_CAMERA) == PackageManager.PERMISSION_GRANTED
+            if (!camera) desk.live.follow = false
+            desk.status = when {
+                !mic -> "Microphone permission is required for Live."
+                !camera && HEADSET_CAMERA in permissions -> "Camera off. Start live to use panel captions."
+                else -> "Access ready. Tap Start live to begin."
+            }
+        }
         if (requestCode == REQUEST_SCAN) {
             val requested = pendingScan
             pendingScan = null
@@ -240,6 +273,9 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onHMDUnmounted() {
         suspendPlayback()
+        desk.speech.clear()
+        desk.live.provider = null
+        if (desk.overlay == Overlay.Speech) desk.show(null)
         clearSeats()
         desk.people.reset()
         super.onHMDUnmounted()
@@ -257,6 +293,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun onSpatialShutdown() {
+        desk.live.stop()
         scanner?.close()
         scanner = null
         desk.scanState = RoomScanState()
@@ -267,6 +304,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     }
 
     override fun onDestroy() {
+        desk.live.stop()
         power.removeThermalStatusListener(heatListener)
         scope.cancel()
         desk.voice.close()
@@ -280,5 +318,6 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         const val REQUEST_MIC = 306
         const val REQUEST_FILE = 307
         const val REQUEST_SCAN = 308
+        const val REQUEST_LIVE = 309
     }
 }

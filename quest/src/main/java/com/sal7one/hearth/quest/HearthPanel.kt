@@ -122,12 +122,18 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     val listen = desk.page == Page.Listen && desk.overlay == null
     val seats = desk.people.placed.isNotEmpty()
     val associating = seats && desk.phraseMode && desk.people.manual == null && desk.people.listening
-    val camera = listen && desk.followFace && (playback.running || (!seats && desk.caption != null) || associating)
-    val hasText = if (desk.phraseMode) !seats && desk.caption != null else playback.presentation.turns.isNotEmpty()
+    val live = desk.live
+    val camera = listen && if (live.active) live.follow && live.microphone else
+        desk.followFace && (playback.running || (!seats && desk.caption != null) || associating)
+    val hasText = when {
+        live.active -> live.reading.line?.let { desk.lines != Lines.Target || it.translation != null } == true
+        desk.phraseMode -> !seats && desk.caption != null
+        else -> playback.presentation.turns.isNotEmpty()
+    }
     val showSeats = desk.overlay == null && ((desk.page == Page.Room && desk.showPeople) || (listen && desk.phraseMode))
     LaunchedEffect(showSeats, desk.people.placed) { desk.room.showSeats(showSeats) }
     LaunchedEffect(camera, hasText, desk.sessionEpoch) { desk.room.camera(camera, hasText) }
-    DisposableEffect(desk) { onDispose { desk.room.camera(false, false) } }
+    DisposableEffect(desk) { onDispose { live.stop(); desk.room.camera(false, false) } }
     LaunchedEffect(desk.page, desk.store, desk.language, desk.round == null) {
         if (desk.page == Page.Game && desk.round == null && desk.store != null) desk.loadRound()
     }
@@ -141,6 +147,10 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         MaterialTheme(colorScheme = theme) {
+            if (listen && live.active) {
+                LiveMonitor(desk)
+                return@MaterialTheme
+            }
             Column(Modifier.fillMaxSize().glass(38, Mint, desk.contrast).padding(horizontal = 30.dp, vertical = 22.dp)) {
                 MainBar(desk)
                 Spacer(Modifier.height(16.dp))
@@ -152,6 +162,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                         Overlay.Languages -> Languages(desk)
                         Overlay.Plugins -> Plugins(desk, cards)
                         Overlay.Services -> Services(desk)
+                        Overlay.Speech -> SpeechSettings(desk)
                         null -> when (desk.page) {
                             Page.Room -> RoomPanel(desk)
                             Page.Game -> GamePanel(desk, speaking)
@@ -165,10 +176,10 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 HorizontalDivider(color = Edge)
                 Spacer(Modifier.height(14.dp))
                 Bar {
-                    val connected = desk.conversation != null || desk.translator != null
+                    val connected = desk.conversation != null || desk.translator != null || desk.speech.isNotEmpty()
                     val tint = if (connected) Apricot else Mint
                     Box(Modifier.size(10.dp).background(tint, CircleShape))
-                    Tag(if (connected) "Services on" else "Offline", tint)
+                    Tag(if (connected) "Services ready" else "Offline", tint)
                     val message = desk.status.ifBlank {
                         when {
                             listen && desk.phraseMode && seats -> when {
@@ -183,7 +194,8 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                             listen -> playback.error ?: when {
                                 playback.paused -> "Sample paused"
                                 playback.running -> "Sample captions · Mic off"
-                                else -> "Sample dialogue · Mic off"
+                                playback.finished -> "Sample finished · Mic off"
+                                else -> live.status.ifBlank { "Mic off · Live listens until you stop." }
                             }
                             desk.overlay == Overlay.Sizes -> "Sizes are saved on this headset. Pins stay in place."
                             desk.overlay != null -> "Hearth Quest   ·   Settings"
@@ -206,6 +218,10 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                             desk.status = ""
                         }
                     } else if (listen) {
+                        if (playback.finished) Action("Live", Icons.Rounded.GraphicEq) {
+                            desk.replay.stop()
+                            desk.status = ""
+                        }
                         if (!playback.running && !playback.paused) Action("My phrase", Icons.Rounded.Mic) {
                             desk.replay.stop()
                             desk.status = ""
@@ -246,6 +262,10 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
 }
 
 @Composable private fun Listen(desk: QuestDesk, state: ReplayState) {
+    if (!desk.phraseMode && !state.running && !state.paused && !state.finished) {
+        LiveStart(desk)
+        return
+    }
     val turns = state.presentation.turns.values.toList().takeLast(2)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Bar {
@@ -474,7 +494,8 @@ private fun sample(language: String, original: String, arabic: String): String {
 
 @Composable internal fun FaceSubtitle(desk: QuestDesk) {
     val replay by desk.replay.state.collectAsState()
-    val caption = if (desk.phraseMode) desk.caption ?: return else {
+    val caption = if (desk.live.active) desk.live.reading.line ?: return
+    else if (desk.phraseMode) desk.caption ?: return else {
         val segment = replay.presentation.turns.values.lastOrNull()?.caption?.segment ?: return
         ShortCaption(segment.original, segment.translation?.let { sample(desk.language, segment.original, it) })
     }
@@ -482,8 +503,10 @@ private fun sample(language: String, original: String, arabic: String): String {
     if (text == null && desk.lines == Lines.Target) return
     Column(Modifier.fillMaxSize().glass(26, Mint, desk.contrast)
         .padding(12.dp), verticalArrangement = Arrangement.Center) {
-        val size = if (maxOf(caption.original.length, text.orEmpty().length) > 24) 23 else desk.font
-        if (desk.lines != Lines.Target) Words(caption.original, false, size, 2)
-        if (desk.lines != Lines.English && text != null) Words(text, desk.language == "ar", size, 2, Mint)
+        val length = maxOf(caption.original.length, text.orEmpty().length)
+        val size = when { length > 78 -> 19; length > 24 -> 23; else -> desk.font }
+        if (desk.lines != Lines.Target) Words(caption.original, false, size, if (desk.lines == Lines.English) 4 else 2)
+        if (desk.lines != Lines.English && text != null) Words(text, desk.language == "ar", size,
+            if (desk.lines == Lines.Target) 4 else if (length > 78) 3 else 2, Mint)
     }
 }
