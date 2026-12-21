@@ -29,6 +29,28 @@ from installers; importing a model does not silently activate a pipeline stage.
 An explicit setup import reconnects matching, fully verified installed catalog models;
 missing models and provider credentials still require configuration.
 
+## ElevenLabs speech and voices
+
+1. In **Connections**, choose **ElevenLabs Scribe** for transcription,
+   **ElevenLabs speech** for reading aloud, or both. Choose a model and
+   credential source for each stage, then save. **Secure store** gives each
+   stage its own key slot. Use **Save key** for each, or choose
+   `env:ELEVENLABS_API_KEY` if the app already has that environment variable.
+   The endpoint is fixed to `api.elevenlabs.io`. Reconnect after importing a setup.
+2. [Scribe](https://elevenlabs.io/docs/api-reference/speech-to-text/convert)
+   uses `scribe_v3` by default and also supports `scribe_v2`. It sends short
+   microphone clips or successive file sections for transcription. Each
+   response produces a completed line. Choose English explicitly when
+   translating locally into Spanish. Translation remains a separate stage.
+3. For [speech synthesis](https://elevenlabs.io/docs/api-reference/text-to-speech/convert),
+   open **Voices**. Paste the ID of a voice available to your account from
+   **My Voices**, then choose **Save voice** and select original or translated
+   text. Hearth requests a 24 kHz WAV. The default model is `eleven_flash_v2_5`.
+   The other choices are `eleven_v4`, `eleven_v3` and `eleven_multilingual_v2`.
+
+Audio clips may include nearby voices. Get everyone’s consent before starting.
+Read aloud sends text to ElevenLabs. Provider charges and retention policies apply.
+
 The local integration server starts only after the user chooses Start. Its OBS
 URL has a read-only overlay capability, separate from the explicitly copied API
 bearer token. Neither reveals provider credentials.

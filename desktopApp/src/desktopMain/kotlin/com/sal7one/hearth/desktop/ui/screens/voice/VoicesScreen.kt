@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,8 @@ import com.sal7one.hearth.desktop.ui.components.ButtonTone
 import com.sal7one.hearth.desktop.ui.components.HearthButton
 import com.sal7one.hearth.desktop.ui.components.HearthCard
 import com.sal7one.hearth.desktop.ui.components.HearthSlider
+import com.sal7one.hearth.desktop.ui.components.HearthTextField
+import com.sal7one.hearth.desktop.runtime.DesktopElevenLabs
 import com.sal7one.hearth.desktop.ui.components.PageHeader
 import com.sal7one.hearth.desktop.ui.components.Segmented
 import com.sal7one.hearth.desktop.ui.components.SwitchRow
@@ -84,6 +90,21 @@ internal fun VoicesScreen(
                     }
                 }
 
+                if (state.selectedEngineId == DesktopElevenLabs.TTS) HearthCard(padding = 20.dp) {
+                    var voice by remember(state.selectedStyle) { mutableStateOf(state.selectedStyle) }
+                    FormRow(label = "ElevenLabs voice ID",
+                        hint = "Copy the voice ID from My Voices in your ElevenLabs account. Read aloud shares text with ElevenLabs.",
+                        showDivider = false) {
+                        HearthTextField(voice, { voice = it.trim().take(128) }, "Voice ID")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HearthButton("Save voice", { actions.onSelectStyle(voice) },
+                                enabled = DesktopElevenLabs.validVoiceId(voice) && voice != state.selectedStyle,
+                                tone = ButtonTone.Primary, size = ButtonSize.Small)
+                            HearthButton("Model and key", { actions.onNavigate(DesktopScreen.CONNECTIONS) },
+                                tone = ButtonTone.Secondary, size = ButtonSize.Small)
+                        }
+                    }
+                }
                 if (state.supertonicSelected) HearthCard(padding = 20.dp) {
                     Text(VoicesCopy.STYLE, style = HearthType.h3.copy(fontSize = 15.sp), color = colors.text)
                     Spacer(Modifier.height(3.dp))

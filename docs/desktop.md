@@ -14,7 +14,7 @@ conditions through the Android application.
 | Local recognition | Pinned whisper.cpp with CPU/Metal and an opt-in Windows CUDA build; Qwen3-ASR, Moonshine/Omnilingual/Phonon (sherpa-onnx), Vosk (Kaldi), TranscribePsy (parakeet/ggml) and Nemotron 3.5 (NeMo ggml) use CPU on macOS arm64 and Windows x64; Nemotron also has an NVIDIA CUDA backend on Windows, run on an RTX 5070. Live recognition uses utterance windows; it is not a token-streaming decoder. |
 | Local translation | Hearth's existing llama.cpp translation model/prompt protocol plus pinned CTranslate2 QuickMT/SMaLL-100 packages, with pinned EuroLLM/Riva catalog entries and explicit verified custom model paths. |
 | Local voice | Supertonic 3 (F1–F5/M1–M5), MOSS-TTS Nano, Ming-3.0 local (experimental, English/Chinese), OmniVoice (24 kHz), Magpie (22.05 kHz) and Chatterbox V3 (24 kHz, experimental). |
-| Cloud stages | Independently configured OpenAI-compatible STT, chat translation and WAV TTS endpoints; local compatible servers may omit credentials. Provider keys never enter the model downloader. |
+| Cloud stages | [ElevenLabs Scribe and voices](../desktopApp/README.md#elevenlabs-speech-and-voices), OpenAI-compatible transcription, chat translation and WAV speech. Local compatible servers may omit credentials. Provider keys never enter the model downloader. |
 | System voice | Installed macOS/Windows voices, enumerated by language; no automatic voice installation or assumption that every OS has Arabic voices. |
 | Captions | A movable, always-on-top desktop caption window and an OBS Browser Source. Translation and voice remain optional independent stages. |
 | Files/results | Original/translated text export, generated-WAV playback/export and authenticated integration output downloads. |
@@ -108,8 +108,8 @@ complete pinned Supertonic directory when running `:desktop-runtime:test`;
 `HEARTH_SUPERTONIC_SMOKE_RECEIPT` optionally saves a fresh receipt. The test never
 downloads models or calls a provider.
 
-When combining generic OpenAI-compatible recognition with local EuroLLM/Riva
-translation, choose an explicit source language. The generic cloud route does
+When combining ElevenLabs or OpenAI-compatible recognition with local EuroLLM/Riva
+translation, choose an explicit source language. These cloud routes do
 not propagate detected language. Local Whisper and Qwen3-ASR forward recognized
 language labels when available.
 

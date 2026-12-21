@@ -21,8 +21,16 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 
 /** Standard provider endpoints only. Credentials never reach model hosts or redirects. */
-internal class DesktopCloud(private val credentials: CredentialResolver, private val directory: Path) {
-    private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NEVER).build()
+internal class DesktopCloud(
+    private val credentials: CredentialResolver,
+    private val directory: Path,
+    private val submit: (HttpRequest) -> CompletableFuture<HttpResponse<java.io.InputStream>> = ProviderClient()::submit,
+) {
+    private class ProviderClient {
+        private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NEVER).build()
+        fun submit(request: HttpRequest) = client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+    }
+
     suspend fun recognize(pcm: ByteArray, selection: EngineSelection, language: String): String {
         val boundary = "hearth-${UUID.randomUUID()}"
         val output = ByteArrayOutputStream()
@@ -30,19 +38,30 @@ internal class DesktopCloud(private val credentials: CredentialResolver, private
             require(!value.contains('\r') && !value.contains('\n')) { "Invalid transcription field" }
             output.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
         }
-        val model = selection.modelId.ifBlank { DEFAULT_TRANSCRIPTION_MODEL }
-        field("model", model)
-        field("response_format", "json")
-        if (language.isNotBlank() && language != "auto") {
-            field(if (model == DEFAULT_TRANSCRIPTION_MODEL) "languages[]" else "language", language)
+        val eleven = selection.engineId == DesktopElevenLabs.STT
+        val hint = language.takeUnless { it.isBlank() || it == "auto" }
+        if (eleven) {
+            field("model_id", selection.modelId.ifBlank { DesktopElevenLabs.speech.defaultModel })
+            field("tag_audio_events", "false")
+            field("timestamps_granularity", "none")
+            if (hint != null) field("language_code", hint)
+        } else {
+            val model = selection.modelId.ifBlank { DEFAULT_TRANSCRIPTION_MODEL }
+            field("model", model)
+            field("response_format", "json")
+            if (hint != null) field(if (model == DEFAULT_TRANSCRIPTION_MODEL) "languages[]" else "language", hint)
         }
+        // Scribe requires at least 100 ms. Preserve a shorter final window by padding only its tail.
+        val audio = if (eleven && pcm.size < 3200) pcm.copyOf(3200) else pcm
         output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-        header.put("RIFF".toByteArray()).putInt(pcm.size + 36).put("WAVEfmt ".toByteArray()).putInt(16)
-            .putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size)
-        output.write(header.array()); output.write(pcm); output.write("\r\n--$boundary--\r\n".toByteArray())
-        val response = request(selection, "https://api.openai.com/v1/audio/transcriptions", "multipart/form-data; boundary=$boundary", output.toByteArray(), 2_000_000)
-        val json = Json.parseToJsonElement(response.toString(Charsets.UTF_8)).jsonObject
+        header.put("RIFF".toByteArray()).putInt(audio.size + 36).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16).put("data".toByteArray()).putInt(audio.size)
+        output.write(header.array()); output.write(audio); output.write("\r\n--$boundary--\r\n".toByteArray())
+        val url = if (eleven) DesktopElevenLabs.speech.defaultEndpoint else "https://api.openai.com/v1/audio/transcriptions"
+        val response = request(selection, url, "multipart/form-data; boundary=$boundary", output.toByteArray(), 2_000_000)
+        val json = runCatching { Json.parseToJsonElement(response.toString(Charsets.UTF_8)).jsonObject }
+            .getOrElse { error("Invalid transcription response") }
         return (json["text"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?: error("Transcription response is missing a text string")
     }
@@ -67,13 +86,20 @@ internal class DesktopCloud(private val credentials: CredentialResolver, private
         }
         return results.joinToString("\n")
     }
-    suspend fun synthesize(text: String, selection: EngineSelection, voice: String): GeneratedAudio {
+    suspend fun synthesize(text: String, selection: EngineSelection, voice: String, language: String = ""): GeneratedAudio {
         require(text.length <= 4096) { "Cloud speech accepts up to 4096 characters per request" }
-        val body = buildJsonObject {
+        val eleven = selection.engineId == DesktopElevenLabs.TTS
+        val body = if (eleven) buildJsonObject {
+            val model = selection.modelId.ifBlank { DesktopElevenLabs.voice.defaultModel }
+            put("model_id", model)
+            put("text", text)
+            if (model != "eleven_multilingual_v2" && language.matches(Regex("[a-z]{2}"))) put("language_code", language)
+        } else buildJsonObject {
             put("model", selection.modelId.ifBlank { "gpt-4o-mini-tts" }); put("input", text)
             put("voice", voice.ifBlank { "alloy" }); put("response_format", "wav")
         }
-        val bytes = request(selection, "https://api.openai.com/v1/audio/speech", "application/json", body.toString().toByteArray(), 32_000_000)
+        val url = if (eleven) DesktopElevenLabs.voice.defaultEndpoint else "https://api.openai.com/v1/audio/speech"
+        val bytes = request(selection, url, "application/json", body.toString().toByteArray(), 32_000_000, voice)
         val path = outputFile(directory)
         try {
             Files.write(path, bytes)
@@ -106,21 +132,28 @@ internal class DesktopCloud(private val credentials: CredentialResolver, private
         } catch (error: Throwable) { Files.deleteIfExists(path); throw error }
     }
 
-    internal suspend fun request(selection: EngineSelection, defaultEndpoint: String, contentType: String, body: ByteArray, maximum: Int): ByteArray {
-        val endpoint = providerRequestEndpoint(selection.endpoint.ifBlank { defaultEndpoint }, selection.engineId)
+    internal suspend fun request(selection: EngineSelection, defaultEndpoint: String, contentType: String, body: ByteArray, maximum: Int,
+        voice: String = ""): ByteArray {
+        val eleven = DesktopElevenLabs.descriptor(selection.engineId) != null
+        val endpoint = if (eleven) DesktopElevenLabs.endpoint(selection, voice) else {
+            DesktopElevenLabs.issue(selection, voice)?.let { throw IllegalArgumentException(it) }
+            providerRequestEndpoint(selection.endpoint.ifBlank { defaultEndpoint }, selection.engineId)
+        }
         val key = if (selection.credentialId.isBlank()) null else credentials.resolve(selection.credentialId)
         require(key != null || endpoint.host in LOOPBACK) { "A provider credential is required" }
         require(key == null || key.isNotEmpty() && key.all { it in '\u0021'..'\u007e' }) { "Provider credential is missing or malformed" }
         val builder = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(120))
             .header("Content-Type", contentType).POST(HttpRequest.BodyPublishers.ofByteArray(body))
-        if (key != null) try { builder.header("Authorization", "Bearer $key") }
+        if (key != null) try {
+            if (eleven) builder.header("xi-api-key", key) else builder.header("Authorization", "Bearer $key")
+        }
         catch (_: IllegalArgumentException) { error("Provider credential could not form a valid authorization header") }
         val active = AtomicReference<CompletableFuture<HttpResponse<java.io.InputStream>>?>()
         val stream = AtomicReference<java.io.InputStream?>()
         val owner = currentCoroutineContext()
         return joinedBlocking({ active.get()?.cancel(true); stream.getAndSet(null)?.close() }) {
             owner.ensureActive()
-            val future = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofInputStream()); active.set(future)
+            val future = submit(builder.build()); active.set(future)
             if (!owner.isActive) future.cancel(true)
             owner.ensureActive()
             val response = try { future.get() } catch (error: java.util.concurrent.ExecutionException) { throw error.cause ?: error }
@@ -136,6 +169,7 @@ internal class DesktopCloud(private val credentials: CredentialResolver, private
                 }
                 val data = output.toByteArray()
                 if (response.statusCode() !in 200..299) {
+                    if (eleven) error("ElevenLabs HTTP ${response.statusCode()}. Check your API key, model, voice and quota.")
                     val message = runCatching { Json.parseToJsonElement(data.toString(Charsets.UTF_8)).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content }.getOrNull()
                     error("Provider HTTP ${response.statusCode()}: ${redactedProviderError(message ?: data.toString(Charsets.UTF_8), key)}")
                 }

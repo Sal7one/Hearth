@@ -181,10 +181,12 @@ class DesktopEngines(
             EngineDescriptor("openai-stt", "OpenAI-compatible transcription", PipelineStage.STT, EngineKind.CLOUD,
                 streaming = true, requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions",
                 defaultModel = DesktopCloud.DEFAULT_TRANSCRIPTION_MODEL),
+            DesktopElevenLabs.speech,
             EngineDescriptor("openai-translation", "OpenAI-compatible translation", PipelineStage.TRANSLATION, EngineKind.CLOUD,
                 requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/chat/completions", defaultModel = "gpt-4.1-mini"),
             EngineDescriptor("openai-tts", "OpenAI-compatible speech", PipelineStage.TTS, EngineKind.CLOUD,
                 requiresCredential = true, defaultEndpoint = "https://api.openai.com/v1/audio/speech", defaultModel = "gpt-4o-mini-tts"),
+            DesktopElevenLabs.voice,
             EngineDescriptor("ming-tts", "Ming-3.0 TTS (self-hosted)", PipelineStage.TTS, EngineKind.CLOUD,
                 languages = MING_LANGUAGES, requiresCredential = true,
                 defaultEndpoint = "http://127.0.0.1:8787/speech", defaultModel = "inclusionAI/Ming-3.0-tts-0.5B"),
@@ -195,10 +197,11 @@ class DesktopEngines(
 
     override suspend fun recognize(input: PipelineInput, selection: EngineSelection, sourceLanguage: String, emit: suspend (SpeechSegment) -> Unit) {
         check(!closed.get()) { "Desktop engines are closed" }
-        require(selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local", "openai-stt")) { "Unknown speech engine: ${selection.engineId}" }
+        val cloudSpeech = selection.engineId == "openai-stt" || selection.engineId == DesktopElevenLabs.STT
+        require(cloudSpeech || selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local")) { "Unknown speech engine: ${selection.engineId}" }
         // Nemotron also has an NVIDIA CUDA backend on Windows; the other engines here run on the CPU only.
         val nemotronCuda = selection.engineId == "nemotron-asr-local" && desktopCompute(selection).backend == DesktopCompute.CUDA
-        if (selection.engineId !in setOf("whisper-local", "openai-stt") && !nemotronCuda) requireCpuAcceleration(selection)
+        if (selection.engineId != "whisper-local" && !cloudSpeech && !nemotronCuda) requireCpuAcceleration(selection)
         var decoded: Path? = null
         val frames: Flow<PcmFrame> = when (input) {
             is PipelineInput.AudioStream -> input.frames
@@ -348,7 +351,7 @@ class DesktopEngines(
                 val text: String
                 var language: String? = sourceLanguage.takeUnless { it == "auto" }
                 val owner = currentCoroutineContext()
-                if (selection.engineId == "openai-stt") {
+                if (cloudSpeech) {
                     text = cloud.recognize(bytes, selection, sourceLanguage)
                 } else {
                     val pcm = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -536,7 +539,8 @@ class DesktopEngines(
     override suspend fun synthesize(text: String, selection: EngineSelection, language: String, voiceId: String): GeneratedAudio {
         check(!closed.get()) { "Desktop engines are closed" }
         require(text.isNotBlank()) { "Read aloud needs text" }
-        if (selection.engineId == "openai-tts") return cloud.synthesize(text, selection, voiceId)
+        if (selection.engineId == "openai-tts" || selection.engineId == DesktopElevenLabs.TTS)
+            return cloud.synthesize(text, selection, voiceId, language)
         if (selection.engineId == "ming-tts") return cloud.synthesizeMing(text, selection, language, voiceId)
         if (selection.engineId == "system-tts") return DesktopSystemSpeech.synthesize(text, language, voiceId, appDataDirectory)
         if (selection.engineId == "moss-tts-local") {

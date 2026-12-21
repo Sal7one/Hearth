@@ -26,6 +26,9 @@ import com.sal7one.hearth.desktop.ui.components.HearthButton
 import com.sal7one.hearth.desktop.ui.components.HearthCard
 import com.sal7one.hearth.desktop.ui.components.HearthTextField
 import com.sal7one.hearth.desktop.ui.screens.settings.FormRow
+import com.sal7one.hearth.desktop.ui.screens.settings.SettingsSelect
+import com.sal7one.hearth.desktop.ui.screens.settings.SelectOption
+import com.sal7one.hearth.desktop.runtime.DesktopElevenLabs
 import com.sal7one.hearth.desktop.ui.theme.HearthTheme
 import com.sal7one.hearth.desktop.ui.theme.HearthType
 
@@ -43,7 +46,8 @@ internal fun ConnectionCard(
     var endpoint by remember(row.engineId, row.selected, row.endpoint) { mutableStateOf(row.endpoint) }
     var model by remember(row.engineId, row.selected, row.model) { mutableStateOf(row.model) }
     var credentialId by remember(row.engineId, row.selected, row.credentialId) { mutableStateOf(row.credentialId) }
-    var key by remember(row.engineId) { mutableStateOf("") }
+    var key by remember(row.engineId, row.selected, credentialId) { mutableStateOf("") }
+    val eleven = DesktopElevenLabs.descriptor(row.engineId)
 
     HearthCard(modifier, padding = 0.dp) {
         Row(
@@ -62,7 +66,7 @@ internal fun ConnectionCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    row.unavailableReason ?: if (row.selected) row.endpoint else row.endpoint,
+                    row.unavailableReason ?: eleven?.defaultEndpoint ?: row.endpoint,
                     style = HearthType.monoSmall,
                     color = if (row.available) colors.muted else colors.err,
                     maxLines = if (row.available) 1 else 4,
@@ -82,32 +86,45 @@ internal fun ConnectionCard(
 
         if (row.selected) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                FormRow(label = ConnectionsCopy.ENDPOINT, hint = ConnectionsCopy.ENDPOINT_HINT) {
+                if (eleven == null) FormRow(label = ConnectionsCopy.ENDPOINT, hint = ConnectionsCopy.ENDPOINT_HINT) {
                     HearthTextField(endpoint, { endpoint = it }, "https://api.example.com/v1")
+                } else {
+                    Text(if (row.engineId == DesktopElevenLabs.STT)
+                        "Scribe transcribes audio in short clips. Ask everyone before sharing their speech."
+                    else "Set your voice ID in Voices. Read aloud sends text to ElevenLabs. Charges may apply.",
+                        color = colors.muted, style = HearthType.small)
                 }
                 FormRow(label = ConnectionsCopy.MODEL, hint = ConnectionsCopy.MODEL_HINT) {
-                    HearthTextField(model, { model = it }, "model-name")
+                    if (eleven == null) HearthTextField(model, { model = it }, "model-name")
+                    else {
+                        val models = if (row.engineId == DesktopElevenLabs.STT) DesktopElevenLabs.speechModels else DesktopElevenLabs.voiceModels
+                        SettingsSelect(model, models.map { SelectOption(it, it) }, { model = it })
+                    }
                 }
-                FormRow(label = ConnectionsCopy.CREDENTIAL, hint = ConnectionsCopy.CREDENTIAL_HINT) {
-                    HearthTextField(credentialId, { credentialId = it }, "openai-main or env:OPENAI_API_KEY")
+                val savedKey = eleven?.let { DesktopElevenLabs.credential(it.id) }
+                FormRow(label = ConnectionsCopy.CREDENTIAL, hint = if (eleven == null) ConnectionsCopy.CREDENTIAL_HINT
+                    else "Use a dedicated key for this stage or your ElevenLabs environment variable.") {
+                    if (savedKey == null) HearthTextField(credentialId, { credentialId = it }, "openai-main or env:OPENAI_API_KEY")
+                    else SettingsSelect(credentialId, listOf(SelectOption(savedKey, "Secure store"),
+                        SelectOption(DesktopElevenLabs.ENV_KEY, DesktopElevenLabs.ENV_KEY)), { credentialId = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HearthButton(
                             ConnectionsCopy.SAVE,
-                            onClick = { actions.onSave(row.engineId, endpoint.trim(), model.trim(), credentialId.trim()) },
+                            onClick = { actions.onSave(row.engineId, eleven?.defaultEndpoint ?: endpoint.trim(), model.trim(), credentialId.trim()) },
                             tone = ButtonTone.Primary,
                             size = ButtonSize.Small,
                         )
-                        if (row.hasCredential) {
+                        if (row.hasCredential && eleven == null) {
                             Chip(ConnectionsCopy.KEY_SAVED, tone = ChipTone.Ok)
                         }
                     }
                 }
-                FormRow(label = ConnectionsCopy.KEY, hint = ConnectionsCopy.KEY_HINT, showDivider = false) {
+                if (savedKey == null || credentialId == savedKey) FormRow(label = ConnectionsCopy.KEY, hint = ConnectionsCopy.KEY_HINT, showDivider = false) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HearthTextField(
                             value = key,
                             onValueChange = { key = it },
-                            placeholder = "sk-…",
+                            placeholder = if (eleven == null) "sk-…" else "ElevenLabs API key",
                             modifier = Modifier.weight(1f),
                             secret = true,
                         )

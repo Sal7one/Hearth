@@ -9,7 +9,7 @@ internal object ConnectionsCopy {
             "local-only setup."
     const val PROVIDERS = "Provider connections"
     const val PROVIDERS_DETAIL =
-        "Any endpoint that speaks the OpenAI shape works. Local servers may need no key."
+        "Choose ElevenLabs, an OpenAI-compatible service or a local server. Cloud services may charge for requests."
     const val USE = "Use this connection"
     const val IN_USE = "In use"
     const val NOT_IN_USE = "Not in use"
