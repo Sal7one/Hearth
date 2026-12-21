@@ -1,3 +1,9 @@
+## Quest 3 · Headset demo
+
+- [x] Build the [offline Quest demo](../quest/README.md) with bilingual replay, editable word cards, room placement and review. Verify the panels on the host.
+- [ ] Check controller and hand interaction, Arabic text, surface recovery, headset removal and thermals on a Quest 3.
+- [ ] Add microphone capture and paired streaming separately when an approved live route exists.
+
 ## 0.23.0 — Phonon 2 local speech backend
 
 - [x] `phonon` backend + `phonon-2` profile with English-only capabilities, package roles (tokens/joiner/encoder/decoder) and strict manifest verification.

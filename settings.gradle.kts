@@ -7,6 +7,7 @@ if (!providers.gradleProperty("hearthDesktopOnly").map(String::toBoolean).getOrE
     include(":hearth-tts")
     // Shared ONNX Runtime remains the one cross-module runtime dependency.
     include(":hearth-onnx-runtime")
+    if (providers.gradleProperty("hearthQuest").orNull == "true") include(":quest")
 }
 
 // Desktop shares contracts and pipeline policy; Android keeps its existing platform adapters.

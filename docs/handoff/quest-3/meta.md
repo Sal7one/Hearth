@@ -1,5 +1,9 @@
 # Quest 3 interaction brief
 
+The [first Quest build](../../../quest/README.md) runs the synthetic session offline.
+It supports a movable panel and one word label at a time. The brief below
+also describes later work, including microphone input and PC inference.
+
 [Windows handover](../../HANDOVER-WINDOWS-2026-12-21.md) · [Live contract](live-protocol.md) · [Demo events](session.jsonl)
 
 **Meta agent handoff.** Build the headset experience against the synthetic

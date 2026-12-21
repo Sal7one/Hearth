@@ -12,7 +12,10 @@ kotlin {
     jvmToolchain(17)
     sourceSets {
         commonMain.dependencies { api(libs.kotlinx.coroutines.core) }
-        val jvmSharedMain by creating { dependsOn(commonMain.get()) }
+        val jvmSharedMain by creating {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.kotlinx.serialization.json) }
+        }
         val jvmSharedTest by creating { dependsOn(commonTest.get()) }
         getByName("desktopMain").dependsOn(jvmSharedMain)
         getByName("desktopTest").dependsOn(jvmSharedTest)
@@ -26,6 +29,7 @@ kotlin {
         }
     }
 }
+tasks.named("desktopTest") { inputs.file(rootProject.file("docs/handoff/quest-3/session.jsonl")) }
 if (!desktopOnly) extensions.configure<LibraryExtension> {
     namespace = "com.sal7one.hearth.core"
     compileSdk = 36
