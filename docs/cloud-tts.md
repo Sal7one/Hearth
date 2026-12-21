@@ -32,9 +32,27 @@ the caption overlay.
 | [OpenAI](https://developers.openai.com/api/docs/guides/text-to-speech) | `gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`; model-specific voice list, speed; style instructions for mini TTS | Bearer key; `/v1/audio/speech`; MP3. Legacy models expose six voices. Provider voices are optimized for English; Arabic quality needs listening tests. |
 | [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/tts) | Load live models whose output modality is `speech`; known Google/OpenAI voice lists, editable other voice IDs and model-page links | Bearer key and `/api/v1/audio/speech`. Gemini returns PCM, which Hearth wraps as WAV for playback. Other models use MP3 where supported. Speed is sent only for OpenAI models. The explicit provider-default option omits the voice field. |
 | [Google Gemini](https://ai.google.dev/gemini-api/docs/speech-generation) | 3.8 Flash-Lite / Flash TTS, 3.1 Flash preview, 2.5 Pro preview; 30 prebuilt voices, manual voice IDs; 3.8 style metadata | `x-goog-api-key`; 3.8 Interactions API, inline WAV in `steps[].content[]`. Legacy `generateContent` returns PCM24k/mono/16-bit, wrapped once as WAV. Language is inferred from text; Saudi-accent quality is unverified. |
-| [ElevenLabs](https://elevenlabs.io/docs/api-reference/text-to-speech/convert) | Load [TTS-capable models](https://elevenlabs.io/docs/api-reference/models/list) and paginated [account voices](https://elevenlabs.io/docs/api-reference/voices/search); advertised gender labels and explicit overlay gender IDs | `xi-api-key`; `/v1/text-to-speech/{voice_id}`; MP3. [Speed is 0.7–1.2](https://elevenlabs.io/docs/overview/capabilities/text-to-speech/best-practices). No retired sample voice ID is assumed. |
+| [ElevenLabs](https://elevenlabs.io/docs/api-reference/text-to-speech/convert) | Flash v2.5, Eleven v4, Multilingual v2 and Eleven v3. Load [TTS-capable models](https://elevenlabs.io/docs/api-reference/models/list) and paginated [account voices](https://elevenlabs.io/docs/api-reference/voices/search). | `xi-api-key` on `/v1/text-to-speech/{voice_id}` for MP3. Source and translated captions carry the spoken language when the model supports it. |
 | OpenAI-compatible | HTTPS endpoint, model and voice IDs, speed | Compatibility requires the speech API, not just a chat-completions endpoint. Uses a separately scoped key. HTTP is allowed only for loopback tests. |
 | [Self-hosted Hearth voice server](voices.md) | Existing Chatterbox, Qwen3-TTS and Fish Speech bridge and custom default | Separate subpage and credentials; existing protocol and native/system voice choices retained. |
+
+### ElevenLabs read-aloud
+
+Flash v2.5 is the default for short captions. Choose Eleven v4 for expressive
+speech. The [single-voice API](https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/migrate-from-openai)
+supports v4 without a speed control. Flash and Multilingual v2 accept speeds
+from 0.7 to 1.2. Multilingual v2 and mixed-language previews use automatic
+language detection. The model menu excludes the conversational WebSocket
+variants. Changing the model keeps your selected account and gender voice IDs.
+
+[ElevenLabs is retiring its old default voices](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices)
+on December 31, 2026. They are unavailable to accounts created from March 2026.
+If a saved voice stops working, load your account voices or select an available
+∞ Infinity voice, then save and preview. Check the optional female and male
+overrides as well. Hearth never substitutes a different voice automatically.
+An Infinity voice may need to be added to your account in the Voice Library.
+
+### Other providers
 
 The public OpenRouter discovery endpoint returned **23 speech models** during
 research, including Google, Microsoft, Qwen, Deepgram, Fish, MiniMax and Mistral.

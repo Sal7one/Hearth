@@ -16,7 +16,7 @@ internal object CloudVoiceProtocol {
     data class Voice(val id: String, val label: String)
     data class VoicePage(val voices: List<Voice>, val next: String?)
 
-    fun speech(config: CloudVoiceConfig, text: String): Request {
+    fun speech(config: CloudVoiceConfig, text: String, languageTag: String? = null): Request {
         val c = config.validated()
         require(text.isNotBlank() && text.length <= 5000) { "Read aloud accepts 1–5000 characters" }
         return when(c.provider) {
@@ -39,9 +39,8 @@ internal object CloudVoiceProtocol {
                         .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig",
                             JSONObject().put("voiceName", c.voice))))).toString())
             }
-            CloudVoiceProvider.ELEVENLABS -> Request(c.endpoint + "/text-to-speech/${encode(c.voice)}?output_format=mp3_44100_128",
-                "xi-api-key", JSONObject().put("text", text).put("model_id", c.model)
-                    .put("voice_settings", JSONObject().put("speed", c.speed.toString().toDouble())).toString())
+            CloudVoiceProvider.ELEVENLABS -> ElevenLabsVoice.speech(c.model, c.voice, text, languageTag, c.speed)
+                .let { Request(it.url, it.header, it.body) }
             else -> {
                 val format = if (usesOpenRouterGeminiPcm(c)) "pcm" else "mp3"
                 val body = JSONObject().put("model", c.model).put("input", text).put("response_format", format)
@@ -137,6 +136,7 @@ internal object CloudVoiceProtocol {
             } else model.optBoolean("can_do_text_to_speech")
             if (!speech) null else {
                 val id = model.getString(if (provider == CloudVoiceProvider.OPENROUTER) "id" else "model_id")
+                if (provider == CloudVoiceProvider.ELEVENLABS && !ElevenLabsVoice.supportsRest(id)) return@mapNotNull null
                 require(id.isNotBlank() && id.length <= 200 && !id.any(Char::isISOControl)) { "Invalid catalog model ID" }
                 id to model.optString("name", id).take(200)
             }

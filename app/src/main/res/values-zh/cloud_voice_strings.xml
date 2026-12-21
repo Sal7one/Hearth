@@ -6,7 +6,7 @@
     <string name="cloud_voice_openai_info">快速设置 · 富有表现力的朗读 · 可调风格</string>
     <string name="cloud_voice_router_info">多个语音服务商 · 加载实时 TTS 目录 · 服务商语音 ID</string>
     <string name="cloud_voice_google_info">多语言语音 · 阿拉伯语、英语和中文 · 3.8 支持风格控制</string>
-    <string name="cloud_voice_eleven_info">选择账户语音 · 加载模型 · 调整语速</string>
+    <string name="cloud_voice_eleven_info">如需快速响应，可选择 Flash v2.5。如需更丰富的语气，可选择 Eleven v4。请选择账户可用的 ∞ Infinity 音色或加载自己的音色。旧版默认音色将于 2026 年 12 月 31 日到期。</string>
     <string name="cloud_voice_custom_info">你的 HTTPS 服务器 · OpenAI 语音接口 · 自定义模型和语音 ID</string>
     <string name="cloud_voice_get_key">获取 API 密钥</string>
     <string name="cloud_voice_guide">语音和指南</string>

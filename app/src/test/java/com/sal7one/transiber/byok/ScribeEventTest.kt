@@ -12,7 +12,10 @@ class ScribeEventTest {
     }
     @Test fun errorMessageIsPreservedEvenWithoutAnErrorField() {
         assertEquals(ScribeEvent.Error("auth_error: Invalid API key"), ScribeEvent.parse("""{"message_type":"auth_error","message":"Invalid API key"}"""))
-        assertEquals(ScribeEvent.Error("quota_exceeded: 0 credits remaining"), ScribeEvent.parse("""{"message_type":"quota_exceeded","error":"0 credits remaining"}"""))
+        assertEquals(ScribeEvent.Error("quota_exceeded: Check ElevenLabs credits"), ScribeEvent.parse("""{"message_type":"quota_exceeded","error":"private"}"""))
+        assertEquals(ScribeEvent.Error("rate_limited"), ScribeEvent.parse("""{"message_type":"rate_limited","error":"private"}"""))
+        assertEquals(ScribeEvent.Error("Scribe service error"), ScribeEvent.parse("""{"message_type":"sensitive_error","error":"private"}"""))
+        assertEquals(ScribeEvent.Ignore, ScribeEvent.parse("""{"message_type":"edited_transcript","edited_text":"revision"}"""))
     }
     @Test(expected = org.json.JSONException::class) fun malformedFinalCannotBecomeEmptySuccess() {
         ScribeEvent.parse("""{"message_type":"committed_transcript"}""")

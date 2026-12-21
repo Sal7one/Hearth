@@ -11,8 +11,8 @@ internal class CloudVoiceClient(private val open: (URL) -> HttpURLConnection = {
     private var cancelled = false
     private var active: HttpURLConnection? = null
     fun cancel() = synchronized(lock) { cancelled = true; active?.disconnect() }
-    fun speak(config: CloudVoiceConfig, key: String, text: String): CloudVoiceProtocol.Audio {
-        val request = CloudVoiceProtocol.speech(config, text)
+    fun speak(config: CloudVoiceConfig, key: String, text: String, languageTag: String? = null): CloudVoiceProtocol.Audio {
+        val request = CloudVoiceProtocol.speech(config, text, languageTag)
         val (bytes, type) = execute(request, key, CloudVoiceProtocol.JSON_AUDIO_LIMIT)
         try { return CloudVoiceProtocol.audio(config, bytes, type) }
         catch (e: Exception) { throw IllegalStateException(e.message.orEmpty().replace(key, "<redacted>"), e.takeUnless { it.message.orEmpty().contains(key) }) }

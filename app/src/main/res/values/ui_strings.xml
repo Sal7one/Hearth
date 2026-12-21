@@ -356,7 +356,7 @@
     <string name="ui_downloads_folder_settings_668bd" formatted="false">"Downloads &amp; folder settings"</string>
     <string name="ui_cloud_provider_connection_49770" formatted="false">"Cloud provider / connection"</string>
     <string name="ui_soniox_stt_rt_v5_streaming_cc_and_optional_integrated_translation_7d848" formatted="false">"Soniox stt-rt-v6: streaming CC and optional integrated translation. Source and translated text are retained separately."</string>
-    <string name="ui_elevenlabs_scribe_v2_realtime_streaming_cc_with_optional_spoken_l_07f57" formatted="false">"ElevenLabs Scribe v2 Realtime: streaming CC with optional spoken-language hint. Enable a local translator for translation. Auto source cannot yet route local translation on this adapter."</string>
+    <string name="ui_elevenlabs_scribe_v2_realtime_streaming_cc_with_optional_spoken_l_07f57" formatted="false">"ElevenLabs receives continuous audio. Scribe v3 Live predicts when a turn ends. Scribe v2 Realtime waits for silence. Select the spoken language for local translation."</string>
     <string name="ui_batch_uploads_chunks_of_audio_and_returns_one_result_per_2ca0a" formatted="false">"Batch uploads chunks of audio and returns one result per "</string>
     <string name="ui_round_trip_slowest_but_works_with_any_openai_compatible_76f1d" formatted="false">"round-trip — slowest, but works with any OpenAI-compatible "</string>
     <string name="ui_endpoint_openai_openrouter_or_groq_via_a_custom_url_c2b8a" formatted="false">"endpoint (OpenAI, OpenRouter, or Groq via a custom URL)."</string>
@@ -658,7 +658,7 @@
     <string name="ui_offline_build_obtain_files_on_another_device_then_import_locally_cd62f">"Offline build: obtain files on another device, then import locally. Source: %1$s"</string>
     <string name="ui_openai_live_speech_translation_d7b5e" formatted="false">"OpenAI · live speech / translation"</string>
     <string name="ui_soniox_v5_speech_translation_6a8ec" formatted="false">"Soniox v6 · speech + translation"</string>
-    <string name="ui_scribe_v2_speech_recognition_5c97a" formatted="false">"Scribe v2 · speech recognition"</string>
+    <string name="ui_scribe_v2_speech_recognition_5c97a" formatted="false">"ElevenLabs Scribe · speech recognition"</string>
     <string name="ui_deepgram_speech_recognition_3a549" formatted="false">"Deepgram · speech recognition"</string>
     <string name="ui_assemblyai_speech_recognition_4e78b" formatted="false">"AssemblyAI · speech recognition"</string>
     <string name="ui_openai_compatible_batch_audio_d02f8" formatted="false">"OpenAI-compatible · batch audio"</string>

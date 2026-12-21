@@ -101,9 +101,15 @@ internal fun CloudTtsSettingsUi() {
         val modelOptions = (models + CloudVoiceCatalog.models(config.provider).map { it to it } + listOf(config.model to config.model))
             .filter { it.first.isNotBlank() }.distinctBy { it.first }
         VoiceMenu(text(R.string.cloud_voice_model), config.model, modelOptions) { model ->
-            stopPreview(); config = config.copy(model = model, instructions = "", speed = 1f, femaleVoice = "", maleVoice = "", providerDefaultVoice = false)
-            val choices = CloudVoiceCatalog.voices(config)
-            config = config.copy(voice = config.voice.takeIf { it in choices } ?: choices.firstOrNull().orEmpty())
+            stopPreview()
+            if (config.provider == CloudVoiceProvider.ELEVENLABS) {
+                // Account voice IDs are independent of the synthesis model.
+                config = config.copy(model = model)
+            } else {
+                config = config.copy(model = model, instructions = "", speed = 1f, femaleVoice = "", maleVoice = "", providerDefaultVoice = false)
+                val choices = CloudVoiceCatalog.voices(config)
+                config = config.copy(voice = config.voice.takeIf { it in choices } ?: choices.firstOrNull().orEmpty())
+            }
         }
         if (config.provider in setOf(CloudVoiceProvider.OPENROUTER, CloudVoiceProvider.ELEVENLABS)) OutlinedButton(enabled = !busy, onClick = {
             val snapshot = config
@@ -117,7 +123,10 @@ internal fun CloudTtsSettingsUi() {
                 notice = text(R.string.cloud_voice_model_count, models.size)
             }
         }) { Text(text(R.string.cloud_voice_load_models)) }
-        val voiceOptions = (voices.map { it.id to it.label } + CloudVoiceCatalog.voices(config).map { it to it } +
+        val suggestions = if (config.provider == CloudVoiceProvider.ELEVENLABS) {
+            ElevenLabsVoice.INFINITY_VOICES.map { (name, id) -> id to "∞ $name" }
+        } else emptyList()
+        val voiceOptions = (voices.map { it.id to it.label } + suggestions + CloudVoiceCatalog.voices(config).map { it to it } +
             listOf(config.voice to config.voice)).filter { it.first.isNotBlank() }.distinctBy { it.first }
         if (voiceOptions.isNotEmpty()) VoiceMenu(text(R.string.cloud_voice_voice), config.voice, voiceOptions) { stopPreview(); config = config.copy(voice = it, providerDefaultVoice = false) }
         if (config.provider == CloudVoiceProvider.ELEVENLABS) OutlinedButton(enabled = !busy, onClick = {

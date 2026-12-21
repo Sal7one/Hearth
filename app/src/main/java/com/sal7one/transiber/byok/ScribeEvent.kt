@@ -12,14 +12,22 @@ internal sealed interface ScribeEvent {
     companion object {
         fun parse(raw: String): ScribeEvent {
             val event = JSONObject(raw)
-            val kind = event.optString("message_type")
+            val kind = event.get("message_type") as String
+            fun text() = event.get("text") as String
             return when (kind) {
                 "session_started" -> Connected
-                "partial_transcript" -> Partial(event.getString("text"))
-                "committed_transcript" -> Final(event.getString("text"))
-                "committed_transcript_with_timestamps" -> Ignore
-                else -> if (event.has("error") || kind.endsWith("_error") || kind in setOf("rate_limited", "quota_exceeded"))
-                    Error("$kind: ${event.opt("error") ?: event.opt("message") ?: event}") else Ignore
+                "partial_transcript" -> Partial(text())
+                "committed_transcript" -> Final(text())
+                // These can be revisions, hints or supplements, never a second settled turn.
+                "committed_transcript_with_timestamps", "edited_transcript", "eager_end_of_turn" -> Ignore
+                "auth_error" -> Error("auth_error: Invalid API key")
+                "quota_exceeded" -> Error("quota_exceeded: Check ElevenLabs credits")
+                "rate_limited", "queue_overflow", "resource_exhausted", "chunk_size_exceeded", "throttled",
+                "input_error", "invalid_request", "invalid_request_error", "transcriber_error",
+                "insufficient_audio_activity", "session_time_limit_exceeded", "unaccepted_terms" -> Error(kind)
+                // Untrusted error bodies may echo the credential, audio, or transcript.
+                else -> if (event.has("error") || kind == "error" || kind.endsWith("_error"))
+                    Error("Scribe service error") else Ignore
             }
         }
     }

@@ -51,7 +51,7 @@ class CloudTtsSpeaker(
         this("", onError = onError, cacheDirectory = cacheDirectory, audioManager = audioManager) {
         this.configuration = configuration; this.credential = credential; this.onActivity = onActivity
     }
-    private data class Request(val text: String, val config: CloudVoiceConfig, val volume: Float)
+    private data class Request(val text: String, val languageTag: String, val config: CloudVoiceConfig, val volume: Float)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = CaptionSpeechQueue<Request>(scope, onError, ::playOnce)
     @Volatile private var client: CloudVoiceClient? = null
@@ -76,7 +76,7 @@ class CloudTtsSpeaker(
         }
         val config = try { configuration().let { it.copy(voice = it.selectedVoice(gender.toVoiceGender())).validated() } }
         catch (e: Exception) { onError(e.message ?: e.toString()); return false }
-        val accepted = queue.offer(Request(text, config,
+        val accepted = queue.offer(Request(text, languageTag, config,
             volumePercent.coerceIn(0, 100) / 100f))
         if (!accepted) onError("Speech queue is full or closed. Skipped a new line to avoid falling behind.")
         return accepted
@@ -87,7 +87,9 @@ class CloudTtsSpeaker(
         client = requestClient
         onActivity(true)
         try {
-            val audio = withContext(Dispatchers.IO) { requestClient.speak(request.config, credential(request.config), request.text) }
+            val audio = withContext(Dispatchers.IO) {
+                requestClient.speak(request.config, credential(request.config), request.text, request.languageTag)
+            }
             currentCoroutineContext().ensureActive()
             withCloudVoiceFile(cacheDirectory, audio) { tmp ->
                 var mp: MediaPlayer? = null

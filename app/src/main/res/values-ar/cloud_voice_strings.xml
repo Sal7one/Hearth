@@ -6,7 +6,7 @@
     <string name="cloud_voice_openai_info">إعداد سريع للصوت · قراءة معبرة · أسلوب قابل للتعديل</string>
     <string name="cloud_voice_router_info">مزودون متعددون · تحميل قائمة تحويل النص إلى كلام الحالية · معرّفات أصوات المزود</string>
     <string name="cloud_voice_google_info">أصوات متعددة اللغات · العربية والإنجليزية والصينية · ضبط الأسلوب في 3.8</string>
-    <string name="cloud_voice_eleven_info">اختر من أصوات حسابك · تحميل النماذج · سرعة قابلة للتعديل</string>
+    <string name="cloud_voice_eleven_info">جرّب Flash v2.5 للسرعة أو Eleven v4 لأداء أكثر تعبيرًا. اختر صوتًا من ∞ Infinity متاحًا لحسابك أو حمّل أصواتك. تنتهي صلاحية الأصوات الافتراضية القديمة في 31 ديسمبر 2026.</string>
     <string name="cloud_voice_custom_info">خادم HTTPS الخاص بك · واجهة OpenAI للصوت · معرّفات النموذج والصوت لديك</string>
     <string name="cloud_voice_get_key">الحصول على مفتاح API</string>
     <string name="cloud_voice_guide">الأصوات والدليل</string>

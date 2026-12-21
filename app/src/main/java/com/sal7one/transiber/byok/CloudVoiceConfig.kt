@@ -14,7 +14,7 @@ internal enum class CloudVoiceProvider(val label: String, val endpoint: String, 
         "https://openrouter.ai/settings/keys", "https://openrouter.ai/docs/guides/overview/multimodal/tts"),
     GEMINI("Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash-lite-tts", "Kore",
         "https://aistudio.google.com/apikey", "https://ai.google.dev/gemini-api/docs/speech-generation"),
-    ELEVENLABS("ElevenLabs", "https://api.elevenlabs.io/v1", "eleven_flash_v2_5", "",
+    ELEVENLABS("ElevenLabs", "https://api.elevenlabs.io/v1", ElevenLabsVoice.DEFAULT_MODEL, ElevenLabsVoice.DEFAULT_VOICE,
         "https://elevenlabs.io/app/settings/api-keys", "https://elevenlabs.io/docs/overview/capabilities/text-to-speech"),
     CUSTOM("OpenAI-compatible", "", "", "",
         "", "https://developers.openai.com/api/docs/guides/text-to-speech"),
@@ -57,7 +57,8 @@ internal data class CloudVoiceConfig(
     }
 
     fun supportsSpeed() = provider == CloudVoiceProvider.OPENAI || provider == CloudVoiceProvider.CUSTOM ||
-        provider == CloudVoiceProvider.ELEVENLABS || provider == CloudVoiceProvider.OPENROUTER && model.startsWith("openai/")
+        provider == CloudVoiceProvider.ELEVENLABS && ElevenLabsVoice.supportsSpeed(model.trim()) ||
+        provider == CloudVoiceProvider.OPENROUTER && model.startsWith("openai/")
     fun supportsInstructions() = provider == CloudVoiceProvider.GEMINI && usesInteractions() ||
         provider == CloudVoiceProvider.OPENAI && model.startsWith("gpt-4o-mini-tts")
     fun usesInteractions() = provider == CloudVoiceProvider.GEMINI && model.startsWith("gemini-3.8-")
@@ -91,7 +92,7 @@ internal object CloudVoiceCatalog {
     fun models(provider: CloudVoiceProvider): List<String> = when(provider) {
         CloudVoiceProvider.OPENAI -> listOf("gpt-4o-mini-tts", "tts-1", "tts-1-hd")
         CloudVoiceProvider.GEMINI -> listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts")
-        CloudVoiceProvider.ELEVENLABS -> listOf("eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v3")
+        CloudVoiceProvider.ELEVENLABS -> ElevenLabsVoice.models
         CloudVoiceProvider.OPENROUTER -> listOf(provider.model)
         CloudVoiceProvider.CUSTOM -> emptyList()
     }

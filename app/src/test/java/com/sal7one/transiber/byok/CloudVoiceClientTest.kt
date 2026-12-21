@@ -53,6 +53,23 @@ class CloudVoiceClientTest {
             assertEquals(1,server.requestCount)
         }
     }
+    @Test fun elevenSpeechUsesProviderHeaderAndRequestedLanguage() {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type", "audio/mpeg").setBody("ID3fixture"))
+            val config = CloudVoiceConfig(CloudVoiceProvider.ELEVENLABS, model = "eleven_v4", voice = "my-voice")
+            val audio = fixture(server).speak(config, "fixture-key", "¿Cómo estás?", "es-ES")
+            assertEquals("mp3", audio.extension)
+            val request = server.takeRequest()
+            assertEquals("/v1/text-to-speech/my-voice?output_format=mp3_44100_128", request.path)
+            assertNull(request.getHeader("Authorization"))
+            assertEquals("fixture-key", request.getHeader("xi-api-key"))
+            val body = org.json.JSONObject(request.body.readUtf8())
+            assertEquals("es", body.getString("language_code"))
+            assertEquals("¿Cómo estás?", body.getString("text"))
+            assertFalse(body.has("voice_settings"))
+        }
+    }
     @Test fun boundJsonAndRedactSuccessfulErrorBody() {
         assumeTrue(ByokPolicy.FEATURE_BYOK)
         MockWebServer().use { server ->

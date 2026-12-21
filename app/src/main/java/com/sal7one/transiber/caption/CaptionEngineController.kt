@@ -655,7 +655,8 @@ class CaptionEngineController(
                             spokenLanguage, config.target.languageTag.takeIf { activeRoute == CaptionTranslationRoute.LIVE_TARGET })
                     com.sal7one.transiber.byok.CloudConfigStore.SttMode.STREAMING_ELEVENLABS ->
                         com.sal7one.transiber.byok.ElevenLabsStreamingClient(
-                            ApiKeyStore.getElevenLabsKey(context).ifBlank { error("ElevenLabs API key missing — add it in cloud settings") }, spokenLanguage)
+                            ApiKeyStore.getElevenLabsKey(context).ifBlank { error("ElevenLabs API key missing — add it in cloud settings") },
+                            spokenLanguage, cloudStore.scribeModel(context))
                     com.sal7one.transiber.byok.CloudConfigStore.SttMode.STREAMING_DEEPGRAM ->
                         com.sal7one.transiber.byok.DeepgramStreamingClient(
                             language = if (spokenLanguage == "auto") "multi" else spokenLanguage,

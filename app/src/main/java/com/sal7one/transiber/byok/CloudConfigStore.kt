@@ -22,7 +22,7 @@ object CloudConfigStore {
     enum class SttMode(val label: String) {
         BATCH("Batch"),
         STREAMING_SONIOX("Streaming · Soniox v6"),
-        STREAMING_ELEVENLABS("Streaming · Scribe v2"),
+        STREAMING_ELEVENLABS("Streaming · ElevenLabs Scribe"),
         STREAMING_DEEPGRAM("Streaming · Deepgram"),
         STREAMING_OPENAI("Streaming · OpenAI"),
         STREAMING_ASSEMBLYAI("Streaming · AssemblyAI"),
@@ -34,6 +34,14 @@ object CloudConfigStore {
 
     fun setSttMode(context: Context, mode: SttMode) {
         prefs(context).edit().putString("stt_mode", mode.name).apply()
+    }
+
+    internal fun scribeModel(context: Context): String =
+        prefs(context).getString("scribe_model", null)?.takeIf { it in ScribeStream.models } ?: ScribeStream.V3
+
+    internal fun setScribeModel(context: Context, model: String) {
+        require(model in ScribeStream.models)
+        prefs(context).edit().putString("scribe_model", model).apply()
     }
 
     enum class Provider(val label: String, val baseUrl: String, val sttModel: String, val ttsModel: String, val ttsVoice: String) {

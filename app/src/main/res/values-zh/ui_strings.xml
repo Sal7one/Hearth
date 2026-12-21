@@ -356,7 +356,7 @@
     <string name="ui_downloads_folder_settings_668bd" formatted="false">"下载与文件夹设置"</string>
     <string name="ui_cloud_provider_connection_49770" formatted="false">"云端服务商与连接"</string>
     <string name="ui_soniox_stt_rt_v5_streaming_cc_and_optional_integrated_translation_7d848" formatted="false">"Soniox stt-rt-v6：流式字幕与可选内置翻译。原文和译文分别保留。"</string>
-    <string name="ui_elevenlabs_scribe_v2_realtime_streaming_cc_with_optional_spoken_l_07f57" formatted="false">"ElevenLabs Scribe v2 Realtime：流式字幕，可指定语言提示。翻译需启用本地引擎；此适配器的自动源语言暂不能用于本地翻译。"</string>
+    <string name="ui_elevenlabs_scribe_v2_realtime_streaming_cc_with_optional_spoken_l_07f57" formatted="false">"音频将持续发送至 ElevenLabs。Scribe v3 Live 可预测说话何时结束，Scribe v2 Realtime 则等待停顿。若需本地翻译，请选择源语言。"</string>
     <string name="ui_batch_uploads_chunks_of_audio_and_returns_one_result_per_2ca0a" formatted="false">"批处理上传音频片段，每次请求返回一个结果。"</string>
     <string name="ui_round_trip_slowest_but_works_with_any_openai_compatible_76f1d" formatted="false">"速度最慢，但兼容任何 OpenAI 格式的接口"</string>
     <string name="ui_endpoint_openai_openrouter_or_groq_via_a_custom_url_c2b8a" formatted="false">"（OpenAI、OpenRouter，或自定义地址的 Groq）。"</string>
@@ -658,7 +658,7 @@
     <string name="ui_offline_build_obtain_files_on_another_device_then_import_locally_cd62f">"离线版：在其他设备获取文件，再本地导入。来源：%1$s"</string>
     <string name="ui_openai_live_speech_translation_d7b5e" formatted="false">"OpenAI · 实时语音与翻译"</string>
     <string name="ui_soniox_v5_speech_translation_6a8ec" formatted="false">"Soniox v6 · 语音与翻译"</string>
-    <string name="ui_scribe_v2_speech_recognition_5c97a" formatted="false">"Scribe v2 · 语音识别"</string>
+    <string name="ui_scribe_v2_speech_recognition_5c97a" formatted="false">"ElevenLabs Scribe · 语音识别"</string>
     <string name="ui_deepgram_speech_recognition_3a549" formatted="false">"Deepgram · 语音识别"</string>
     <string name="ui_assemblyai_speech_recognition_4e78b" formatted="false">"AssemblyAI · 语音识别"</string>
     <string name="ui_openai_compatible_batch_audio_d02f8" formatted="false">"兼容 OpenAI · 批量音频"</string>

@@ -216,6 +216,15 @@ fun SettingsSpeechCloudUi(onStoredChange: (Boolean) -> Unit = {}, onModeChange: 
             { ApiKeyStore.setSonioxKey(context, ""); sonioxStored = false })
     }
     if (currentSttMode == CloudConfigStore.SttMode.STREAMING_ELEVENLABS) {
+        var scribe by remember { mutableStateOf(CloudConfigStore.scribeModel(context)) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, label) in ScribeStream.models) {
+                androidx.compose.material3.FilterChip(selected = scribe == id, onClick = {
+                    CloudConfigStore.setScribeModel(context, id)
+                    scribe = id
+                }, label = { Text(label) })
+            }
+        }
         StreamingKeyField(uiText(UiR.string.ui_elevenlabs_api_key_1b0b7), "https://elevenlabs.io/app/settings/api-keys", elevenStored,
             { ApiKeyStore.setElevenLabsKey(context, it); elevenStored = ApiKeyStore.getElevenLabsKey(context).isNotBlank() },
             { ApiKeyStore.setElevenLabsKey(context, ""); elevenStored = false })

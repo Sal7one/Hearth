@@ -101,6 +101,38 @@ class CloudVoiceProtocolTest {
         assertThrows(IllegalArgumentException::class.java) { c.copy(speed=1.5f).validated() }
         assertThrows(IllegalArgumentException::class.java) { c.copy(voice="").validated() }
     }
+    @Test fun elevenLocalizedSpeechUsesSupportedFieldsForEachModel() {
+        val account = CloudVoiceConfig(CloudVoiceProvider.ELEVENLABS, voice = "my-voice", speed = .8f)
+        assertTrue("eleven_v4" in CloudVoiceCatalog.models(account.provider))
+        val v4 = account.copy(model = "eleven_v4")
+        assertFalse(v4.supportsSpeed())
+        for ((tag, code) in mapOf("es-MX" to "es", "zh-Hans-CN" to "zh", "RU_ru" to "ru", "ar-SA" to "ar")) {
+            val request = CloudVoiceProtocol.speech(v4, "hola", tag)
+            assertEquals("https://api.elevenlabs.io/v1/text-to-speech/my-voice?output_format=mp3_44100_128", request.url)
+            val body = JSONObject(request.body!!)
+            assertEquals("eleven_v4", body.getString("model_id"))
+            assertEquals(code, body.getString("language_code"))
+            assertFalse(body.has("voice_settings"))
+        }
+        val multilingual = account.copy(model = "eleven_multilingual_v2")
+        assertFalse(JSONObject(CloudVoiceProtocol.speech(multilingual, "hola", "es").body!!).has("language_code"))
+        assertFalse(JSONObject(CloudVoiceProtocol.speech(account, "Hola. Hello.", "und").body!!).has("language_code"))
+        assertFalse(JSONObject(CloudVoiceProtocol.speech(CloudVoiceConfig(), "hola", "es").body!!).has("language_code"))
+    }
+    @Test fun elevenRestFiltersWebsocketModelsAndNeedsAnExplicitVoice() {
+        val c = CloudVoiceConfig(CloudVoiceProvider.ELEVENLABS)
+        assertEquals("", c.voice)
+        val raw = """[{"model_id":"eleven_v4","can_do_text_to_speech":true},
+            {"model_id":"eleven_v4_turbo","can_do_text_to_speech":true},
+            {"model_id":"eleven_v3_conversational","can_do_text_to_speech":true}]"""
+        assertEquals(listOf("eleven_v4" to "eleven_v4"), CloudVoiceProtocol.models(c.provider, raw))
+        for (voice in listOf("", "../models", "a?redirect=x", "A B")) {
+            assertThrows(IllegalArgumentException::class.java) { CloudVoiceProtocol.speech(c.copy(voice = voice), "hi") }
+        }
+        for (voice in ElevenLabsVoice.INFINITY_VOICES.values) {
+            assertTrue(CloudVoiceProtocol.speech(c.copy(voice = voice), "hi").url.contains("/$voice?"))
+        }
+    }
     @Test fun compatibleJsonAudioKeepsExistingRootAndNestedForms() {
         val c = CloudVoiceConfig(CloudVoiceProvider.CUSTOM, "https://voice.example/v1", "m", "v")
         for (raw in listOf("""{"data":"AQID","format":"mp3"}""", """{"audio":{"data":"AQID","format":"mp3"}}"""))
