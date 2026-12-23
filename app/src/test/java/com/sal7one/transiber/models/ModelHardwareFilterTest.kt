@@ -45,6 +45,14 @@ class ModelHardwareFilterTest {
         }
     }
 
+    @Test fun cohereQ5VariantSharesItsGpuFilterCardWithQ4() {
+        val q5 = checkNotNull(SpeechArtifactCatalog.find("cohere-transcribe-2.0-q5_k_m"))
+        assertEquals(setOf("vulkan"), speechGpuPaths(q5))
+        val gpu = speechCheckpointGroups(SpeechArtifactCatalog.all, "cohere-v2", "", "", false, emptySet(), ModelHardwareFilter.GPU)
+        val card = gpu.single { group -> group.any { it.id == "cohere-transcribe-2.0-q5_k_m" } }
+        assertEquals(setOf("cohere-transcribe-2.0", "cohere-transcribe-2.0-q5_k_m"), card.map { it.id }.toSet())
+    }
+
     @Test fun speechFilteringComposesWithoutSplittingCheckpointQuantizations() {
         val catalog = SpeechArtifactCatalog.all
         val gpu = speechCheckpointGroups(catalog, "", "", "", false, emptySet(), ModelHardwareFilter.GPU)

@@ -34,6 +34,16 @@ class ModelSourcesTest {
         assertTrue(sources.all { "CPU (default)" in it.installation && "Vulkan" in it.installation })
     }
 
+    @Test fun cohereV2ExposesBothQ5Artifacts() {
+        val sources = ModelSources.speech(CaptionEngineChoice.COHERE_V2)
+        assertTrue(sources.isNotEmpty())
+        val q5 = sources.single { it.id == "cohere-transcribe-2.0-q5_k_m" }
+        assertTrue(q5.label.endsWith("Q5_K_M"))
+        assertEquals(1_660_023_168L, q5.downloadBytes)
+        assertEquals("cohere-transcribe-2.0-q5_k_m", SpeechArtifactCatalog.find(q5.id)!!.id)
+        assertEquals(SpeechProfile.COHERE_TRANSCRIBE_2, SpeechDownloads.find(q5.id)!!.profile)
+    }
+
     @Test fun audarSourceNamesTheCompleteSetWithoutPretendingItIsOneDownload() {
         val source = ModelSources.speech(CaptionEngineChoice.AUDAR).single()
         val artifact = checkNotNull(SpeechArtifactCatalog.find(source.id))

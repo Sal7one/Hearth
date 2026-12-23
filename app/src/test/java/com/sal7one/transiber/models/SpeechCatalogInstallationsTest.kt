@@ -73,6 +73,28 @@ class SpeechCatalogInstallationsTest {
         assertTrue(result.isFailure)
     }
 
+    @Test fun twoPrecisionsOfOneProfileMatchTheirActualDecoderBytes() = withRoot { root ->
+        fun fixture(name: String, bytes: ByteArray): Pair<LocalSpeechModel, SpeechDownload> {
+            val id = "speech-${UUID.randomUUID()}"
+            val directory = File(root, id).apply { mkdirs() }
+            File(directory, name).writeBytes(bytes)
+            File(directory, SpeechModelPackage.MANIFEST).writeText(JSONObject().put("schemaVersion", 1)
+                .put("profile", SpeechProfile.COHERE_TRANSCRIBE_2.id).put("roles", JSONObject().put("model", name))
+                .put("files", JSONArray().put(JSONObject().put("path", name).put("bytes", bytes.size).put("sha256", sha(bytes)))).toString())
+            val model = LocalSpeechModel(id, SpeechProfile.COHERE_TRANSCRIBE_2, directory)
+            val source = SpeechDownload(model.profile, "https://example.org/$name", bytes.size.toLong(), sha(bytes), null,
+                mapOf("model" to name))
+            return model to source
+        }
+        val (q4, q4Source) = fixture("cohere-transcribe-2.0-Q4_K_M.gguf", "GGUFq4 fixture".toByteArray())
+        val (q5, q5Source) = fixture("cohere-transcribe-2.0-Q5_K_M.gguf", "GGUFq5 fixture bytes".toByteArray())
+        val resolver = SpeechCatalogInstallations(root)
+        assertTrue(resolver.matchesPublisher(q4, q4Source))
+        assertFalse(resolver.matchesPublisher(q4, q5Source))
+        assertTrue(resolver.matchesPublisher(q5, q5Source))
+        assertFalse(resolver.matchesPublisher(q5, q4Source))
+    }
+
     @Test fun registryDigestAloneCannotKeepDeletedOrChangedModelInstalled() = withRoot { root ->
         val file = File(root, "whisper.bin").apply { writeText("fixture") }
         val digest = ModelIntegrity.inspect(file).digest

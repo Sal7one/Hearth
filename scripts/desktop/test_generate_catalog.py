@@ -16,6 +16,14 @@ class GgufSpeechCatalogTest(unittest.TestCase):
         self.cards = []
         catalog.cohere_models(self.cards)
 
+    def test_full_cohere_keeps_desktop_q4_pin(self):
+        full, = (card for card in self.cards if card["id"] == "cohere-transcribe-2.0")
+        artifact, = full["artifacts"]
+        self.assertEqual("cohere-transcribe-2.0-Q4_K_M.gguf", artifact["filename"])
+        self.assertEqual(1_404_711_296, artifact["bytes"])
+        self.assertEqual("27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890", artifact["sha256"])
+        self.assertFalse(any(card["id"] == "cohere-transcribe-2.0-q5_k_m" for card in self.cards))
+
     def test_q8_cards_keep_their_own_identity_and_platforms(self):
         catalog.gguf_speech_models(self.cards)
         by_id = {card["id"]: card for card in self.cards}

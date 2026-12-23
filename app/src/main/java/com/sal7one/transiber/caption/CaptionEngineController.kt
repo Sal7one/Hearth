@@ -701,13 +701,14 @@ class CaptionEngineController(
         if (config.effectiveEngine.speechBackend != null) {
             val models = LocalSpeechModels(java.io.File(context.filesDir, "speech-models"))
             val model = models.select(config.effectiveEngine, config.modelId)
+            val installedLabel = model.installedLabel
             val modelOptions = models.list().filter { it.profile.backend == model.profile.backend }
-                .map { ModelOption(it.id, it.profile.label) }
+                .map { ModelOption(it.id, it.installedLabel) }
             val runtime = com.sal7one.common_jni.speech.SpeechRuntime()
-            CaptionDiagnostics.record(context, "${model.profile.label}: probing runtime")
+            CaptionDiagnostics.record(context, "$installedLabel: probing runtime")
             val acceleration = SpeechAccelerationStore.device(context, config.effectiveEngine)
             val availability = runtime.availability(model.profile, acceleration)
-            check(availability.available) { availability.error ?: "${model.profile.label} runtime unavailable" }
+            check(availability.available) { availability.error ?: "$installedLabel runtime unavailable" }
             val tuning = SpeechTuningStore.current(context, model.profile.id)
             // A local CT2 worker can verify and open its own weights while ASR initializes.
             // Keep other providers and large generative translators on the serial startup path.
@@ -725,17 +726,17 @@ class CaptionEngineController(
                     acceleration = acceleration,
                     gpuCacheDirectory = java.io.File(context.cacheDir, "speech-opencl"),
                 ),
-                onStage = { stage -> CaptionDiagnostics.record(context, "${model.profile.label}: $stage") },
+                onStage = { stage -> CaptionDiagnostics.record(context, "$installedLabel: $stage") },
             )
-            CaptionDiagnostics.record(context, "${model.profile.label}: ${session.executionInfo}")
+            CaptionDiagnostics.record(context, "$installedLabel: ${session.executionInfo}")
             val processor = try {
                 check(session.profile == model.profile) { "Speech package profile changed during load" }
                 com.sal7one.common_jni.speech.LiveSpeechProcessor(session, maxQueuedSamples = 48000)
             } catch (e: Throwable) { session.close(); throw e }
             _state.update { it.copy(
-                modelName = model.profile.label,
+                modelName = installedLabel,
                 supportsSpeakerLabels = model.profile == com.sal7one.common_jni.speech.SpeechProfile.COHERE_NEMOTRON_SPEAKERS,
-                engineLabel = model.profile.label + when (acceleration.id) { "vulkan" -> " · Vulkan"; "opencl" -> " · OpenCL"; else -> "" },
+                engineLabel = installedLabel + when (acceleration.id) { "vulkan" -> " · Vulkan"; "opencl" -> " · OpenCL"; else -> "" },
                 availableModels = modelOptions,
             ) }
             return@withContext LoadedCaptionEngine(speech = processor)

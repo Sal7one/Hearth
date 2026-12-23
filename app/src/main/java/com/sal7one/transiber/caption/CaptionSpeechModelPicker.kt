@@ -87,7 +87,7 @@ internal fun CaptionSpeechModelPicker(
     // Blank means the same first installed package selected by the production loader.
     // A nonblank missing ID must never fall back to another checkpoint's name or language.
     val selected = if (modelId.isBlank()) inventory.models.firstOrNull() else inventory.models.firstOrNull { it.id == modelId }
-    fun label(model: LocalSpeechModel) = "${model.profile.label} · ${model.id.takeLast(6)}"
+    fun label(model: LocalSpeechModel) = "${model.installedLabel} · ${model.id.takeLast(6)}"
     Column(Modifier.fillMaxWidth().testTag("caption-speech-model-picker"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(uiText(UiR.string.ui_speech_model_3c5f0), style = MaterialTheme.typography.labelMedium)
         OutlinedButton(onClick = { expanded = !expanded }, enabled = enabled && !inventory.checking && inventory.models.isNotEmpty(),

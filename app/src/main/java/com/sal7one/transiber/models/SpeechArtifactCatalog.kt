@@ -179,7 +179,7 @@ internal object SpeechArtifactCatalog {
             else -> error("No published artifact metadata for ${profile.id}")
         }
         val checkpoint = if (profile == SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8) SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id else profile.id
-        return SpeechArtifact(profile.id, family, checkpoint, info.quantization, info.label, SpeechArtifactKind.PUBLISHER,
+        return SpeechArtifact(artifactId, family, checkpoint, quant ?: info.quantization, label ?: info.label, SpeechArtifactKind.PUBLISHER,
             url, bytes, sha256, info.revision,
             when (profile) {
                 com.sal7one.common_jni.speech.SpeechProfile.TRANSCRIBEPSY_250M_EU_SUB -> "2026-10-14"
