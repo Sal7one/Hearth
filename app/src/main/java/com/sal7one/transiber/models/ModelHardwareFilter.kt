@@ -24,6 +24,10 @@ internal fun speechGpuPaths(artifact: SpeechArtifact): Set<String> =
     if ("arm64-v8a" !in artifact.supportedAbis) emptySet()
     else SpeechAccelerationStore.choices(artifact.engine).filterTo(linkedSetOf()) { it != "cpu" }
 
+/** Card display only: every runtime path, including the default CPU. Filtering keeps using speechGpuPaths. */
+internal fun speechInferencePaths(artifact: SpeechArtifact): List<String> =
+    SpeechAccelerationStore.choices(artifact.engine)
+
 /** GGUF uses the shared translation session; CT2/Marian currently use CPU. */
 internal fun translationGpuPaths(gguf: Boolean): Set<String> =
     if (gguf) TranslationAcceleration.entries.filter { it != TranslationAcceleration.CPU }.mapTo(linkedSetOf()) { it.id }

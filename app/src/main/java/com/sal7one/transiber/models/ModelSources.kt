@@ -44,9 +44,9 @@ internal object ModelSources {
                 " Experimental ARM64 CPU model. $language Captions appear one phrase at a time. For offline import, select the original ${artifact.fileName} file from SPE Labs."
             }
             CaptionEngineChoice.COHERE_V2 -> if (artifact.components != null) {
-                " Choose one of 14 spoken languages. The Nemotron 3 option adds up to eight numbered speakers."
+                " Choose one of 14 spoken languages. Runs on CPU (default) or explicit ARM64 Vulkan; phone speed unverified. The Nemotron 3 option adds up to eight numbered speakers."
             } else {
-                " Choose one of 14 spoken languages. Nano Q4_K_M is the smaller download. For offline import, select the original ${artifact.fileName} file."
+                " Choose one of 14 spoken languages. Nano Q4_K_M is the smaller download. Runs on CPU (default) or explicit ARM64 Vulkan; phone speed unverified. For offline import, select the original ${artifact.fileName} file."
             }
             CaptionEngineChoice.FUNASR_MLT -> " Multilingual utterance finals including Arabic/English, with ITN enabled. CPU or explicit ARM64 Vulkan; phone speed unverified."
             CaptionEngineChoice.VOXTRAL -> " No recognition language hint; a chosen source labels text for translation. Auto keeps the source unknown. Bounded windowed partials in this adapter; the native partial path reprocesses accumulated audio. CPU or explicit ARM64 Vulkan; phone speed and Arabic quant parity unverified."

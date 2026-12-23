@@ -7,4 +7,6 @@
     <string name="model_hardware_paths">مسارات GPU: %1$s</string>
     <string name="model_hardware_gpu_hint">تتطلب مسارات GPU معمارية ARM ‏64 بت وتعريفًا متوافقًا. يُتحقق من تشغيل النموذج عند البدء؛ التصفية لا تغيّر إعدادات المعالجة.</string>
     <string name="model_hardware_cpu_hint">لا تملك هذه المحركات حاليًا مسار GPU في Hearth. يمكن أيضًا تشغيل النماذج الداعمة لـ GPU على CPU.</string>
+    <string name="model_inference_paths">مسارات التشغيل: %1$s</string>
+    <string name="model_inference_path_default">الافتراضي</string>
 </resources>

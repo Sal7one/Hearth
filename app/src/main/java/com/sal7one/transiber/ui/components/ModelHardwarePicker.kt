@@ -29,6 +29,23 @@ internal fun ModelHardwarePicker(filter: ModelHardwareFilter, onChange: (String)
     }
 }
 
+/** Model-card inference paths across all engines; CPU is always listed because it is the default. */
+@Composable
+internal fun ModelInferencePaths(paths: List<String>) {
+    if (paths.isEmpty()) return
+    val text = rememberUiText()
+    val rendered = paths.joinToString(" · ") { path ->
+        val name = text(when (path) {
+            "cpu" -> R.string.translation_acceleration_cpu
+            "vulkan" -> R.string.translation_acceleration_vulkan
+            "opencl" -> R.string.translation_acceleration_opencl
+            else -> R.string.translation_acceleration_cpu
+        })
+        if (path == "cpu") "$name (${text(R.string.model_inference_path_default)})" else name
+    }
+    Text(text(R.string.model_inference_paths, rendered), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+}
+
 @Composable
 internal fun ModelGpuPaths(paths: Set<String>) {
     if (paths.isEmpty()) return
