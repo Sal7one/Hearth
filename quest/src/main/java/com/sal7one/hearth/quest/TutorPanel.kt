@@ -70,6 +70,7 @@ private val snow = Color(0xFFF6FAFF)
     requestMicrophone: () -> Unit,
     conversation: TutorConversation? = null,
     sessionEpoch: Int = 0,
+    onMood: (PipMood) -> Unit = {},
 ) = key(language, conversation) {
     val context = LocalContext.current
     val mic = remember(context) { TutorMic(context) }
@@ -98,6 +99,14 @@ private val snow = Color(0xFFF6FAFF)
     }
 
     DisposableEffect(sessionEpoch, voice) { onDispose { interrupt() } }
+    val mood = when {
+        mic.listening -> PipMood.Listen
+        busy -> PipMood.Think
+        complete -> PipMood.Happy
+        else -> PipMood.Idle
+    }
+    SideEffect { onMood(mood) }
+    DisposableEffect(Unit) { onDispose { onMood(PipMood.Idle) } }
     LaunchedEffect(turn, scene) { scroll.scrollTo(0) }
 
     fun begin(next: TutorScene) {

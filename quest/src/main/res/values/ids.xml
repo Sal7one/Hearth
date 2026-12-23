@@ -5,4 +5,5 @@
     <item type="id" name="seat_one" />
     <item type="id" name="seat_two" />
     <item type="id" name="seat_three" />
+    <item type="id" name="lantern_panel" />
 </resources>

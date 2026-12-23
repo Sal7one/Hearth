@@ -1,6 +1,6 @@
 # Quest 3 interaction brief
 
-The [Quest 0.5.0 development build](../../../quest/README.md) includes continuous
+The [Quest 0.6.0 development build](../../../quest/README.md) includes continuous
 English subtitles with local translation, single-face placement and optional
 hands-free Start and Stop. Quest + adds OpenAI, OpenRouter and ElevenLabs
 speech recognition and reading voices. Four optional text translators share the Android protocols. Both

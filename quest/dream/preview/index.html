@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hearth dream preview</title>
+<style>html,body{margin:0;height:100%;background:#0b0c1c;overflow:hidden;font:500 16px/1.4 system-ui,sans-serif;color:#f6faff}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav{position:fixed;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;opacity:0;transition:opacity .6s}
+.ready nav{opacity:1}button{font:inherit;color:inherit;background:#101827d9;border:1px solid #ffffff2e;border-radius:99px;padding:12px 20px;cursor:pointer}
+button:hover{background:#1d2a40}button:focus-visible{outline:3px solid #94efdc;outline-offset:2px}#word{background:#94efdc;color:#101827;border-color:transparent}#word:hover{background:#b4f6e8}
+p{position:fixed;left:24px;top:20px;margin:0;font-size:14px;color:#dfe6f5;text-shadow:0 1px 6px #0009}.shot nav,.shot p{display:none}</style>
+<canvas aria-label="Hearth dream island, drag to look around"></canvas><p>Desktop preview of the headset scene. Drag to look around.</p>
+<nav><button id="room">Back to my room</button><button id="word">Learn a word</button></nav>
+<script>if(new URLSearchParams(location.search).has('t'))document.body.classList.add('shot')</script><!--ASSETS--><!--APP--></html>

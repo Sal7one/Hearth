@@ -34,6 +34,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private lateinit var mruk: MRUKFeature
     private var room: RoomPlacement? = null
     private var scanner: RoomScanner? = null
+    private var dream: DreamWorld? = null
     private var pendingScan: Boolean? = null
     private var resumed = false
     private var vrPaused = false
@@ -42,6 +43,8 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private var pinRequest: String? = null
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
+        // Cool down properly before drawing a whole world again, or it would open and close at the edge.
+        desk.hot = level >= PowerManager.THERMAL_STATUS_SEVERE || (desk.hot && level >= PowerManager.THERMAL_STATUS_MODERATE)
         if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.live.active) {
             desk.live.stop("Live stopped while the headset cools.")
         } else if (level >= PowerManager.THERMAL_STATUS_SEVERE && desk.followFace) {
@@ -67,6 +70,12 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
             rememberLines = { prefs.edit().putString("caption.lines", it.name).apply() },
             initialFaceFollow = prefs.getBoolean("live.follow", true),
             rememberFaceFollow = { prefs.edit().putBoolean("live.follow", it).apply() },
+            initialDream = prefs.getBoolean("dream.open", true),
+            rememberDream = { prefs.edit().putBoolean("dream.open", it).apply() },
+            initialMusic = prefs.getBoolean("dream.music", true),
+            rememberMusic = { prefs.edit().putBoolean("dream.music", it).apply() },
+            readLanterns = { code -> prefs.getString("dream.lanterns.$code", "").orEmpty().lines().filter(String::isNotBlank) },
+            rememberLanterns = { code, ids -> prefs.edit().putString("dream.lanterns.$code", ids.joinToString("\n")).apply() },
         )
     }
 
@@ -91,6 +100,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         scope.launch {
             val store = withContext(Dispatchers.IO) { runCatching { WordCards(applicationContext) }.getOrNull() }
             desk.store = store
+            desk.gatherSky()
             if (store == null) desk.status = "Could not open your word cards."
             restorePlacement()
         }
@@ -113,10 +123,21 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         room?.onEstimate = { index ->
             if (desk.people.listening && desk.people.manual == null && index in desk.people.placed) desk.people.estimate = index
         }
+        openDream()
         recenter(desk.distance)
         lock(desk.locked)
         restorePlacement()
     }
+
+    private fun openDream() {
+        dream?.close()
+        dream = DreamWorld(this, R.id.lantern_panel,
+            wish = { desk.dreamWish().let { if (present) it else it.copy(music = false) } },
+            onLantern = { id -> runOnUiThread { desk.openLantern(id) } },
+            onLabelHidden = { runOnUiThread { desk.closeLantern() } },
+        ) { message -> runOnUiThread { desk.status = message } }
+    }
+    override fun reopenDream() { if (dream?.broken == true) openDream() }
 
     private fun restorePlacement() {
         val placement = room ?: return
@@ -131,6 +152,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         panel(R.id.caption_panel, PanelKind.Desk) { HearthPanel(desk) },
         panel(R.id.face_panel, PanelKind.Face) { FaceSubtitle(desk) },
         panel(R.id.word_panel, PanelKind.Word) { WordPanel(desk) },
+        panel(R.id.lantern_panel, PanelKind.Word) { LanternLabel(desk) },
         panel(R.id.seat_one, PanelKind.Face) { SeatSubtitle(desk, 0) },
         panel(R.id.seat_two, PanelKind.Face) { SeatSubtitle(desk, 1) },
         panel(R.id.seat_three, PanelKind.Face) { SeatSubtitle(desk, 2) },
@@ -158,7 +180,10 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     override fun showSeats(visible: Boolean) { room?.showSeats(visible) }
     override fun clearSeats() { room?.clearSeats() }
     override fun speechWindow(speaking: Boolean) { room?.speechWindow(speaking) }
-    override fun recenter(distance: Float) { room?.recenter(distance) }
+    override fun recenter(distance: Float) {
+        room?.recenter(distance)
+        dream?.recenter()
+    }
     override fun lock(locked: Boolean) { room?.pinCaptions(locked) }
     override fun place(id: String) { room?.placeLabel(id) }
     override fun hide() { pinRequest = null; room?.hideLabel() }
@@ -274,6 +299,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     private fun suspendPlayback() {
         desk.suspendSession()
+        dream?.rest()
     }
 
     override fun onResume() {
@@ -318,6 +344,8 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onSpatialShutdown() {
         desk.live.stop()
+        dream?.close()
+        dream = null
         scanner?.close()
         scanner = null
         desk.scanState = RoomScanState()

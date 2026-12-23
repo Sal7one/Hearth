@@ -2,17 +2,19 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    id("com.meta.spatial.plugin") version "0.15.0"
 }
 
 android {
     namespace = "com.sal7one.hearth.quest"
     compileSdk = 36
+    ndkVersion = "27.0.12077973" // glslc for the dream shaders
     defaultConfig {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "services"
@@ -44,6 +46,16 @@ android {
         }
     }
 }
+
+// Every dream material names its shader in the glTF extras. Sources live beside the Kotlin.
+spatial {
+    allowUsageDataCollection.set(false)
+    shaders { sources.add(project.layout.projectDirectory.dir("src/shaders")) }
+}
+// The plugin looks for the SDK in debugCompileClasspath, which a project with flavors does not have.
+val spatialVersion = "0.15.0"
+val spatialArchive = configurations.detachedConfiguration(dependencies.create("com.meta.spatial:meta-spatial-sdk:$spatialVersion@aar"))
+tasks.named<com.meta.spatial.plugin.shaders.FindLibraryTask>("findLibraryTask") { resolvedClasspathFiles.from(spatialArchive) }
 
 val demoAssets by tasks.registering(Sync::class) {
     from(rootProject.file("docs/handoff/quest-3/session.jsonl"))
@@ -80,9 +92,8 @@ dependencies {
     "connectedImplementation"(libs.okhttp)
     implementation(project(":hearth-core"))
     implementation(project(":common-jni"))
-    val spatial = "0.15.0"
     for (suffix in listOf("", "-toolkit", "-vr", "-compose", "-mruk")) {
-        implementation("com.meta.spatial:meta-spatial-sdk$suffix:$spatial")
+        implementation("com.meta.spatial:meta-spatial-sdk$suffix:$spatialVersion")
     }
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

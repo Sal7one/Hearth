@@ -1,4 +1,4 @@
-# Hearth Quest 0.5.0
+# Hearth Quest
 
 A standalone ARM64 learning app for Quest 3 and 3S. Spanish is the default.
 The globe switches to Mandarin Chinese with simplified text and pinyin,
@@ -7,21 +7,63 @@ your choice.
 
 ## Download for Quest 3 and 3S
 
-The [0.5.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.5.0) includes
+The [0.6.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.6.0) includes
 two debug-signed APKs for sideloading. Both bundle Vosk and SMaLL-100,
 start offline and await headset testing.
 
 | Edition | Download |
 | --- | --- |
-| **Hearth Quest +** · local and optional cloud services | [Quest + APK · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-connected-debug.apk) |
-| **Hearth Quest Offline** · no internet permission | [Offline APK · 556 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/hearth-quest-0.5.0-offline-debug.apk) |
+| **Hearth Quest +** · local and optional cloud services | [Quest + APK · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-connected-debug.apk) |
+| **Hearth Quest Offline** · no internet permission | [Offline APK · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-offline-debug.apk) |
 
-[USB setup and installation](#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/SHA256SUMS) · [Model notices](https://github.com/Sal7one/Hearth/releases/download/quest-v0.5.0/MODEL-NOTICES.txt)
+[USB setup and installation](#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/SHA256SUMS) · [Model notices](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/MODEL-NOTICES.txt)
 
 The [interactive café simulator](showcase/README.md) runs in a browser.
 Its 3D café, family, scan sweep, day and night lighting and narrated tour
 are simulations. **Quest UI** in the simulator shows the actual Compose
 components rendered with sample data on the development machine.
+
+## The dream
+
+![A floating island at dusk: Pip the fox beside a hearth fire, word lanterns, a moon and a sky whale](dream/preview.jpg)
+
+*Rendered in the desktop preview. Not a headset capture.*
+
+Hearth opens into a floating island at dusk that grows out of your own
+floor: a hearth fire, a blossom tree, a cottage, islands over a sea of
+clouds and a whale that swims past every four minutes.
+
+- **Every word you learn becomes a lantern.** Answer correctly in **Game** or
+  mark a card as known and a new one rises from the fire. Point at a lantern
+  and select it to see the word and hear it. Each language keeps its own sky
+  of up to 40 lanterns on the headset. A network voice never plays by itself.
+- **Pip sits beside you** and listens, thinks, talks and cheers along with
+  the tutor. In your own room he visits on the **Tutor** page.
+- **Your room comes back when you need it.** The dream melts away on the
+  **Listen** page and while scanning, seating people or using a marked item,
+  and at severe heat. It returns afterwards.
+- The moon button in the footer switches between the dream and your room.
+  **Settings → Surroundings** also turns the music and sounds off. All of it
+  goes silent while a microphone is open.
+- If the scenery cannot load, the panel says so and you stay in your room.
+
+Stand up and move with care: you cannot see furniture inside the dream.
+Horizon OS still shows your boundary.
+
+Models, light and sound are made by the scripts in [`dream`](dream). Nothing
+is downloaded, and nothing is sampled from other works. To rebuild with
+Blender 5.2, run these from the repository root:
+
+```powershell
+blender -b --factory-startup --python quest/dream/build_world.py
+blender -b --factory-startup --python quest/dream/build_things.py
+blender -b --factory-startup --python quest/dream/build_pip.py
+python quest/dream/sound.py
+```
+
+`quest/dream/preview` renders the same models with the same shader code in a
+desktop browser. It is a preview and not a headset capture. Its room is a
+stand-in. Comfort, frame rate and heat still need headset testing.
 
 ## Live English to Spanish
 
@@ -133,8 +175,8 @@ Run the command for your edition, then open Hearth Quest from **Unknown Sources*
 
 | Edition | Install command |
 | --- | --- |
-| Quest + | `adb install -r hearth-quest-0.5.0-connected-debug.apk` |
-| Offline | `adb install -r hearth-quest-0.5.0-offline-debug.apk` |
+| Quest + | `adb install -r hearth-quest-0.6.0-connected-debug.apk` |
+| Offline | `adb install -r hearth-quest-0.6.0-offline-debug.apk` |
 
 If you have the source checkout, you can also use the Windows helper.
 From the Hearth root, the first command checks ADB and the authorized
@@ -147,7 +189,7 @@ app data, and leaves camera and microphone consent to the wearer.
 .\quest\tools\quest-live.ps1 -Install -Edition connected
 ```
 
-The helper expects the prepared APK and SHA256SUMS in `build/quest-0.5.0`.
+The helper expects the prepared APK and SHA256SUMS in `build/quest-0.6.0`.
 For a fresh Gradle checkout, use `adb devices -l` and install the build
 output with `adb -s SERIAL install -r PATH_TO_APK` instead. Disconnect the
 cable after setup. Local translation and speech run on the headset.
@@ -300,6 +342,10 @@ network adapter. The file importer is independent of both.
 
 ## Checks on a connected headset
 
+- Enter the dream and look all the way round. Check that text on the main
+  panel stays readable, that Pip faces you, and that the frame rate holds
+  while a lantern rises. Open **Listen** and confirm your room returns and
+  the music stops. Pause, remove the headset, recenter and come back.
 - Turn on **Head aim**, then restart the app. Verify the mic stays off on
   launch. Check aiming at all three desk sizes, looking away mid-hold,
   moving the panel, an interrupted permission prompt and headset removal.

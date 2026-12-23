@@ -30,8 +30,8 @@ if ($LASTEXITCODE -or $model -notmatch '^(Meta )?Quest 3S?$') { throw 'Expected 
 Write-Output "$model is authorized on this PC."
 if (!$Install) { return }
 
-$drop = Join-Path $PSScriptRoot '..\..\build\quest-0.5.0'
-$name = "hearth-quest-0.5.0-$Edition-debug.apk"
+$drop = Join-Path $PSScriptRoot '..\..\build\quest-0.6.0'
+$name = "hearth-quest-0.6.0-$Edition-debug.apk"
 $apk = Join-Path $drop $name
 $digest = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
 if ((Get-Content -LiteralPath (Join-Path $drop 'SHA256SUMS')) -notcontains "$digest  $name") {

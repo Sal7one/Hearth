@@ -1,5 +1,6 @@
 package com.sal7one.hearth.quest
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +35,8 @@ internal interface RoomControls {
     fun clearSeats() {}
     fun showSeats(visible: Boolean) {}
     fun speechWindow(speaking: Boolean) {}
+    /** Build the dream again after it failed to load. */
+    fun reopenDream() {}
 }
 
 internal enum class Page { Room, Listen, Game, Tutor, Label, Review }
@@ -58,6 +61,12 @@ internal class QuestDesk(
     private val rememberLines: (Lines) -> Unit = {},
     initialFaceFollow: Boolean = true,
     private val rememberFaceFollow: (Boolean) -> Unit = {},
+    initialDream: Boolean = true,
+    private val rememberDream: (Boolean) -> Unit = {},
+    initialMusic: Boolean = true,
+    private val rememberMusic: (Boolean) -> Unit = {},
+    private val readLanterns: (language: String) -> List<String> = { emptyList() },
+    private val rememberLanterns: (language: String, ids: List<String>) -> Unit = { _, _ -> },
 ) {
     var store by mutableStateOf<WordCards?>(null)
     var status by mutableStateOf("")
@@ -119,6 +128,74 @@ internal class QuestDesk(
     var translating by mutableStateOf(false)
         private set
 
+    var dream by mutableStateOf(initialDream)
+        private set
+    var music by mutableStateOf(initialMusic)
+        private set
+    var hot by mutableStateOf(false)
+    var tutorMood by mutableStateOf(PipMood.Idle)
+    var sky by mutableStateOf(Sky())
+        private set
+    var lantern by mutableStateOf<WordCard?>(null)
+        private set
+    private var cheerUntil = 0L
+
+    fun switchDream() {
+        dream = !dream
+        rememberDream(dream)
+        if (dream) room.reopenDream()
+        status = when {
+            !dream -> "Back in your room."
+            hot -> "The dream opens once the headset cools."
+            else -> "Drifting off… Live, scanning and marked items bring your room back."
+        }
+    }
+
+    fun switchMusic() {
+        music = !music
+        rememberMusic(music)
+    }
+
+    /** Words already known light the sky before anything new is learned. */
+    fun gatherSky() {
+        val cards = store?.cards?.value.orEmpty().filter { it.targetLanguage == language }
+        val kept = readLanterns(language).filter { id ->
+            cards.any { it.id == id } || RoomWords.byId(id)?.targetLanguage == language
+        }
+        sky = sky.copy(lanterns = (cards.filter { it.knownCount > 0 }.map { it.id } + kept).distinct().takeLast(Sky.MAX))
+    }
+
+    private fun celebrate(card: WordCard) {
+        if (card.targetLanguage != language) return
+        sky = sky.learn(card.id)
+        cheerUntil = SystemClock.elapsedRealtime() + 2_000
+        rememberLanterns(language, sky.lanterns)
+    }
+
+    fun openLantern(id: String) {
+        val card = store?.cards?.value?.find { it.id == id } ?: RoomWords.byId(id) ?: return
+        lantern = card
+        // A stray pointer ray must never start a paid voice. The label keeps its own button.
+        if (voice.network == null && tutorMood != PipMood.Listen) voice.speak(card.translation, card.targetLanguage)
+    }
+
+    fun closeLantern() { lantern = null }
+
+    fun dreamWish(): DreamWish {
+        val real = roomNeeded(page, live.active, page == Page.Room && showPeople && overlay == null, scanState.busy, placedId != null)
+        val speaking = voice.playing.value
+        return DreamWish(
+            open = dream && !hot && !real,
+            pipVisits = page == Page.Tutor && !hot,
+            mood = pipMood(tutorMood, speaking, SystemClock.elapsedRealtime() < cheerUntil),
+            music = music,
+            silent = live.active || people.listening || tutorMood == PipMood.Listen,
+            hushed = speaking,
+            lanterns = sky.lanterns,
+            sparks = sky.sparks,
+        )
+    }
+
     val challenge get() = feedback?.card ?: round?.current?.card
 
     fun toggleHeadAim() {
@@ -179,6 +256,8 @@ internal class QuestDesk(
         hide()
         language = code
         rememberLanguage(code)
+        lantern = null
+        gatherSky()
         feedback = null
         round = null
         revealed = false
@@ -245,6 +324,7 @@ internal class QuestDesk(
         write({ answer(game, choice) }) {
             feedback = if (it.answered == game.answered + 1) Feedback(card, card.translation == choice) else null
             round = it
+            if (feedback?.right == true) celebrate(card)
         }
     }
 
@@ -293,6 +373,7 @@ internal class QuestDesk(
     fun grade(card: WordCard, known: Boolean) {
         voice.stop()
         write({ review(card.id, known) }) {
+            if (known) celebrate(card)
             revealed = false
             confirmDelete = false
             status = if (known) "Marked as known." else "Keep practising."
@@ -307,6 +388,7 @@ internal class QuestDesk(
             if (placedId == card.id) placedId = null
             if (editing == card.id) fill(null)
             invalidateGame()
+            gatherSky()
             revealed = false
             confirmDelete = false
             status = "Card removed."
@@ -329,6 +411,7 @@ internal class QuestDesk(
             hide()
             invalidateGame()
             switchLanguage(deck.language)
+            gatherSky()
             open(Page.Review)
             status = "Anki · $count ${if (count == 1) "note" else "notes"} in $target. Local cards kept."
         }

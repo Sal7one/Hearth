@@ -1,0 +1,4 @@
+preview/dist/
+.world.npz
+.noise.png
+__pycache__/

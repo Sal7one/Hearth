@@ -67,6 +67,7 @@ class QuestPanelTest {
         val showWord = mutableStateOf(false)
         val showFace = mutableStateOf(false)
         val showSeat = mutableStateOf(false)
+        val showLantern = mutableStateOf(false)
         val showLiveFace = mutableStateOf(false)
         var tracking = false
         var accessChecks = 0
@@ -104,7 +105,8 @@ class QuestPanelTest {
         desk.store = WordCards(activity)
         try {
             ui.setContent {
-                if (showSeat.value) Box(Modifier.size(560.dp, 170.dp)) { SeatSubtitle(desk, 0) }
+                if (showLantern.value) Box(Modifier.size(440.dp, 240.dp)) { LanternLabel(desk) }
+                else if (showSeat.value) Box(Modifier.size(560.dp, 170.dp)) { SeatSubtitle(desk, 0) }
                 else if (showFace.value) Box(Modifier.size(560.dp, 170.dp)) { FaceSubtitle(desk) }
                 else if (showWord.value) Box(Modifier.size(440.dp, 240.dp)) { WordPanel(desk) }
                 else Box(Modifier.size(1024.dp, 592.dp).alpha(if (showLiveFace.value) 0f else 1f)) { HearthPanel(desk) }
@@ -112,6 +114,16 @@ class QuestPanelTest {
             }
             fun tap(label: String) = ui.onNodeWithText(label).assertIsDisplayed().performClick()
             capture("scan-empty")
+            assertEquals(true, desk.dreamWish().open)
+            ui.onNodeWithContentDescription("Return to my room").performClick()
+            assertEquals(false, desk.dreamWish().open)
+            ui.onNodeWithContentDescription("Enter the dream").performClick()
+            ui.runOnIdle { desk.scanState = RoomScanState(busy = true) }
+            assertEquals(false, desk.dreamWish().open)
+            ui.runOnIdle { desk.scanState = RoomScanState(); desk.hot = true }
+            assertEquals(false, desk.dreamWish().open)
+            ui.runOnIdle { desk.hot = false }
+            assertEquals(true, desk.dreamWish().open)
             tap("Listen")
             ui.onNodeWithText("Start live").assertIsDisplayed()
             if (System.getProperty("hearth.live.models") == "true") {
@@ -312,10 +324,16 @@ class QuestPanelTest {
             ui.onNodeWithText(question.card.translation).assertDoesNotExist()
             capture("challenge", 440, 240)
             ui.runOnIdle { showWord.value = false }
+            assertEquals(false, desk.dreamWish().open) // the marked item is in the real room
             tap(question.card.translation)
             ui.waitUntil(5_000) { desk.feedback != null && !desk.busy }
             assertEquals(1, desk.round!!.correct)
             capture("answer")
+            assertEquals(Sky(listOf(question.card.id), 1), desk.sky)
+            ui.runOnIdle { desk.openLantern(question.card.id); desk.voice.stop(); showLantern.value = true }
+            ui.onNodeWithText(question.card.translation).assertIsDisplayed()
+            capture("lantern", 440, 240)
+            ui.runOnIdle { desk.closeLantern(); showLantern.value = false }
             tap("Next word")
             repeat(4) {
                 tap(desk.round!!.current!!.card.translation)
@@ -331,6 +349,7 @@ class QuestPanelTest {
             tap("Chinese")
             ui.waitForIdle()
             assertEquals("zh", desk.language)
+            assertEquals(emptyList<String>(), desk.sky.lanterns) // each language has its own sky
             ui.waitUntil(5_000) { desk.round?.language == "zh" && !desk.busy }
             capture("game-zh")
             tap("Label")

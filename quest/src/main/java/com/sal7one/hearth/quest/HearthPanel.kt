@@ -167,7 +167,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                         null -> when (desk.page) {
                             Page.Room -> RoomPanel(desk)
                             Page.Game -> GamePanel(desk, speaking)
-                            Page.Tutor -> TutorPanel(desk.language, desk.voice, desk.room::requestMic, desk.conversation, desk.sessionEpoch)
+                            Page.Tutor -> TutorPanel(desk.language, desk.voice, desk.room::requestMic, desk.conversation, desk.sessionEpoch) { desk.tutorMood = it }
                             Page.Label -> if (desk.showLibrary) Library(desk, cards) else Editor(desk)
                             Page.Review -> Review(desk, cards, speaking)
                             Page.Listen -> Listen(desk, playback)
@@ -249,6 +249,8 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                         Icon(Icons.Rounded.LocalFireDepartment, null, tint = Apricot, modifier = Modifier.size(27.dp))
                         Tag(if (streak == 0) "Start a streak" else "$streak day streak", Apricot)
                     } else if (desk.overlay == null) {
+                        Action(if (desk.dream) "Return to my room" else "Enter the dream", Icons.Rounded.Bedtime,
+                            selected = desk.dream, compact = true) { desk.switchDream() }
                         Action("Plugins", Icons.Rounded.Extension, quiet = true, enabled = !desk.busy) { desk.show(Overlay.Plugins) }
                     } else Spacer(Modifier.height(56.dp))
                 }
@@ -352,6 +354,13 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 desk.distance = meters
                 desk.room.recenter(meters)
             }
+        }
+        Bar {
+            Tag("Surroundings")
+            Space()
+            Action("Music", if (desk.music) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, selected = desk.music) { desk.switchMusic() }
+            Action("My room", selected = !desk.dream) { if (desk.dream) desk.switchDream() }
+            Action("Dream", Icons.Rounded.Bedtime, selected = desk.dream) { if (!desk.dream) desk.switchDream() }
         }
         Bar {
             Action("High contrast", Icons.Rounded.Contrast, selected = desk.contrast) { desk.contrast = !desk.contrast }
@@ -479,6 +488,24 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                 Action("Move", Icons.Rounded.OpenWith, compact = true) { desk.place(card) }
                 Action("Detach", Icons.Rounded.Close, compact = true) { desk.detach() }
             }
+        }
+    }
+}
+
+/** Shown beside a lantern for a few seconds after it is tapped. */
+@Composable internal fun LanternLabel(desk: QuestDesk) {
+    val card = desk.lantern ?: return
+    val speaking by desk.voice.playing.collectAsState()
+    MaterialTheme(colorScheme = theme) {
+        Column(Modifier.fillMaxSize().glass(28, Apricot, desk.contrast).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center) {
+                Words(card.translation, card.targetLanguage == "ar", 38, 10, Apricot)
+                if (card.pinyin.isNotEmpty()) Words(card.pinyin, false, 19, 4, White)
+                Words(card.term, false, 23, 8, BlueGrey)
+            }
+            Pronounce(desk, card, speaking)
         }
     }
 }
