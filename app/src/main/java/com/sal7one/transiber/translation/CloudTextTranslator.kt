@@ -16,7 +16,7 @@ internal class TranslationHttpTransport(
     private val enabled: Boolean = ByokPolicy.FEATURE_BYOK,
     private val client: OkHttpClient = sharedClient,
 ) : AutoCloseable {
-    private class HttpFailure(val status: Int) : IllegalStateException(httpFailure(status))
+    internal class HttpFailure(val status: Int) : IllegalStateException(httpFailure(status))
     private val calls = mutableSetOf<Call>()
     private var closed = false
     suspend fun execute(request: Request, secret: String = ""): String = suspendCancellableCoroutine { continuation ->
@@ -72,6 +72,8 @@ internal class CloudTextTranslator(
     private val connection: CloudTranslationConnection,
     private val languages: CloudTranslationLanguages,
     private val transport: TranslationHttpTransport = TranslationHttpTransport(),
+    /** Shared process-wide: a spent quota belongs to the provider, not to one connection. */
+    private val cooldown: TranslationRateLimitCooldown = SharedTranslationRateLimitCooldown,
 ) : NetworkCaptionTranslator {
     init { check(ByokPolicy.FEATURE_BYOK) { "Cloud translation is unavailable in the offline build." } }
     override val id: String get() = connection.provider.label
@@ -99,11 +101,24 @@ internal class CloudTextTranslator(
         }
     }
 
+    /**
+     * One request, one surfaced failure. When the provider answers in the rate-limit family
+     * it enters a cooldown and the caller gets the fixed short message; further requests
+     * fail immediately (no network) until the cooldown expires or a translation succeeds.
+     */
     suspend fun translateTexts(texts: List<String>, direction: TranslationDirection): List<String> {
+        val provider = connection.provider
+        if (cooldown.remainingMs(provider) > 0) throw TranslationHttpTransport.HttpFailure(cooldown.lastCode(provider))
         val request = CloudTranslationProtocol.translateTextRequest(connection, texts, direction.source, direction.target, languages)
-        val raw = transport.execute(request, connection.key)
-        val translated = CloudTranslationProtocol.parseTranslationTexts(connection.provider, raw, texts.size)
-        return if (connection.provider == TextTranslationProvider.GOOGLE) translated.map {
+        val raw = try {
+            transport.execute(request, connection.key)
+        } catch (e: TranslationHttpTransport.HttpFailure) {
+            if (e.status in RATE_LIMITED_STATUS) cooldown.rateLimited(provider, e.status)
+            throw e
+        }
+        val translated = CloudTranslationProtocol.parseTranslationTexts(provider, raw, texts.size)
+        cooldown.success(provider)
+        return if (provider == TextTranslationProvider.GOOGLE) translated.map {
             androidx.core.text.HtmlCompat.fromHtml(it, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
         } else translated
     }

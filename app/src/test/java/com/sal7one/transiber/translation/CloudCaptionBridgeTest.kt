@@ -46,4 +46,30 @@ class CloudCaptionBridgeTest {
         try { assertTrue(bridge.offer(91,"Где станция?","ru"));assertEquals(91L to "أين المحطة؟",withTimeout(5000){output.await()}) }
         finally {bridge.close();bridge.awaitClosed()}
     }
+
+    /** The bridge is the layer every caption passes through, so dedupe lives there. */
+    @Test fun consecutiveIdenticalFailuresPublishOneNotice() = runBlocking {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        val client=OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(302).message("Found")
+                .body("<html><body>quota exhausted</body></html>".toResponseBody()).build()
+        }.build()
+        val notices=mutableListOf<String?>()
+        val translator=CloudTextTranslator(
+            CloudTranslationConnection(TextTranslationProvider.DEEPL,TextTranslationProvider.DEEPL.defaultEndpoint,"test-key"),
+            CloudTranslationLanguages(mapOf("ru" to "RU"),mapOf("ar" to "AR")),TranslationHttpTransport(true,client),
+            TranslationRateLimitCooldown())
+        val bridge=CaptionTranslationBridge(this,"ar",open={translator},
+            result={_,_,_->fail("no translation expected")},
+            notice={message->synchronized(notices){notices+=message}})
+        try {
+            assertTrue(bridge.offer(1,"Где станция?","ru"))
+            assertTrue(bridge.offer(2,"Где выход?","ru"))
+            withTimeout(5_000){while(bridge.hasPendingWork)delay(10)}
+            val published=synchronized(notices){notices.filterNotNull()}
+            assertEquals("a repeated identical failure must notify once: $published",1,published.size)
+            assertTrue("keeps the short status message: $published",published.single().contains("302"))
+            assertFalse("never echoes the provider body",published.single().contains("<"))
+        } finally {bridge.close();bridge.awaitClosed()}
+    }
 }
