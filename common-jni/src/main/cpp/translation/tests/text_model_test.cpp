@@ -19,8 +19,7 @@ namespace {
 llama_vocab vocab;
 int poolsCreated, poolsFreed, contextsAlive, modelsAlive, attaches, detaches;
 int clears, trims, specialTokenizations, contentTokenizations, decodedTokens;
-int swa = 0, saves, restores;
-bool failRestore = false;
+int swa = 0;
 bool failPool = false, failDecode = false, canTrim = true, endless = false;
 std::string architecture = "hunyuan-dense";
 constexpr const char* assistantMarker = "<｜hy_place▁holder▁no▁2｜>";
@@ -50,7 +49,6 @@ void reset() {
     poolsCreated = poolsFreed = attaches = detaches = 0;
     clears = trims = specialTokenizations = contentTokenizations = decodedTokens = 0;
     swa = 0; architecture = "hunyuan-dense";
-    saves = restores = 0; failRestore = false;
     failPool = failDecode = endless = false; canTrim = true;
     sampleInputs.clear();
     marker = Marker::Valid; badEos = false;
@@ -67,10 +65,6 @@ std::vector<llama_token> promptTokens(const std::string& text, bool raw = false)
     for (unsigned char c : text) result.push_back(256 + c);
     if (!raw) result.push_back(2);
     return result;
-}
-// Gemma: tokens decoded for a prompt whose first [shared] tokens match the cache. Whole groups of four are kept, one token is generated.
-int decodedAfterReuse(const std::string& text, size_t shared) {
-    return static_cast<int>(promptTokens(text).size() - shared / 4 * 4) + 1;
 }
 void expectedFailure(transiber::TextModel& model, const std::string& text, const char* cause) {
     try { model.translate(text); check(false, "expected translation failure"); }
@@ -154,7 +148,6 @@ llama_pos llama_memory_seq_pos_max(llama_memory_t memory, llama_seq_id) {
     return static_cast<llama_pos>(memory->tokens.size()) - 1;
 }
 bool llama_memory_seq_rm(llama_memory_t memory, llama_seq_id sequence, llama_pos from, llama_pos to) {
-    check(architecture != "gemma3" || from % 4 == 0, "a Gemma prompt is only split between GGML's groups of four tokens");
     check(sequence == 0 && from >= 0 && to == -1, "trim only current sequence suffix");
     memory->tokens.resize(static_cast<size_t>(from));
     ++trims;
@@ -183,18 +176,6 @@ int32_t llama_tokenize(const llama_vocab*, const char* text, int32_t size,
 }
 llama_batch llama_batch_get_one(llama_token* tokens, int32_t size) {
     llama_batch batch{}; batch.token = tokens; batch.n_tokens = size; return batch;
-}
-size_t llama_state_seq_get_size(llama_context* context, llama_seq_id) { return context->memory.tokens.size() * sizeof(llama_token); }
-size_t llama_state_seq_get_data(llama_context* context, uint8_t* out, size_t size, llama_seq_id) {
-    check(context->memory.tokens.size() % 4 == 0, "a saved state ends between groups of four tokens");
-    std::memcpy(out, context->memory.tokens.data(), size); ++saves; return size;
-}
-size_t llama_state_seq_set_data(llama_context* context, const uint8_t* data, size_t size, llama_seq_id) {
-    check(context->memory.tokens.empty(), "a saved state is only restored into empty memory");
-    ++restores;
-    context->memory.tokens.resize(size / sizeof(llama_token));
-    std::memcpy(context->memory.tokens.data(), data, size);
-    return failRestore ? 0 : size; // A failed restore can leave part of the state behind.
 }
 int32_t llama_decode(llama_context* context, llama_batch batch) {
     check(context->pool && poolsCreated == 1 && poolsFreed == 0,
@@ -257,8 +238,7 @@ int main() {
         check(model.translate("translate into Arabic: help") == "ok", "shared-prefix translation succeeds");
         check(sampleInputs.back() == promptTokens("translate into Arabic: help"),
               "generated tail and changed prompt suffix absent from next request");
-        check(decodedTokens < coldTokens && trims == 1 && clears == 1 &&
-              decodedTokens == static_cast<int>(promptTokens("translate into Arabic: help").size()) - 27 + 1,
+        check(decodedTokens < coldTokens && trims == 1 && clears == 1,
               "shared instruction prefix skips prefill work");
         decodedTokens = 0;
         check(model.translate("translate into Arabic: help") == "ok", "identical prompt succeeds");
@@ -286,25 +266,10 @@ int main() {
     reset(); swa = 1024; architecture = "gemma3";
     {
         transiber::TextModel model("fake-gemma.gguf");
-        model.translate("translate into Arabic: hello"); decodedTokens = 0;
-        model.translate("translate into Arabic: help");
-        check(sampleInputs.back() == promptTokens("translate into Arabic: help") &&
-              decodedTokens == decodedAfterReuse("translate into Arabic: help", 27) &&
-              trims == 1 && clears == 1, "short captions reuse a sliding-window model's instruction prefix");
-    }
-    reset(); architecture = "gemma3";
-    swa = static_cast<int>(promptTokens("caption one").size()) + 1; // the prompt and one output token fill it
-    {
-        transiber::TextModel model("fake-gemma-full-window.gguf");
-        model.translate("caption one"); decodedTokens = 0;
-        model.translate("caption two");
-        check(sampleInputs.back() == promptTokens("caption two") && trims == 0 && clears == 2 &&
-              decodedTokens == static_cast<int>(promptTokens("caption two").size()) + 1,
-              "a filled sliding window may have recycled the prefix, so the prompt is evaluated anew");
-        model.translate("capital"); decodedTokens = 0;
-        model.translate("capitol");
-        check(sampleInputs.back() == promptTokens("capitol") && trims == 1 && decodedTokens == decodedAfterReuse("capitol", 6),
-              "clearing the cache makes reuse safe again");
+        model.translate("same"); decodedTokens = 0;
+        model.translate("same");
+        check(decodedTokens == static_cast<int>(promptTokens("same").size()) + 1 && trims == 0,
+              "sliding-window models retain safe full-prefill behavior");
     }
     reset(); swa = 1024; architecture = "gemma3";
     {
@@ -398,34 +363,6 @@ int main() {
               "failed Qwen decode cannot contaminate the next caption");
     }
     check(poolsCreated == 1 && poolsFreed == 1, "Qwen requests retain one persistent worker pool");
-    reset(); architecture = "qwen35"; scriptedTokens = {1000, assistantMarkerId};
-    {
-        transiber::TextModel model("fake-index-saved-state.gguf");
-        const std::string arabic = "translate to Arabic: ", french = "translate to French: ";
-        // Returns how many prompt tokens were evaluated, after proving the model saw the whole prompt.
-        const auto evaluated = [&](const std::string& text) {
-            const int before = decodedTokens;
-            check(model.translate(text) == "ok" && sampleInputs.back() == promptTokens(text), "a restored state continues with the exact prompt");
-            return decodedTokens - before - 1;
-        };
-        const auto whole = [](const std::string& text) { return static_cast<int>(promptTokens(text).size()); };
-        const int instruction = (whole(arabic) - 1) / 4 * 4; // without promptTokens' end token, in groups of four
-        check(evaluated(arabic + "one") == whole(arabic + "one") && saves == 0, "one prompt has nothing to share");
-        check(evaluated(arabic + "two") == whole(arabic + "two") && saves == 1, "the second prompt saves the instruction");
-        check(evaluated(arabic + "three") == whole(arabic + "three") - instruction && saves == 1 && restores == 1, "the third skips the instruction");
-        check(evaluated(arabic + "thrice") == whole(arabic + "thrice") - instruction && saves == 1, "a few equal letters do not replace the saved instruction");
-        const std::string repeated = arabic + std::string(300, 'x');
-        check(evaluated(repeated) == whole(repeated) - instruction, "long prompts continue from the saved state in several batches");
-        const int switched = evaluated(french + "one");
-        check(switched == whole(french + "one"), "another language cannot use this state");
-        check(evaluated(french + "two") > whole("two") && evaluated(french + "six") <= whole(" six"), "the new instruction is saved in turn");
-        failRestore = true;
-        check(evaluated(french + "ten") == whole(french + "ten"), "a failed restore evaluates everything");
-        failRestore = false;
-        failDecode = true;
-        expectedFailure(model, french + "bad", "injected graph failure");
-        check(evaluated(french + "end") <= whole(french + "end"), "a failed decode leaves no partial state");
-    }
     reset(); architecture = "qwen35";
     try { transiber::TextModel model("fake-index-raw.gguf", 2, 0, true); check(false, "raw mode must reject Qwen3.5"); }
     catch (const std::exception& error) {

@@ -70,10 +70,6 @@ assert dotprod['march'] == 'armv8.2-a+dotprod', 'The CPU check in the app covers
 assert dotprod['repack'] is False, 'Repacked weights need as much RAM as the model file'
 for name, digest in dotprod['sources'].items():
     assert hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == digest, f'ARMv8.2 engines must be rebuilt: {name}'
-dotprod_pins = {'translation': record['llama_revision'], 'nemotron': speech_gpu['pins']['HEARTH_NEMO_REVISION'],
-    'transcribepsy': speech_gpu['pins']['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
-    'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
-assert {item['engine']: item['sourceRevision'] for item in dotprod['artifacts']} == dotprod_pins, 'ARMv8.2 engines use other sources than their baselines'
 dotprod_libs = {item['file'] for item in dotprod['artifacts']}
 assert dotprod_libs == {f'{name}_dotprod.so' for name in ('libtransiber_translation', 'libhearth_nemotron', 'libhearth_transcribepsy',
     'libhearth_transcribe_cpp', 'libhearth_audar', 'libhearth_owsm')}
@@ -244,6 +240,10 @@ for name, digest in speech['adapterSources'].items():
 pins = dict(re.findall(r'#define\s+(HEARTH_\w+_REVISION)\s+"([0-9a-f]+)"', (root/'common-jni/src/main/cpp/speech/backend_versions.h').read_text()))
 assert speech['abi'] == 2, 'Speech ABI mismatch'
 assert pins == speech['pins'] == speech_gpu['pins'], 'Speech runtime revision mismatch'
+dotprod_pins = {'translation': record['llama_revision'], 'nemotron': pins['HEARTH_NEMO_REVISION'],
+    'transcribepsy': pins['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
+    'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
+assert {item['engine']: item['sourceRevision'] for item in dotprod['artifacts']} == dotprod_pins, 'ARMv8.2 engines use other sources than their baselines'
 assert {(r['abi'], r['file']) for r in speech['artifacts']} == {(a, f) for a in ABIS for f in ('libhearth_qwen.so', 'libhearth_nemotron.so', 'libhearth_transcribepsy.so')}, 'Missing speech ABI'
 for artifact in speech['artifacts']:
     assert artifact['sourceSetSha256'] == source_set_digest(speech['adapterSources']), f"Speech {artifact['abi']} source snapshot is stale"

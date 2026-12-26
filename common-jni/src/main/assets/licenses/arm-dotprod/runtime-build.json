@@ -29,7 +29,7 @@
     "common-jni/src/main/cpp/translation/exports.map": "01a3130f08b26ac1f00ff059093f9df6c761a73e48cc56a8b4572954f61f1f45",
     "common-jni/src/main/cpp/translation/text_model.h": "2249b3cd727ac067ba18373ef0200fe4f8e42cb5951c29b0eec4f06cde809a46",
     "common-jni/src/main/cpp/translation/translation_jni.cpp": "228708a9c9d50ddca30a5cb16a702e6555789716f9706e2e2f1fe48b6afa0999",
-    "scripts/build-arm-dotprod.py": "a22e27cafdf554ff4d84a4bf5b8e0d8ad3a11ea4ef61008382fd5cc5a1379c4c",
+    "scripts/build-arm-dotprod.py": "125bd663f7574af9125fd1ccc6fc4916d01961f92582a508811cf01f4caf91bd",
     "scripts/speech/expansion/adapter.cmake": "72fb164b4b9bcf877373df7616fb6626d81b31ed89f79c286f600c7711424f67",
     "scripts/speech/modern_cpu/audar.cmake": "7e7338b8a711fd8ab8789e71585700dc217a1dd6bbeb6e0b5fc179fc3b44162d",
     "scripts/speech/modern_cpu/owsm.cmake": "281da62d333c29890c71b112ed897cb87fb1dd91814f0221cbb72f8ec6531c26",
@@ -47,7 +47,7 @@
       "abi": "arm64-v8a",
       "file": "libtransiber_translation_dotprod.so",
       "bytes": 3730728,
-      "sha256": "869b9dcdf0fc22dac59146e83da9999e18fb163f44c7cdddb9f608895348dcc3",
+      "sha256": "fefb115f8eae516e4f4e60f69f522e44c26e8e0c67838542ae5632ed76e22422",
       "dependencies": [
         "liblog.so",
         "libm.so",
@@ -57,7 +57,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 354,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     },
     {
       "engine": "nemotron",
@@ -66,7 +66,7 @@
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron_dotprod.so",
       "bytes": 2090928,
-      "sha256": "72ca06f5fb8af6d4401c3b2acab6d85dd542a59c09d6474ae8e9129662046fcb",
+      "sha256": "1564e8c366d4ac7fad00656dfe26670883b1221a8cbb6603504d7eb6e4409f62",
       "dependencies": [
         "liblog.so",
         "libm.so",
@@ -76,7 +76,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 206,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     },
     {
       "engine": "transcribepsy",
@@ -85,7 +85,7 @@
       "abi": "arm64-v8a",
       "file": "libhearth_transcribepsy_dotprod.so",
       "bytes": 1067728,
-      "sha256": "df57644f6897076fde7784f69e6d8b4d863cf14c8515bef67316a319b53c995e",
+      "sha256": "a4b7f30250d9a7c6eb6e480ea09b4984ec8197d780a636cc429c1af598b89849",
       "dependencies": [
         "liblog.so",
         "libandroid.so",
@@ -96,7 +96,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 206,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     },
     {
       "engine": "transcribe_cpp",
@@ -105,7 +105,7 @@
       "abi": "arm64-v8a",
       "file": "libhearth_transcribe_cpp_dotprod.so",
       "bytes": 3251144,
-      "sha256": "49d3b392dd27f948c17ee7c21c10b3a716674e36aafd0ba471418435625b676f",
+      "sha256": "f40681ee1c925fcda9da0c06fd52996be5ecc59b22c01911bf8a4e963c3b6d17",
       "dependencies": [
         "liblog.so",
         "libandroid.so",
@@ -116,7 +116,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 354,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     },
     {
       "engine": "audar",
@@ -125,7 +125,7 @@
       "abi": "arm64-v8a",
       "file": "libhearth_audar_dotprod.so",
       "bytes": 4481008,
-      "sha256": "c533c8c9d5776f2d6b7df60c0f79c4755159974cf00e7aaacf3b5712bafa4abc",
+      "sha256": "10f9bc129b7afc13d897f149e5961381c0c0c36fa7569ac53b85bd5838487e28",
       "dependencies": [
         "liblog.so",
         "libandroid.so",
@@ -136,7 +136,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 354,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     },
     {
       "engine": "owsm",
@@ -145,7 +145,7 @@
       "abi": "arm64-v8a",
       "file": "libhearth_owsm_dotprod.so",
       "bytes": 3549920,
-      "sha256": "3a4933b0a101c59c6c5c7ad2f4be13bebaea363f3e5d921a83a59260bc19e44b",
+      "sha256": "50854b92f7352423651c765568911230ef086a59f90877b3d2da85a1c33fc158",
       "dependencies": [
         "liblog.so",
         "libandroid.so",
@@ -156,7 +156,7 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 215,
-      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
     }
   ]
 }
