@@ -15,8 +15,8 @@ android {
         applicationId = "com.sal7one.hearth.bench"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.1"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") } }
     }
@@ -27,6 +27,7 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     sourceSets["main"].jniLibs.srcDir(variants)
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("clips"))
+    sourceSets["main"].java.srcDir(layout.buildDirectory.dir("generated/publishers"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -34,16 +35,23 @@ android {
     }
     packaging {
         jniLibs.useLegacyPackaging = true // Same extraction as Hearth, so libraries load by name.
-        // Byte-for-byte the libraries Hearth ships, except these engines, which have no variants to compare.
-        jniLibs.keepDebugSymbols += setOf("**/libhearth_*.so", "**/libtransiber_translation*.so")
-        jniLibs.excludes += setOf("**/libcommon_jni.so", "**/libonnxruntime.so", "**/libvosk.so", "**/libhearth_qwen.so", "**/libtransiber_ct2.so")
+        // The app's ONNX engines share libhearth_qwen and use the bundled ONNX Runtime.
+        jniLibs.keepDebugSymbols += setOf("**/libhearth_*.so", "**/libtransiber_translation*.so", "**/libonnxruntime.so", "**/libvosk.so")
+        jniLibs.excludes += "**/libtransiber_ct2.so"
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }
 kotlin { jvmToolchain(17) }
 
+// Use the Android installer's source pins, path rules, expansion limits and manifest checks.
+val publishers by tasks.registering(Sync::class) {
+    from(rootProject.file("app/src/main/java/com/sal7one/transiber/models")) {
+        include("SpeechDownloads.kt", "PublisherSpeechPackage.kt", "VoskPublisherPackage.kt")
+    }
+    into(layout.buildDirectory.dir("generated/publishers"))
+}
 val clips by tasks.registering(Sync::class) {
-    from(rootProject.file("app/src/main/assets/benchmark")) { include("audio/en/*.wav", "benchmark-suite.json") }
+    from(rootProject.file("app/src/main/assets/benchmark")) { include("audio/en/*.wav", "benchmark-suite.json", "LICENSE.txt") }
     into(layout.buildDirectory.dir("clips"))
 }
 val checkVariants by tasks.registering {
@@ -53,10 +61,11 @@ val checkVariants by tasks.registering {
         }
     }
 }
-tasks.named("preBuild") { dependsOn(clips, checkVariants) }
+tasks.named("preBuild") { dependsOn(clips, publishers, checkVariants) }
 
 dependencies {
     implementation(project(":common-jni"))
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

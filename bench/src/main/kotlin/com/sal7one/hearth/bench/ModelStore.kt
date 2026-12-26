@@ -12,7 +12,14 @@ import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /** Model files in the app's external folder, so a computer can also copy them in over USB. */
-class ModelStore(private val folder: File) {
+class ModelStore(private val folder: File, privateRoot: File) {
+    private val expanded = BenchArchives(privateRoot)
+    fun paths(model: BenchModel): Map<String, File> = if (model.archive != null) expanded.paths(model)
+        else model.files.associate { it.role to file(it) }
+    suspend fun prepare(model: BenchModel) {
+        model.files.forEach { verify(it) }
+        model.archive?.let { expanded.prepare(model, file(it)) }
+    }
     fun file(part: ModelFile) = File(folder, part.name)
     private fun verified(part: ModelFile) = File(folder, "${part.name}.sha256")
     fun present(model: BenchModel) = model.files.all { file(it).length() == it.bytes }

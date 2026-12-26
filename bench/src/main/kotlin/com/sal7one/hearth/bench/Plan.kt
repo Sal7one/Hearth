@@ -1,5 +1,6 @@
 package com.sal7one.hearth.bench
 
+import com.sal7one.transiber.models.SpeechDownloads
 import com.sal7one.common_jni.speech.SpeechAcceleration
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.TranslationCatalog
@@ -26,7 +27,7 @@ data class Config(val variant: Variant, val threads: Int?) {
 }
 
 data class ModelFile(val role: String, val name: String, val url: String, val bytes: Long, val sha256: String)
-enum class Kind { SPEECH, WHISPER, TRANSLATION }
+enum class Kind { SPEECH, WHISPER, TRANSLATION, VOSK }
 
 /** A pinned model from Hearth's own catalogue and the engine libraries that can run it. */
 data class BenchModel(
@@ -37,15 +38,22 @@ data class BenchModel(
     val threads: Int?,
 ) {
     val bytes get() = files.sumOf { it.bytes }
+    val archive get() = files.singleOrNull { it.role == "archive" }
+    val onnx get() = library == "libhearth_qwen"
 
     /** The first entry is what Hearth does today, and every speed-up is relative to it. */
     fun plan(cpu: Set<String>, cores: Int = Runtime.getRuntime().availableProcessors()): List<Config> {
+        // These engines choose kernels internally. There is no second .so to benchmark.
+        if (kind == Kind.VOSK) return listOf(Config(Variant.BASELINE, null))
+        if (onnx) return listOf(threads, 2, 3, 6, 8).distinct()
+            .filter { it == threads || it != null && it <= cores }.map { Config(Variant.BASELINE, it) }
         val runs = { variant: Variant -> cpu.containsAll(variant.features) }
         val cpuBuilds = listOf(Variant.BASELINE, Variant.DOTPROD, Variant.DOTPROD_REPACK, Variant.I8MM, Variant.I8MM_REPACK)
             // Whisper's GGML is older and has no repacking for these quantizations.
             .filter { kind != Kind.WHISPER || (it != Variant.DOTPROD_REPACK && it != Variant.I8MM_REPACK) }
             .filter(runs)
         val gpu = when (kind) {
+            Kind.VOSK -> emptyList()
             Kind.WHISPER -> listOf(Variant.VULKAN)
             Kind.TRANSLATION -> listOf(Variant.VULKAN, Variant.OPENCL)
             Kind.SPEECH -> buildList {
@@ -64,6 +72,27 @@ data class BenchModel(
     }
 }
 
+enum class RunMode { QUICK, CPU, FULL }
+
+/** Keep the shipped reference first, including for translators with a separate new baseline. */
+fun BenchModel.planFor(
+    mode: RunMode,
+    cpu: Set<String>,
+    cores: Int = Runtime.getRuntime().availableProcessors(),
+): List<Config> {
+    val all = plan(cpu, cores)
+    if (mode == RunMode.FULL) return all
+    val portable = all.filterNot { it.variant.gpu }
+    if (mode == RunMode.CPU) return portable
+
+    val reference = portable.first()
+    val candidate = portable.firstOrNull { it.variant == Variant.DOTPROD && it.threads == threads }
+        ?: portable.firstOrNull { it.variant == Variant.BASELINE && it != reference && it.threads == threads }
+        ?: portable.firstOrNull { it.threads == 4 && it != reference }
+        ?: portable.getOrNull(1)
+    return listOfNotNull(reference, candidate)
+}
+
 object Models {
     private const val HF = "https://huggingface.co"
     private fun speech(profile: SpeechProfile, label: String, library: String, path: String, bytes: Long, sha256: String,
@@ -75,6 +104,14 @@ object Models {
         "libhearth_whisper", threads = 8)
 
     // The same pins as SpeechDownloads, SpeechComponents and WhisperDownloads in the app; ModelsTest compares them.
+    private fun onnx(profile: SpeechProfile, label: String): BenchModel {
+        val source = checkNotNull(SpeechDownloads.find(profile.id))
+        require(source.archiveRoot != null)
+        return BenchModel(profile.id, label, Kind.SPEECH,
+            listOf(ModelFile("archive", source.fileName, source.url, source.bytes, source.sha256)),
+            "libhearth_qwen", profile = profile, threads = 4)
+    }
+
     private val speech = listOf(
         whisper("tiny-q5_1", "Whisper tiny Q5_1", 32152673, "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"),
         whisper("large-v3-turbo-q5_0", "Whisper large-v3-turbo Q5_0", 574041195, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
@@ -106,11 +143,30 @@ object Models {
                 "libhearth_audar", profile = SpeechProfile.AUDAR_ASR_V1_FLASH, threads = 4)
         },
     )
+    private val moreSpeech = listOf(
+        speech(SpeechProfile.COHERE_ARABIC_07_2026, "Cohere Transcribe Arabic Q4", "libhearth_transcribe_cpp",
+            "handy-computer/cohere-transcribe-arabic-07-2026-gguf/resolve/11a54d6895f94cce78d0ece142b8e552e7822539/cohere-transcribe-arabic-07-2026-Q4_K_M.gguf",
+            1558162848L, "4671080cd10ffc6166e1e1b36216f9b51e1455f170d55c59cff7b81332ad4621"),
+        onnx(SpeechProfile.PHONON_2, "Phonon 2 INT8"),
+        onnx(SpeechProfile.PHONON_2_5, "Phonon 2.5 INT8"),
+        onnx(SpeechProfile.MOONSHINE_TINY_EN, "Moonshine Tiny EN INT8"),
+        onnx(SpeechProfile.OMNILINGUAL_CTC_300M_V2, "Omnilingual CTC 300M v2 INT8"),
+        onnx(SpeechProfile.QWEN3_ASR_0_6B, "Qwen3-ASR 0.6B INT8"),
+        BenchModel("vosk-small-en-us-0.15", "Vosk Small US English 0.15", Kind.VOSK,
+            listOf(ModelFile("archive", "vosk-model-small-en-us-0.15.zip",
+                "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+                41205931L, "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498")),
+            "libvosk", threads = null),
+    )
+
     // One quantization per translator: each model runs different code, the sizes mostly do not.
     private val translation = listOf("hy-mt2-q4", "index-translate-2b-q4", "milmmt-46-1b-q4", "translategemma-4b-q4", "eurollm-17b-q4").map { id ->
         val spec = TranslationCatalog.models.single { it.id == id }
         BenchModel(spec.id, spec.label.substringBefore(" · ") + " Q4", Kind.TRANSLATION,
             listOf(ModelFile("model", spec.fileName, spec.url, spec.bytes, spec.sha256)), "libtransiber_translation", translation = spec, threads = 2)
     }
-    val all = speech + translation
+    private val featured = listOf("cohere-transcribe-2.0-nano", "nemotron-3.5-asr-0.6b", "phonon-2.5", "phonon-2")
+    val all = (speech + moreSpeech).sortedBy { model ->
+        featured.indexOf(model.id).takeIf { it >= 0 } ?: if (model.kind == Kind.WHISPER) 100 else 50
+    } + translation
 }

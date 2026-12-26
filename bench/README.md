@@ -1,39 +1,106 @@
 # Hearth Bench
 
-Measures how fast each build of Hearth's speech and translation engines runs on a real phone.
-It is a separate app (`com.sal7one.hearth.bench`) and is never part of a Hearth release.
+Compare speech and translation engines on your Android phone. Bench is a separate app
+(`com.sal7one.hearth.bench`). Your Hearth installation and settings stay unchanged.
 
-Every speed-up is relative to what Hearth does today: the same library, thread count and settings.
-The app compares:
+## A first run
 
-- CPU builds: ARMv8.0 (today), dot products, dot products plus matrix multiply, and both with
-  GGML's repacked weights, which need a second copy of the weights in memory;
-- thread counts of 2, 3, 4, 6 and 8;
-- Vulkan and OpenCL, where Hearth ships them.
+1. In **Models**, start with Cohere Transcribe 2 Nano (335 MB), or Moonshine Tiny EN (30 MB) for a small download. Bench verifies every package before use. Leave extra space for the expanded files. Once installed, local tests work offline.
+2. In **Home**, choose **Quick** and start. Keep the phone unlocked with Bench visible. If the phone heats up, Bench waits for it to cool. Leaving the app makes Bench repeat the interrupted measurement.
+3. In **Results**, compare time and text quality together. Bench keeps the latest complete test for each model. Stopping mid-model preserves its previous result. Older reports still load, even when their date and mode are unknown.
 
-Only builds the phone's processor supports are run.
+| Mode | What runs |
+| --- | --- |
+| Quick | Standard and one CPU alternative when available. The ONNX engines compare four threads with two. Vosk has one configuration. |
+| CPU | All supported CPU builds and thread counts for the engine. |
+| Full | The CPU sweep plus experimental Vulkan or OpenCL where available. Driver failures can interrupt a test. |
 
-## Build and run
+## Engine coverage
 
-```
+The 16 speech checkpoints below exercise 14 Android speech paths, counting the two
+Cohere backends separately. [Choosing speech engines](../docs/benchmarks/2026-12-26-speech-engines.md)
+covers language fit and streaming candidates.
+
+| Runtime | Models in Bench | What varies |
+| --- | --- | --- |
+| transcribe.cpp | Cohere Transcribe 2 Nano, Cohere Transcribe Arabic, Fun-ASR MLT Nano, Voxtral Mini Realtime | Each uses its own backend entry point. Compare CPU builds, thread counts and optional Vulkan. |
+| NeMo GGML | Nemotron 3.5 ASR 0.6B | CPU builds. The engine controls threads. |
+| Dedicated native backends | TranscribePsy 250M, Audar V1 Flash, OWSM v4 Base | CPU builds and threads. TranscribePsy also has GPU paths. |
+| Sherpa / ONNX Runtime | Phonon 2, Phonon 2.5, Moonshine Tiny EN, Qwen3-ASR 0.6B, Omnilingual CTC 300M v2 | Threads. The runtime selects CPU kernels internally. |
+| Vosk | Small US English 0.15 | One CPU result through Hearth’s batch recognizer. |
+| whisper.cpp | Tiny Q5_1, Large v3 Turbo Q5_0 | CPU builds, thread counts and optional Vulkan. |
+
+Bench also includes five translation checkpoints. Pick speech IDs explicitly to run
+only recognition. All speech tests here use English, including the bilingual Arabic
+model. The [sample license](../app/src/main/assets/benchmark/LICENSE.txt) credits
+Conneau et al. and describes the selection and audio conversion.
+
+## Read the results
+
+Tap a result to see individual settings, including failures. Expand a setting to inspect
+peak memory, the range across passes and any text differences from the standard build.
+The **Results** share button offers a short summary or a full JSON report. Save the full
+report before rerunning a model if you want to keep a copy of its previous measurements.
+
+The home screen highlights the fastest repeatable comparison with stable output and
+no increase in word error rate for speech, or identical text for translation. It shows
+no speedup until at least two passes and a faster qualifying result are available.
+Hearth Bench does not change the settings used by Hearth.
+
+- **Speed-up** compares the same model to its reference configuration on this phone. A 1.25× result means 20% less processing time. Model loading and warm-up are excluded. Each test runs in a fresh process. The default two passes reverse the order on the second pass.
+- **Same text** counts exact matches with the reference build. Even punctuation can change this count. For speech, **word error rate** compares against the published transcripts. Lower is better. Translation text matches alone cannot establish quality.
+- The sample is small, with seven English clips and four English-to-Arabic sentences from Hearth’s benchmark suite (FLEURS, CC BY 4.0). Repeat close results on a cool phone. Emulator timings and failed configurations cannot establish a speed gain.
+
+## Run over USB
+
+Use Python 3.11+, `ANDROID_HOME`, Android platform tools, NDK 27.0.12077973, CMake and Ninja.
+Enable USB debugging and authorize the computer on the phone. From the repository root, build
+and launch a small test with automatic download of the selected model.
+
+```sh
 python bench/build_libraries.py
 ./gradlew -PhearthBench=true -PhearthAbis=arm64-v8a :bench:assembleRelease
-python bench/run_on_phone.py --models FOLDER_WITH_GGUFS all
+python bench/run_on_phone.py --mode quick cohere-transcribe-2.0-nano
 ```
 
-`build_libraries.py` needs `ANDROID_HOME`, NDK 27.0.12077973, CMake and Ninja. `run_on_phone.py` installs
-the app over USB, copies the models, starts the run and prints the table. You can also open the app and use
-it by hand: it downloads the models from the addresses pinned in Hearth's catalogue and checks each SHA-256.
+For an offline run, supply a model file or folder with `--models`. Repeat the flag for more paths.
+The runner copies only requested files from the installed Bench catalog. Keep the original filenames.
 
-## How it measures
+```sh
+python bench/run_on_phone.py --mode quick --models C:/models --each cohere-transcribe-2.0-nano nemotron-3.5-asr-0.6b phonon-2.5
+python bench/run_on_phone.py --mode cpu --models C:/models/ggml-tiny-q5_1.bin whisper-tiny-q5_1
+```
 
-- Each configuration runs alone in a new process, so memory peaks and caches do not carry over and
-  a crash is reported as a result instead of ending the run.
-- One warm-up item, then every item once. The whole list runs twice, the second time in reverse order.
-- The app waits while Android reports the phone as warm, and repeats a run if the app was hidden during it.
-- Text is compared with today's build, and speech also with the publisher's transcript (word errors).
-  A build that returns no text counts as failed, not as fast.
-- Audio and sentences are the seven English clips and four English to Arabic sentences of Hearth's
-  benchmark suite (FLEURS, CC BY 4.0).
+For Phonon, Qwen3, Moonshine and Omnilingual, supply the publisher `.tar.bz2` from
+[SpeechDownloads.kt](../app/src/main/java/com/sal7one/transiber/models/SpeechDownloads.kt).
+For Vosk supply the pinned ZIP. Keep archives intact. Bench stages them through
+the same bounded installers as the app. Audar needs both GGUF files.
 
-An emulator can test the app but not the engines' speed. The app and the script both say so.
+To test archive installation on the host without a phone, set
+`HEARTH_BENCH_ARCHIVES` to the directory of original ZIP and TAR files. Then run
+`./gradlew -PhearthBench=true -PhearthAbis=arm64-v8a :bench:testReleaseUnitTest --rerun-tasks`.
+The optional package test checks all recognized archives in that directory and reopens
+the installed files for a second integrity check. The test skips when the variable is unset.
+
+- `--each` accepts explicit model IDs. It saves each successful result before starting the next and returns a nonzero exit code if any model failed. Pressing Stop, losing the device or exceeding the cooling timeout ends the queue.
+- The CLI retains `--mode full` and `--passes 2` as defaults. Choose `quick`, `cpu` or `full` and one to five passes. Use `--serial SERIAL` with multiple devices.
+- Omitting IDs selects `all`. Without `--models` this can download many gigabytes. With `--models`, Bench uses available models only.
+- Each successful command saves newly measured models in `build/bench/results/`. Use `python bench/run_on_phone.py --show path/to/results.json` to read a saved report without a phone.
+- `--uninstall` removes Bench and all its on-device models and reports after saving the run.
+
+## Contribute phone results
+
+Keep private JSON exports outside Git. They can contain transcripts, build identifiers
+and error messages. Use the offline report generator with one comparison per model
+from one physical phone and the same suite revision.
+
+```sh
+python bench/speech_report.py first.json second.json --csv settings.csv --markdown summary.md
+python -B -m unittest discover -s bench -p "test_*.py"
+```
+
+Review the generated metrics, then include phone model, chipset, Android version,
+Bench revision, language, test mode and failures with your contribution. The CSV
+contains per-setting aggregates, pass totals, peak resident memory, thermal status
+and fixed error categories. Leave weights, audio, transcripts, keys and serial
+numbers out of the contribution.

@@ -20,10 +20,26 @@ class BenchTest {
         val sources = File("../app/src/main/java/com/sal7one/transiber/models").listFiles()!!.filter { it.name.endsWith("Downloads.kt") || it.name == "SpeechComponents.kt" }
             .joinToString("\n") { it.readText() }
         Models.all.filter { it.kind != Kind.TRANSLATION }.flatMap { it.files }.forEach {
+            if (it.role == "archive") {
+                assertTrue(it.name, it.sha256 in sources && "${it.bytes}" in sources)
+                assertTrue(it.url, it.url.startsWith("https://"))
+                return@forEach
+            }
             assertTrue(it.name, it.sha256 in sources && it.name in sources && "${it.bytes}" in sources)
             assertTrue(it.url, Regex("/resolve/([0-9a-f]{40})/").find(it.url)!!.groupValues[1] in sources)
         }
         assertEquals(Models.all.size, Models.all.map { it.id }.toSet().size)
+    }
+
+    @Test fun automaticCpuEnginesNeverTryToLoadNonexistentLibraries() {
+        val onnx = Models.all.filter { it.onnx }
+        assertEquals(5, onnx.size)
+        for (entry in onnx) {
+            assertEquals("libhearth_qwen", entry.library)
+            assertTrue(entry.plan(newPhone).all { it.variant == Variant.BASELINE })
+            assertEquals(listOf(4, 2), entry.planFor(RunMode.QUICK, newPhone, 8).map { it.threads })
+        }
+        assertEquals(listOf(Config(Variant.BASELINE, null)), model("vosk-small-en-us-0.15").plan(newPhone))
     }
 
     @Test fun aPhoneOnlyRunsBuildsItsProcessorSupports() {

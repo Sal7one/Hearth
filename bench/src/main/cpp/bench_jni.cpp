@@ -77,7 +77,8 @@ J::Object measure(const J& job, const std::vector<std::string>& items, const std
 J::Object speech(const J& job, const std::vector<std::string>& items) {
     using namespace stt::speech;
     J::Object config{{"backend", text(job, "backend")}, {"language", text(job, "language")}, {"acceleration", text(job, "acceleration")},
-        {"model", text(job, "model")}, {"encoder", text(job, "encoder")}, {"frontend", ""}, {"decoder", ""}, {"tokenizer", ""},
+        {"model", text(job, "model")}, {"frontend", text(job, "frontend")}, {"encoder", text(job, "encoder")},
+        {"decoder", text(job, "decoder")}, {"tokenizer", text(job, "tokenizer")},
         {"numThreads", number(job, "threads", 4)}, {"rightContext", 3}, {"maxUtteranceMs", 4000}, {"silenceMs", 600}, {"silenceThresholdDb", -45}};
     if (text(job, "acceleration") == "opencl") config.emplace_back("gpuCacheDirectory", text(job, "cache"));
     SpeechConfig parsed(stt::JsonUtils::stringify(J::object(std::move(config))));

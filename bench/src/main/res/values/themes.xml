@@ -1,2 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><style name="Bench" parent="@android:style/Theme.Material.Light.NoActionBar" /></resources>
+<resources>
+    <color name="bench_ink">#101118</color>
+    <color name="bench_page">#F4F4FA</color>
+    <style name="BenchBase" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bench_page</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/bench_page</item>
+        <item name="android:navigationBarColor">@color/bench_page</item>
+    </style>
+    <style name="Bench" parent="BenchBase" />
+</resources>

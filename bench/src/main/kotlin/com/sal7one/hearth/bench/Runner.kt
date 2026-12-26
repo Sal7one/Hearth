@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.PowerManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -74,11 +75,20 @@ class Runner(private val context: Context, private val store: ModelStore, privat
     fun request(model: BenchModel, config: Config, rounds: Int): JSONObject {
         val variant = config.variant
         val suffix = if (variant == Variant.BASELINE || variant == Variant.SHIPPED) "" else "_${variant.id}"
-        val job = JSONObject().put("model", store.file(model.files.first()).path).put("rounds", rounds).put("threads", config.threads ?: 4)
+        val paths = store.paths(model)
+        val job = JSONObject().put("model", paths["model"]?.path.orEmpty()).put("rounds", rounds).put("threads", config.threads ?: 4)
             .put("acceleration", if (variant.gpu) variant.id else "cpu").put("cache", File(context.cacheDir, "opencl").apply { mkdirs() }.path)
         when (model.kind) {
-            Kind.SPEECH -> job.put("kind", "speech").put("library", model.library + suffix + ".so").put("backend", model.profile!!.backend.id)
-                .put("language", model.language).put("encoder", model.files.find { it.role == "encoder" }?.let { store.file(it).path }.orEmpty())
+            Kind.VOSK -> job.put("kind", "vosk")
+            Kind.SPEECH -> {
+                // Omnilingual takes a token file. Qwen takes a directory of individually verified files.
+                val tokenDirs = paths.filterKeys { it.startsWith("tokenizer/") }.values.map { it.parent }.distinct()
+                require(tokenDirs.size <= 1) { "Tokenizer files must share one directory" }
+                job.put("kind", "speech").put("library", model.library + suffix + ".so").put("backend", model.profile!!.backend.id)
+                    .put("language", model.language).put("frontend", paths["frontend"]?.path.orEmpty())
+                    .put("encoder", paths["encoder"]?.path.orEmpty()).put("decoder", paths["decoder"]?.path.orEmpty())
+                    .put("tokenizer", paths["tokenizer"]?.path ?: tokenDirs.singleOrNull().orEmpty())
+            }
             Kind.WHISPER -> job.put("kind", "whisper").put("language", model.language)
                 .put("library", if (suffix.isEmpty()) "" else model.library + suffix + ".so")
                 // The matrix build reuses the dot-product plugin source, and so its entry point.
@@ -94,7 +104,14 @@ class Runner(private val context: Context, private val store: ModelStore, privat
 
     suspend fun run(model: BenchModel, config: Config, rounds: Int): Run {
         val before = thermal()
-        val answer = try { execute(request(model, config, rounds).toString().toByteArray()) } catch (e: IllegalStateException) { JSONObject().put("error", e.message) }
+        val answer = try {
+            execute(request(model, config, rounds).toString().toByteArray())
+        } catch (e: CancellationException) {
+            // Stop is user input. Cancellation also inherits IllegalStateException on Android.
+            throw e
+        } catch (e: IllegalStateException) {
+            JSONObject().put("error", e.message)
+        }
         answer.put("variant", config.variant.id).put("threads", config.threads ?: JSONObject.NULL)
         val run = Run.parse(answer).copy(thermalBefore = before, thermalAfter = thermal())
         // An engine that recognizes nothing is fast for the wrong reason.
@@ -127,7 +144,9 @@ class Runner(private val context: Context, private val store: ModelStore, privat
     }
     private suspend fun killRunProcess() {
         val activity = context.getSystemService(ActivityManager::class.java)
-        activity.runningAppProcesses.orEmpty().filter { it.processName.endsWith(":run") }.forEach { android.os.Process.killProcess(it.pid) }
+        activity.runningAppProcesses.orEmpty().filter {
+            it.uid == android.os.Process.myUid() && it.processName == "${context.packageName}:run"
+        }.forEach { android.os.Process.killProcess(it.pid) }
         delay(500)
     }
     private suspend fun exitReason(since: Long): String {
@@ -135,10 +154,9 @@ class Runner(private val context: Context, private val store: ModelStore, privat
             delay(500) // Android writes the record a moment after the process ends.
             val info = context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(context.packageName, 0, 5)
                 .firstOrNull { it.processName.endsWith(":run") && it.timestamp >= since }
-            when (info?.reason) {
+            if (info != null) when (info.reason) {
                 android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> return "Android closed it: the phone ran out of memory"
                 android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> return "The engine crashed. ${info.description.orEmpty()}".trim()
-                null -> Unit
                 else -> return "The process ended early (reason ${info.reason}, status ${info.status}). ${info.description.orEmpty()}".trim()
             }
         }
@@ -150,7 +168,10 @@ class Runner(private val context: Context, private val store: ModelStore, privat
 /** Facts needed to read the numbers later: which chip, which instructions, and whether this is a real phone. */
 object Device {
     val features: Set<String> by lazy {
-        File("/proc/cpuinfo").readLines().firstOrNull { it.startsWith("Features") }?.substringAfter(':')?.trim()?.split(' ')?.toSet().orEmpty()
+        runCatching {
+            File("/proc/cpuinfo").readLines().firstOrNull { it.startsWith("Features") }
+                ?.substringAfter(':')?.trim()?.split(' ')?.toSet().orEmpty()
+        }.getOrDefault(emptySet())
     }
     val emulator = Build.HARDWARE in setOf("ranchu", "goldfish", "cutf_cvm") || Build.SUPPORTED_ABIS.first().startsWith("x86")
     val name = "${Build.MANUFACTURER} ${Build.MODEL}"

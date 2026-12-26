@@ -1,7 +1,10 @@
 package com.sal7one.transiber.models
 
 /** Archive pins and expanded-tree pins are independent; versioned publisher URLs are not immutable. */
-internal data class VoskDownload(val artifact: SpeechArtifact, val expandedBytes: Long, val treeSha256: String) {
+internal data class VoskDownload(val artifact: SpeechArtifact, override val expandedBytes: Long, val treeSha256: String) : VoskArchiveSource {
+    override val archiveBytes get() = artifact.bytes
+    override val archiveSha256 get() = artifact.sha256
+    override val archiveRoot get() = checkNotNull(artifact.archiveRoot)
     init {
         require(artifact.kind == SpeechArtifactKind.VOSK && artifact.languages.size == 1)
         require(expandedBytes > 0 && treeSha256.matches(Regex("[a-f0-9]{64}")))

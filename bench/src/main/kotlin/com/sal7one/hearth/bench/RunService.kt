@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /** Runs one job in its own process, answers, and ends the process when the app lets go of it. */
@@ -19,7 +20,12 @@ class RunService : Service() {
         thread(name = "bench") {
             // A thrown error must reach the screen; a native crash is noticed by the app when this process dies.
             val answer = Bundle()
-            try { answer.putByteArray(RESULT, NativeBench.run(request)) } catch (e: Throwable) { answer.putString(FAILURE, e.toString()) }
+            try {
+                val job = JSONObject(request.toString(Charsets.UTF_8))
+                val result = if (job.getString("kind") == "vosk") BenchVosk.run(applicationContext, job)
+                    else NativeBench.run(request)
+                answer.putByteArray(RESULT, result)
+            } catch (e: Throwable) { answer.putString(FAILURE, e.toString()) }
             reply.send(Message.obtain().apply { data = answer })
         }
         true
