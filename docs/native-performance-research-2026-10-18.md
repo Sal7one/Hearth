@@ -324,6 +324,8 @@ remain owner checks.
 ## Deferred until measured
 
 - Optional ARM kernels with runtime CPU dispatch and preserved baseline ABI.
+  Whisper, translation and the GGML speech engines have them since the December 24
+  follow-up below, still untimed on a device.
 - Whisper CPU flash attention: upstream supports the operation, but a flag
   change still needs real-model transcript and device speed comparisons.
 - Shared prompt KV reuse for sliding-window models. Upstream maintains
@@ -379,3 +381,100 @@ termination. Host validation is not an Android GPU latency or quality result.
 
 Primary sources: [pinned upstream OpenCL documentation](https://github.com/ggml-org/llama.cpp/blob/64e9bceb2c3a856efed96feda784a50947049feb/docs/backend/OPENCL.md),
 [Android optional native libraries](https://developer.android.com/guide/topics/manifest/uses-native-library-element).
+
+### ARMv8.2 builds of the GGML engines (December 24 follow-up)
+
+Every GGML engine in the arm64 APK was compiled for the oldest arm64 phones, so
+GGML's dot-product kernels were left out of all of them. Gradle now compiles the
+pinned Whisper source a second time with `-march=armv8.2-a+dotprod` into
+`libhearth_whisper_dotprod.so` (984,840 bytes stripped). `WhisperRuntime::cpu()` opens it when AT_HWCAP reports every
+feature that flag allows. Older phones, and any load failure, keep the baseline
+build inside `libcommon_jni.so`. The runtime description reads
+`CPU · ARMv8.2 dot product` when the faster build is in use.
+
+`scripts/build-arm-dotprod.py` does the same for the prebuilt engines: translation
+(llama.cpp), Nemotron, TranscribePsy, the transcribe.cpp models, Audar and OWSM. Each
+copy uses its baseline's pinned source and CMake recipe plus GGML's own
+`GGML_CPU_ARM_ARCH` option. `loadBackend()` picks the speech copies with the same
+AT_HWCAP check, and `CpuVariantLibrary` picks the translation copy from the matching
+`/proc/cpuinfo` names. Qwen3-ASR, Moonshine, Omnilingual and Phonon run on ONNX Runtime,
+which chooses its kernels when it starts, so they have no copy. The seven libraries are
+19.2 MB, or 8.1 MB compressed in the arm64 APK.
+
+`GGML_CPU_REPACK` is off in these copies. Upstream turns it on and it starts working
+once dot products are present, but it copies the weights out of the memory-mapped file,
+so a 2.5 GB model would need that much more RAM. The benchmark app measures it.
+
+The idea of shipping several CPU builds and choosing at run time follows
+GGML's `GGML_CPU_ALL_VARIANTS`, also used by
+[audio.cpp](https://github.com/0xShug0/audio.cpp). No audio.cpp code is included:
+its `optimized_v1` kernels need x86 AVX2 or Apple ARM64.
+
+Checked on a Windows PC with QEMU 10.2 user emulation. Emulation cannot show speed:
+
+- Cortex-A53, A57 and A72 select the baseline; A55, A76 and A710 select the new
+  build. Forcing an ARMv8.2 build onto a Cortex-A53 stops with an illegal instruction.
+- Whisper tiny Q5_1 gave the same text on 6 of 8 FLEURS clips (all four English, two of
+  four Arabic). The other two differ by one final letter and one final full stop, in
+  transcripts the tiny model garbles with either build. Without dot products GGML adds
+  the same integers in a different lane order before converting them to floating point,
+  so the last digits round differently. Neither order is more precise.
+- `+fp16` is not used. It makes GGML sum 16-bit weights in half precision, and it changed
+  an English transcript that the dot-product build left alone.
+
+Host tests load real fixture libraries and check the choice, the fallback when a copy is
+missing or built from another revision, and the label.
+
+The speech code was also linked into static test programs, once per build, and run on two
+FLEURS English clips (14 seconds, each clip peak-normalized as in Model Lab).
+TranscribePsy gave identical text. Nemotron 3.5 Q8_0 gave the same first sentence but
+changed a few words of the second ("who roe it it" became "who wrote it"). Two clips say
+nothing about which build is more accurate, so compare word error rates on the full clip
+set before a release. Translation, transcribe.cpp, Audar and OWSM have not run a model on
+the new copies yet.
+
+No phone speed-up has been measured yet. [Hearth Bench](../bench/README.md) is a separate
+app that measures it: it runs each engine build, thread count and GPU library in its own
+process, compares the text with today's build, and also times builds that Hearth does not
+ship (matrix multiply instructions and repacked weights).
+
+llamafile's matrix kernels were also tried on desktop x64 (Ryzen 7 7800X3D, MSVC,
+AVX2, tiny Q5_1, four threads, 14 English and Arabic clips, three rounds each). The
+median time ratio was 0.997 and the text changed on 6 of 14 clips. They stay off.
+
+### Translation: keep the instruction between sentences
+
+`TextModel` already kept the part of a prompt that matches the previous one, but not for
+Gemma, whose sliding attention window drops old tokens. Nothing is dropped until the
+window fills (512 tokens for MiLMMT-46 1B, 1,024 for TranslateGemma 4B), so reuse is
+now allowed until the context has reached that many tokens. After that it starts fresh.
+
+Index-Translate is recurrent, so its state cannot be rewound. `TextModel` now keeps a copy
+of the state right after the instruction that two consecutive prompts share, and restores it
+for the next sentence. The first two sentences after a language change gain nothing.
+
+Measured on a Windows PC (Ryzen 7 7800X3D, MSVC, AVX2, two threads), seven FLEURS
+sentences from English to Arabic, three interleaved rounds against `main`:
+
+| Model | Before | After | Speed-up | Same text |
+| --- | ---: | ---: | ---: | ---: |
+| TranslateGemma 4B Q4_K_M | 30.1 s | 18.8 s | 1.60x (1.32 to 2.08x per sentence) | 2 of 7 |
+| Index-Translate 2B Q4_K_M | 10.6 s | 9.5 s | 1.12x (1.07 to 1.17x per sentence) | 7 of 7 |
+| MiLMMT-46 1B Q4_K_M | 7.9 s | 7.4 s | 1.06x (1.01 to 1.16x per sentence) | 7 of 7 |
+| Hy-MT2 1.8B, EuroLLM 1.7B | | | unchanged | 7 of 7 |
+
+The text stays the same because the prompt is split on a multiple of four tokens. This
+build of GGML multiplies tokens in groups of four and rounds a leftover token differently.
+Splitting between groups gave exactly the logits of one full run over 40 generated tokens
+(Index-Translate and MiLMMT-46, six prompts each); other splits differed. Hy-MT2 already
+reused its instruction without this rule. Applying it there cost 4% and changed text, so
+its behavior is left alone.
+
+TranslateGemma still changes some wording. llama.cpp uses another attention routine for
+batches of 64 tokens or more, and TranslateGemma's instruction alone is 66 tokens, so the
+rest of the prompt now goes through the other routine. With flash attention off, the split
+was exact there too. Its translation quality has not been scored.
+
+Four threads instead of two gave 1.41x on Hy-MT2 1.8B and 1.44x on Index-Translate 2B
+with identical text on all seven sentences. Two stays the default: phones mix fast and slow
+cores and run speech recognition at the same time, so a phone measurement has to decide.

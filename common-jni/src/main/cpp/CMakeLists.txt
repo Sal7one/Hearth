@@ -170,6 +170,27 @@ if(WITH_WHISPER)
         GGML_SCHED_MAX_COPIES=4
     )
 
+    # The same sources again for ARMv8.2 phones (about 2018 onwards), where GGML's
+    # quantized kernels use dot products. WhisperRuntime checks the CPU before it
+    # opens this library; libcommon_jni keeps the baseline build for older phones.
+    # Do not add +fp16: GGML would then sum 16-bit weights in half precision.
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        add_library(whisper_core_dotprod STATIC "${WHISPER_ROOT}/src/whisper.cpp" ${GGML_SOURCES})
+        target_include_directories(whisper_core_dotprod PUBLIC
+            $<TARGET_PROPERTY:whisper_core,INTERFACE_INCLUDE_DIRECTORIES>)
+        target_compile_definitions(whisper_core_dotprod PRIVATE
+            $<TARGET_PROPERTY:whisper_core,COMPILE_DEFINITIONS>)
+        target_compile_options(whisper_core_dotprod PRIVATE -march=armv8.2-a+dotprod)
+
+        add_library(hearth_whisper_dotprod SHARED whisper/whisper_dotprod_plugin.cpp)
+        target_link_libraries(hearth_whisper_dotprod PRIVATE whisper_core_dotprod ${log-lib})
+        target_link_options(hearth_whisper_dotprod PRIVATE
+            -Wl,--exclude-libs,ALL -Wl,-Bsymbolic
+            "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/whisper/dotprod_exports.map")
+        set_property(TARGET hearth_whisper_dotprod APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/whisper/dotprod_exports.map")
+    endif()
+
     add_library(whisper_engine STATIC whisper/whisper_engine.cpp)
     target_link_libraries(whisper_engine stt_common whisper_core)
     target_include_directories(whisper_engine PRIVATE "${WHISPER_ROOT}/include")

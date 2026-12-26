@@ -20,6 +20,8 @@ struct SpeechConfig {
     SpeechConfig& operator=(const SpeechConfig&) = delete;
 };
 const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration = "cpu");
+// Tests pass the CPU check's answer; the overload above asks this device.
+const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration, bool dotProductCpu);
 
 class SpeechNativeSession {
 public:
@@ -37,6 +39,7 @@ private:
     std::string drain(bool omitEmpty = false);
     std::vector<float> pcm_;
     const HearthSpeechBackend& api_;
+    const bool dotProductBuild_;
     void* instance_ = nullptr;
     bool finished_ = false;
     std::string failure_, lastPartialText_, lastPartialLanguage_;

@@ -551,6 +551,17 @@ be applied. `marian_session_config_test.cpp` runs the production function
 against a fake ORT API, covering defaults, opt-in, invalid overrides and
 provider rejection.
 
+`arm_cpu_features.h` is consumed by `WhisperRuntime::cpu()` and the speech
+`loadBackend()` to decide whether this phone can run the ARMv8.2 builds. It requires every AT_HWCAP feature the
+compiler may use, not the dot product alone. `arm_cpu_features_test.cpp` covers old
+and new cores and the loss of each required bit. `whisper_runtime_test.cpp` loads
+real fixture libraries and stays on the baseline build when one is absent,
+incomplete or built from another source revision. `dotprod_backend_test.cpp` does the
+same for the speech engines. `CpuVariantLibrary` makes the matching choice for libraries
+Kotlin loads and is consumed by `LocalTranslationNative`. `CpuVariantLibraryTest` covers
+old, new and mixed cores, each missing feature, unreadable CPU information, the fallback
+and a baseline failure reaching the caller.
+
 ## Whisper reset and PCM ingress follow-up
 
 `RingBuffer` is Whisper's bounded streaming-audio staging buffer. Empty

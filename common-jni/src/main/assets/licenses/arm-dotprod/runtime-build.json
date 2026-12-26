@@ -1,0 +1,162 @@
+{
+  "march": "armv8.2-a+dotprod",
+  "ndk": "27.0.12077973",
+  "platform": "android-28",
+  "repack": false,
+  "selection": "Opened only when the CPU reports every feature the march allows; otherwise the baseline library beside it.",
+  "sources": {
+    "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
+    "common-jni/src/main/cpp/common/lease_registry.h": "555d0d227579c671a92f594de45ff7b7ee35eb646d4d68a4266758e00eec94bd",
+    "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
+    "common-jni/src/main/cpp/speech/backend_versions.h": "8fe03eb13fd17c5aff10e975aa955770fa669434854fda2ad2da4485d7733dec",
+    "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
+    "common-jni/src/main/cpp/speech/backends/exports.map": "546cdb327cca1d7b93e99fbb82304445637236c2a70ccf1e714b5e094289c4b5",
+    "common-jni/src/main/cpp/speech/backends/nemotron_backend.cpp": "072fbd0d138f387ee90a39c36949a0124f99a5b8e22898ecb13a7ce00cff8636",
+    "common-jni/src/main/cpp/speech/backends/transcribepsy_backend.cpp": "836c534e3bc33c30429bdeef9e81fc52b5d73dd84b8e7bed3c02823b7861293c",
+    "common-jni/src/main/cpp/speech/endpoint_budget.h": "08a23fa6da64c5d3aebf8afc92c9104a4ff53c67bd64b0a3f7e3cad6393f8201",
+    "common-jni/src/main/cpp/speech/expansion/exports.map": "850849574de21df725fa689350f9ac26e11577185fb1d98391d5cf20d15364ac",
+    "common-jni/src/main/cpp/speech/expansion/speaker_turns.h": "d687e90f0eec6ba64add6e5b5d8fc0090ef843cd20d3e0ac4ab351f24720b40c",
+    "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "32501dfccb6fc306a4f27e5b2d3731f5b8645729ed0e6d6e6286f8affcb58b97",
+    "common-jni/src/main/cpp/speech/expansion/versions.h": "5fec057047969cd2073583abb576510fc17119f0d4f657a0cb289a702933506a",
+    "common-jni/src/main/cpp/speech/modern_cpu/audar.map": "ed0e198a42d45f4a641391244cd6990781a6bbea56b754ff79e03eee963b94c7",
+    "common-jni/src/main/cpp/speech/modern_cpu/audar_backend.cpp": "6b64a31728e9a6cf9612a2863faea569fb1c4f3d6f52ddab6e1c20476abc2ad5",
+    "common-jni/src/main/cpp/speech/modern_cpu/audar_protocol.h": "9cd19d118cb47971e4b5ef1465264057050a30153cc9cef8b3871e61c64978b6",
+    "common-jni/src/main/cpp/speech/modern_cpu/owsm.map": "29b7a47460d594132d03ec3d618921aff4993e7738a39daa04e86a38105fb737",
+    "common-jni/src/main/cpp/speech/modern_cpu/owsm_backend.cpp": "7849ad1a673cd096967b758b7f0cf23ed20f94c2e44550e8ce3f21df2e6a858f",
+    "common-jni/src/main/cpp/speech/modern_cpu/versions.h": "0edb7d3350f80763fe0e4bd9f8d9176a7c31872a3ee51c4fed2c23de45761ca1",
+    "common-jni/src/main/cpp/speech/source_language.h": "087e2ee1c3b43d6cbcd14a38349a16143856441bd1c3d2b215a5c748dbb79579",
+    "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
+    "common-jni/src/main/cpp/translation/exports.map": "01a3130f08b26ac1f00ff059093f9df6c761a73e48cc56a8b4572954f61f1f45",
+    "common-jni/src/main/cpp/translation/text_model.h": "2249b3cd727ac067ba18373ef0200fe4f8e42cb5951c29b0eec4f06cde809a46",
+    "common-jni/src/main/cpp/translation/translation_jni.cpp": "228708a9c9d50ddca30a5cb16a702e6555789716f9706e2e2f1fe48b6afa0999",
+    "scripts/build-arm-dotprod.py": "a22e27cafdf554ff4d84a4bf5b8e0d8ad3a11ea4ef61008382fd5cc5a1379c4c",
+    "scripts/speech/expansion/adapter.cmake": "72fb164b4b9bcf877373df7616fb6626d81b31ed89f79c286f600c7711424f67",
+    "scripts/speech/modern_cpu/audar.cmake": "7e7338b8a711fd8ab8789e71585700dc217a1dd6bbeb6e0b5fc179fc3b44162d",
+    "scripts/speech/modern_cpu/owsm.cmake": "281da62d333c29890c71b112ed897cb87fb1dd91814f0221cbb72f8ec6531c26",
+    "scripts/speech/modern_cpu/prepare-owsm.py": "6cec3c42fa4163fcc48371c1d35ebf508c6372c0e025fa4735694a770262cc86",
+    "scripts/speech/nemo-inject.cmake": "9b02fa9deb1ff24a7b32ef262ae9e198770b9a807123616d43069b021002c5bd",
+    "scripts/speech/transcribe-cpp.cmake": "1ecb085a2a8eb9b80a152935b56daa4d56f8afb7b03d60e2cb99816499b59547",
+    "scripts/speech/transcribepsy.cmake": "cef51e395d9c650938f08beefe04bc44ca21b266997526c7fb640bdb7c99a8a2",
+    "scripts/translation/CMakeLists.txt": "b0edce38713bc88be277808ab848e456a0cda401e82fdaeca2b8da2756d4ddbc"
+  },
+  "artifacts": [
+    {
+      "engine": "translation",
+      "sourceRepo": "https://github.com/ggml-org/llama.cpp.git",
+      "sourceRevision": "64e9bceb2c3a856efed96feda784a50947049feb",
+      "abi": "arm64-v8a",
+      "file": "libtransiber_translation_dotprod.so",
+      "bytes": 3730728,
+      "sha256": "869b9dcdf0fc22dac59146e83da9999e18fb163f44c7cdddb9f608895348dcc3",
+      "dependencies": [
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 354,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    },
+    {
+      "engine": "nemotron",
+      "sourceRepo": "https://github.com/NVIDIA/NeMo-Speech.cpp.git",
+      "sourceRevision": "ffa38cb2408f1e832a36d46fef5e3e1e80d07e6c",
+      "abi": "arm64-v8a",
+      "file": "libhearth_nemotron_dotprod.so",
+      "bytes": 2090928,
+      "sha256": "72ca06f5fb8af6d4401c3b2acab6d85dd542a59c09d6474ae8e9129662046fcb",
+      "dependencies": [
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 206,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    },
+    {
+      "engine": "transcribepsy",
+      "sourceRepo": "https://github.com/tether-ai-research/qvac-transcribepsy.git",
+      "sourceRevision": "364ec36130dc87d2cd46e596598268a6e3313751",
+      "abi": "arm64-v8a",
+      "file": "libhearth_transcribepsy_dotprod.so",
+      "bytes": 1067728,
+      "sha256": "df57644f6897076fde7784f69e6d8b4d863cf14c8515bef67316a319b53c995e",
+      "dependencies": [
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 206,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    },
+    {
+      "engine": "transcribe_cpp",
+      "sourceRepo": "https://github.com/handy-computer/transcribe.cpp.git",
+      "sourceRevision": "fcdf11ce393741db1bf7a84c9d3b6d74c6684866",
+      "abi": "arm64-v8a",
+      "file": "libhearth_transcribe_cpp_dotprod.so",
+      "bytes": 3251144,
+      "sha256": "49d3b392dd27f948c17ee7c21c10b3a716674e36aafd0ba471418435625b676f",
+      "dependencies": [
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 354,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    },
+    {
+      "engine": "audar",
+      "sourceRepo": "https://github.com/ggml-org/llama.cpp.git",
+      "sourceRevision": "64e9bceb2c3a856efed96feda784a50947049feb",
+      "abi": "arm64-v8a",
+      "file": "libhearth_audar_dotprod.so",
+      "bytes": 4481008,
+      "sha256": "c533c8c9d5776f2d6b7df60c0f79c4755159974cf00e7aaacf3b5712bafa4abc",
+      "dependencies": [
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 354,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    },
+    {
+      "engine": "owsm",
+      "sourceRepo": "https://github.com/0xShug0/audio.cpp.git",
+      "sourceRevision": "673ade451c9cba9c893fb0e606872d9dc44f21e3",
+      "abi": "arm64-v8a",
+      "file": "libhearth_owsm_dotprod.so",
+      "bytes": 3549920,
+      "sha256": "3a4933b0a101c59c6c5c7ad2f4be13bebaea363f3e5d921a83a59260bc19e44b",
+      "dependencies": [
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 215,
+      "sourceSetSha256": "135f695718cdee28a46a8abe03d3d9552611791c04f9684c2ab6a935f96376df"
+    }
+  ]
+}

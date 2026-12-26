@@ -1,4 +1,6 @@
 #include "speech_session.h"
+#include "../common/arm_cpu_features.h"
+#include "../common/logging.h"
 #include "../common/pcm_validation.h"
 #include "backend_registry.h"
 #include "qwen_language.h"
@@ -7,6 +9,7 @@
 #include <dlfcn.h>
 #include <map>
 #include <limits>
+#include <set>
 
 namespace stt::speech {
 namespace {
@@ -94,33 +97,62 @@ SpeechConfig::SpeechConfig(const std::string& json) {
     } else throw std::invalid_argument("Unknown speech backend: " + backend);
 }
 
-const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration) {
-    const auto& spec = backendSpec(id, acceleration);
-    std::string name = spec.library;
-    if (acceleration != "cpu") name += "_" + acceleration;
+namespace {
+std::mutex backendGate;
+std::set<const HearthSpeechBackend*> dotProductBuilds;
+bool isDotProductBuild(const HearthSpeechBackend& api) {
+    std::lock_guard<std::mutex> lock(backendGate);
+    return dotProductBuilds.count(&api) != 0;
+}
+
+const HearthSpeechBackend* openBackend(const BackendSpec& spec, const std::string& suffix, std::string& error) {
 #ifdef __APPLE__
-    name += ".dylib";
+    const std::string name = spec.library + suffix + ".dylib";
 #else
-    name += ".so";
+    const std::string name = spec.library + suffix + ".so";
 #endif
-    static std::mutex gate;
+    void* library = dlopen(name.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!library) {
+        const char* e = dlerror();
+        error = e ? e : "dlopen failed without an error string";
+        return nullptr;
+    }
+    auto entry = reinterpret_cast<HearthSpeechEntry>(dlsym(library, spec.symbol));
+    const auto* api = entry ? entry() : nullptr;
+    if (spec.accepts(api)) return api;
+    dlclose(library);
+    error = std::string("Speech backend ABI/revision mismatch: ") + spec.id;
+    return nullptr;
+}
+}
+
+const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration) {
+    return loadBackend(id, acceleration, deviceRunsArmV82DotProduct());
+}
+
+const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration, bool dotProductCpu) {
+    const auto& spec = backendSpec(id, acceleration);
     // Like System.loadLibrary: successful runtimes stay loaded for process life.
     // Avoid unloading ORT/GGML while their thread-local destructors still exist.
     static std::map<std::string, const HearthSpeechBackend*> loaded;
-    std::lock_guard<std::mutex> lock(gate);
+    std::lock_guard<std::mutex> lock(backendGate);
     const auto key = id + ":" + acceleration;
     if (auto it = loaded.find(key); it != loaded.end()) return *it->second;
-    void* library = dlopen(name.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!library) { const char* e = dlerror(); throw std::runtime_error(e ? e : "dlopen failed without an error string"); }
-    auto entry = reinterpret_cast<HearthSpeechEntry>(dlsym(library, spec.symbol));
-    const auto* api = entry ? entry() : nullptr;
-    if (!spec.accepts(api)) {
-        dlclose(library); throw std::runtime_error("Speech backend ABI/revision mismatch: " + id);
+    std::string error;
+    const HearthSpeechBackend* api = nullptr;
+    if (acceleration == "cpu" && dotProductCpu && spec.hasDotProductBuild()) {
+        api = openBackend(spec, "_dotprod", error);
+        // Same pinned source, so losing it costs speed only. The user's choice of engine still holds.
+        if (api) dotProductBuilds.insert(api);
+        else LOG_W("Speech", "Using the portable build of %s: %s", spec.id, error.c_str());
     }
+    if (!api) api = openBackend(spec, acceleration == "cpu" ? "" : "_" + acceleration, error);
+    if (!api) throw std::runtime_error(error);
     loaded.emplace(key, api);
     return *api;
 }
-SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config) : api_(api) {
+SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config)
+    : api_(api), dotProductBuild_(isDotProductBuild(api)) {
     const int code = api_.create(&config, &instance_);
     if (code || !instance_) {
         const std::string error = api_.last_error();
@@ -133,7 +165,7 @@ SpeechNativeSession::~SpeechNativeSession() { if (instance_) api_.destroy(instan
 std::string SpeechNativeSession::executionInfo() const {
     const char* info = api_.execution_info(instance_);
     if (!info || !*info || std::strlen(info) > 4096) throw std::runtime_error("Speech backend returned invalid execution information");
-    return info;
+    return dotProductBuild_ ? std::string(info) + " · ARMv8.2 dot product" : info;
 }
 void SpeechNativeSession::check(int code) {
     if (code) {

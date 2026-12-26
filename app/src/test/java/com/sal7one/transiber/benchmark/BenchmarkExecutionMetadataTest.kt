@@ -8,6 +8,12 @@ class BenchmarkExecutionMetadataTest {
         assertEquals("vulkan", BenchmarkExecutionMetadata.actualAcceleration("Vulkan · Adreno 830 · loader assigned 25/25 layers; GPU model buffers 257.75 MiB. Unsupported operations may use CPU."))
         assertEquals("opencl", BenchmarkExecutionMetadata.actualAcceleration("TranscribePsy · mel: CPU · encoder: OpenCL0 · decoder: OpenCL0"))
         assertEquals("cpu", BenchmarkExecutionMetadata.actualAcceleration("CPU · CTranslate2"))
+        listOf("CPU", "CPU · llama.cpp", "CPU · NeMo GGML", "TranscribePsy · mel: CPU · encoder: CPU · decoder: CPU",
+            "Cohere Transcribe · frontend: CPU · primary compute: CPU · utterance finals",
+            "Audar Flash · BF16 encoder: CPU · Qwen3-ASR decoder: CPU · greedy · threads: 4").forEach { info ->
+            assertEquals("cpu", BenchmarkExecutionMetadata.actualAcceleration(info))
+            assertEquals("cpu", BenchmarkExecutionMetadata.actualAcceleration("$info · ARMv8.2 dot product"))
+        }
         assertNull(BenchmarkExecutionMetadata.actualAcceleration(null))
         assertNull(BenchmarkExecutionMetadata.actualAcceleration("ML Kit managed execution"))
         assertEquals("vulkan", BenchmarkExecutionMetadata.actualAcceleration("Cohere Transcribe · frontend: CPU · primary compute: vulkan · utterance finals"))
