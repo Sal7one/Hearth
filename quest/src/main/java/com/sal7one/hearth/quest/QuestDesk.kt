@@ -41,7 +41,7 @@ internal interface RoomControls {
 
 internal enum class Page { Room, Listen, Game, Tutor, Label, Review }
 internal enum class Lines { Both, English, Target }
-internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services, Speech, Voice }
+internal enum class Overlay { Settings, Sizes, Languages, Plugins, Services, Speech, Voice, LiveSetup }
 internal val languageNames = mapOf("es" to "Spanish", "zh" to "Chinese", "ru" to "Russian", "ar" to "Arabic")
 internal val languageScripts = mapOf("es" to "Español", "zh" to "中文", "ru" to "Русский", "ar" to "العربية")
 internal data class Feedback(val card: WordCard, val right: Boolean)
@@ -225,6 +225,21 @@ internal class QuestDesk(
         room.camera(false, false)
         translationJob?.cancel()
         sessionEpoch++
+    }
+
+    /** A new wearer must never inherit credentials, even from an unsubmitted form. */
+    fun clearConnections() {
+        suspendSession()
+        speech.clear()
+        voice.useNetwork(null)
+        live.provider = null
+        live.useService = false
+        translator = null
+        conversation = null
+        if (overlay in setOf(Overlay.Speech, Overlay.Voice, Overlay.Services, Overlay.LiveSetup)) {
+            overlay = null
+        }
+        status = ""
     }
 
     fun show(next: Overlay?) {

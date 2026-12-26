@@ -8,6 +8,8 @@ if (!providers.gradleProperty("hearthDesktopOnly").map(String::toBoolean).getOrE
     // Shared ONNX Runtime remains the one cross-module runtime dependency.
     include(":hearth-onnx-runtime")
     if (providers.gradleProperty("hearthQuest").orNull == "true") include(":quest")
+    // Speed comparison of the native engine builds; never part of a Hearth release (bench/README.md).
+    if (providers.gradleProperty("hearthBench").orNull == "true") include(":bench")
 }
 
 // Desktop shares contracts and pipeline policy; Android keeps its existing platform adapters.

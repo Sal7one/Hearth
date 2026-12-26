@@ -13,6 +13,9 @@ opening the downloaded file in a browser. It works offline. See
 The [Hearth Quest 0.6.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.6.0)
 brings live subtitles and language practice to Quest 3 and 3S. It now opens into
 [a dream island](quest/README.md#the-dream) where every word you learn becomes a lantern.
+Building from source? [Quest Live setup](quest/README.md#live-presets) includes a
+no-key headset preset, continuous ElevenLabs speech and short clips with OpenAI
+or Nemotron on OpenRouter. [See the native panels](docs/screenshots/README.md#hearth-quest).
 The Android and desktop downloads below predate the latest provider changes on main.
 
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
@@ -104,6 +107,27 @@ limit. Keep the original visible when wording, numbers or times matter.
 
 [More Android captures and credits](docs/screenshots/README.md). These show earlier releases.
 
+### Hearth Bench
+
+Compare speech engines on your own Android phone. On a Samsung SM-S908E,
+Cohere Transcribe 2 Nano processed **55.96 seconds of English audio in 8.74 seconds**
+with ARM dot-product instructions, down from 13.88 seconds. All seven transcripts
+matched the standard build. This measures processing after warm-up. Live captions
+also depend on when the engine starts and finishes each phrase.
+
+<table>
+  <tr><th>Home</th><th>Models</th><th>Results</th></tr>
+  <tr>
+    <td><a href="docs/screenshots/bench/home.png"><img src="docs/screenshots/bench/home.png" width="230" alt="Hearth Bench showing a measured speedup and the Quick, CPU and Full modes" /></a></td>
+    <td><a href="docs/screenshots/bench/models.png"><img src="docs/screenshots/bench/models.png" width="230" alt="Speech model picker showing download sizes and installed models" /></a></td>
+    <td><a href="docs/screenshots/bench/results.png"><img src="docs/screenshots/bench/results.png" width="230" alt="Processing times and word error rates measured on the Samsung phone" /></a></td>
+  </tr>
+</table>
+
+[14 Samsung results and one interrupted run](docs/benchmarks/2026-12-26-samsung-speech.md) ·
+[Run Hearth Bench](bench/README.md) ·
+[Choose a speech engine](docs/benchmarks/2026-12-26-speech-engines.md)
+
 ### Desktop
 
 <table>
@@ -141,7 +165,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 | Live captions, overlays and saved text | [Easy setup](docs/easy-setup.md) · [Quick access](docs/quick-settings.md) · [Caption history](docs/caption-history.md) |
 | Websites, apps, images and manga | [Screen translation](docs/screen-reading.md) · [Camera OCR](docs/camera-ocr.md) |
 | Local models and cloud / self-hosted services | [Models and sources](docs/model-sources.md) · [Translation choices](docs/translation-choices.md) · [Voices](docs/voices.md) |
-| Find the best models for your device | [Benchmark lab](docs/local-benchmark.md) |
+| Compare models on Android | [In-app Model Lab](docs/local-benchmark.md) · [Hearth Bench](bench/README.md) · [Samsung measurements](docs/benchmarks/2026-12-26-samsung-speech.md) |
 | Desktop, OBS and external apps | [Desktop](docs/desktop.md) · [OBS setup](docs/obs-setup.md) · [NVIDIA GPUs](docs/desktop-cuda.md) · [Service for other apps](docs/service-api.md) |
 | Android TV | [TV setup and controls](docs/android-abi-support.md) |
 | Quest subtitles and language practice | [Live translation](quest/README.md#live-english-to-spanish) · [Room labels and daily practice](quest/README.md#try-a-session) · [Café simulator](quest/showcase/README.md) |

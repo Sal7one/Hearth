@@ -70,7 +70,7 @@ android {
    )
   }
  }
- packaging { jniLibs.useLegacyPackaging = true; jniLibs.keepDebugSymbols += setOf("**/libming_jni.so", "**/libming_jni_scalar.so", "**/libonnxruntime.so", "**/libvosk.so", "**/libhearth_qwen.so", "**/libhearth_nemotron.so", "**/libhearth_transcribepsy.so", "**/libtransiber_translation.so", "**/libtransiber_translation_vulkan.so", "**/libtransiber_translation_opencl.so", "**/libhearth_transcribepsy_vulkan.so", "**/libhearth_transcribepsy_opencl.so", "**/libhearth_whisper_vulkan.so"); resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+ packaging { jniLibs.useLegacyPackaging = true; jniLibs.keepDebugSymbols += setOf("**/libming_jni.so", "**/libming_jni_scalar.so", "**/libonnxruntime.so", "**/libvosk.so", "**/libhearth_qwen.so", "**/libhearth_nemotron.so", "**/libhearth_transcribepsy.so", "**/libtransiber_translation.so", "**/libtransiber_translation_vulkan.so", "**/libtransiber_translation_opencl.so", "**/libhearth_transcribepsy_vulkan.so", "**/libhearth_transcribepsy_opencl.so", "**/libhearth_whisper_vulkan.so", "**/libtransiber_translation_dotprod.so", "**/libhearth_nemotron_dotprod.so", "**/libhearth_transcribepsy_dotprod.so", "**/libhearth_transcribe_cpp_dotprod.so", "**/libhearth_audar_dotprod.so", "**/libhearth_owsm_dotprod.so"); resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 tasks.configureEach {
  if (name.startsWith("mergePlay") && (name.endsWith("JniLibFolders") || name.endsWith("Assets"))) dependsOn(stageAria2Runtime)

@@ -4,10 +4,13 @@ app/src/main/assets/phone-setup/FORGE-LICENSE.txt text eol=lf
 
 # Native runtime manifests pin source bytes. Keep Windows checkouts reproducible.
 common-jni/src/main/cpp/** text=auto eol=lf
+common-jni/src/main/assets/licenses/arm-dotprod/runtime-build.json text eol=lf
 common-jni/src/main/assets/ocr/*.json text eol=lf
+common-jni/src/main/jniLibs/SHA256SUMS text eol=lf
 hearth-tts-*/src/main/cpp/** text=auto eol=lf
 hearth-tts-chatterbox/src/main/java/**/Chatterbox*.kt text eol=lf
 hearth-tts-chatterbox/src/main/assets/licenses/chatterbox/perth-conversion.json text eol=lf
+scripts/build-arm-dotprod.py text eol=lf
 scripts/native_abis.py text eol=lf
 scripts/speech/** text=auto eol=lf
 scripts/voice/** text=auto eol=lf

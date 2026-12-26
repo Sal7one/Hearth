@@ -64,6 +64,21 @@ gpu_path = libroot/gpu['abi']/gpu_binary['name']
 assert gpu_path.stat().st_size == gpu_binary['bytes']
 assert hashlib.sha256(gpu_path.read_bytes()).hexdigest() == gpu_binary['sha256']
 
+# ARMv8.2 copies of the GGML engines above. The app checks the CPU before opening one.
+dotprod = json.loads((root/'common-jni/src/main/assets/licenses/arm-dotprod/runtime-build.json').read_text())
+assert dotprod['march'] == 'armv8.2-a+dotprod', 'The CPU check in the app covers this march only'
+assert dotprod['repack'] is False, 'Repacked weights need as much RAM as the model file'
+for name, digest in dotprod['sources'].items():
+    assert hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == digest, f'ARMv8.2 engines must be rebuilt: {name}'
+dotprod_libs = {item['file'] for item in dotprod['artifacts']}
+assert dotprod_libs == {f'{name}_dotprod.so' for name in ('libtransiber_translation', 'libhearth_nemotron', 'libhearth_transcribepsy',
+    'libhearth_transcribe_cpp', 'libhearth_audar', 'libhearth_owsm')}
+for item in dotprod['artifacts']:
+    path = libroot/item['abi']/item['file']
+    assert item['abi'] == 'arm64-v8a' and item['sourceSetSha256'] == source_set_digest(dotprod['sources']), item['file']
+    assert path.stat().st_size == item['bytes'], item['file']
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == item['sha256'], item['file']
+
 # Each optional runtime carries a separate immutable source snapshot and only ships on ARM64.
 gpu_artifacts = {gpu_binary['name']: ('arm64-v8a', True)}
 opencl = record['opencl']
@@ -225,6 +240,10 @@ for name, digest in speech['adapterSources'].items():
 pins = dict(re.findall(r'#define\s+(HEARTH_\w+_REVISION)\s+"([0-9a-f]+)"', (root/'common-jni/src/main/cpp/speech/backend_versions.h').read_text()))
 assert speech['abi'] == 2, 'Speech ABI mismatch'
 assert pins == speech['pins'] == speech_gpu['pins'], 'Speech runtime revision mismatch'
+dotprod_pins = {'translation': record['llama_revision'], 'nemotron': pins['HEARTH_NEMO_REVISION'],
+    'transcribepsy': pins['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
+    'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
+assert {item['engine']: item['sourceRevision'] for item in dotprod['artifacts']} == dotprod_pins, 'ARMv8.2 engines use other sources than their baselines'
 assert {(r['abi'], r['file']) for r in speech['artifacts']} == {(a, f) for a in ABIS for f in ('libhearth_qwen.so', 'libhearth_nemotron.so', 'libhearth_transcribepsy.so')}, 'Missing speech ABI'
 for artifact in speech['artifacts']:
     assert artifact['sourceSetSha256'] == source_set_digest(speech['adapterSources']), f"Speech {artifact['abi']} source snapshot is stale"
@@ -245,7 +264,9 @@ assert len(json.loads((ocr_assets/'manga.json').read_text())) == manga['classes'
 
 expected_libs = {'libtransiber_translation.so','libcommon_jni.so','libc++_shared.so','libvosk.so','libonnxruntime.so','libhearth_qwen.so','libhearth_nemotron.so','libhearth_transcribepsy.so','libandroidx.graphics.path.so','libdatastore_shared_counter.so','libimage_processing_util_jni.so'}
 # Prebuilt TTS families are ARM64-only: their wrappers and runtime DSOs travel together.
+# So is Whisper's ARMv8.2 build, which Gradle compiles beside libcommon_jni.
 arm64_only_libs = {
+    'libhearth_whisper_dotprod.so', *dotprod_libs,
     'libhearth_chatterbox_jni.so', 'libhearth_chatterbox.so',
     'libhearth_magpie_jni.so', 'libhearth_magpie.so',
     'libhearth_moss_jni.so', 'libhearth_moss.so',
@@ -410,6 +431,18 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
                     assert exports == [expected_export], (file.name, exports)
             else:
                 assert not needed & {'libvulkan.so', 'libOpenCL.so'}, f'{name}: CPU load must not probe GPU drivers'
+            if file.name in dotprod_libs:
+                baseline = libroot/abi/file.name.replace('_dotprod', '')
+                def exported(library):
+                    symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', library], text=True)
+                    return {line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)}
+                assert exported(file) == exported(baseline), f'{name}: exports differ from its baseline'
+                assert not needed & {'libcommon_jni.so', 'libonnxruntime.so'}, needed
+            if file.name == 'libhearth_whisper_dotprod.so':
+                symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)
+                exports = [line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)]
+                assert exports == ['hearth_whisper_dotprod_api_v1'], (file.name, exports)
+                assert not needed & {'libcommon_jni.so', 'libonnxruntime.so'}, needed
             if file.name == 'libcommon_jni.so':
                 assert 'libvosk.so' not in needed, 'Vosk must remain behind its local C API loader: its exported static libc++ conflicts with speech plugins'
                 assert 'libc++_shared.so' in needed
@@ -417,7 +450,7 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
         for item in phone_assets.iterdir():
             if item.is_file():
                 assert archive.read('assets/phone-setup/' + item.name) == item.read_bytes(), item.name
-        for family in ['speech', 'translation', 'whisper-vulkan', 'speech-expansion', 'speech-modern-cpu', 'ct2']:
+        for family in ['speech', 'translation', 'whisper-vulkan', 'speech-expansion', 'speech-modern-cpu', 'ct2', 'arm-dotprod']:
             name = f'assets/licenses/{family}/runtime-build.json'
             assert archive.read(name) == (root/'common-jni/src/main'/name).read_bytes(), name
             for notice in (root/'common-jni/src/main/assets/licenses'/family).rglob('*'):

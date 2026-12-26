@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('connected','offline')][string]$Edition = 'connected',
+    [switch]$Development,
     [switch]$Install,
     [switch]$ToolsOnly
 )
@@ -30,8 +31,9 @@ if ($LASTEXITCODE -or $model -notmatch '^(Meta )?Quest 3S?$') { throw 'Expected 
 Write-Output "$model is authorized on this PC."
 if (!$Install) { return }
 
-$drop = Join-Path $PSScriptRoot '..\..\build\quest-0.6.0'
-$name = "hearth-quest-0.6.0-$Edition-debug.apk"
+$version = if ($Development) { '0.7.0-dev' } else { '0.6.0' }
+$drop = Join-Path $PSScriptRoot "..\..\build\quest-$version"
+$name = "hearth-quest-$version-$Edition-debug.apk"
 $apk = Join-Path $drop $name
 $digest = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
 if ((Get-Content -LiteralPath (Join-Path $drop 'SHA256SUMS')) -notcontains "$digest  $name") {

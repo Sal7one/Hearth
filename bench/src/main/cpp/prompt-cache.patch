@@ -1,0 +1,248 @@
+diff --git a/tests/text_model_test.cpp b/tests/text_model_test.cpp
+index 9999c0b..01605a2 100644
+--- a/tests/text_model_test.cpp
++++ b/tests/text_model_test.cpp
+@@ -19,7 +19,8 @@ namespace {
+ llama_vocab vocab;
+ int poolsCreated, poolsFreed, contextsAlive, modelsAlive, attaches, detaches;
+ int clears, trims, specialTokenizations, contentTokenizations, decodedTokens;
+-int swa = 0;
++int swa = 0, saves, restores;
++bool failRestore = false;
+ bool failPool = false, failDecode = false, canTrim = true, endless = false;
+ std::string architecture = "hunyuan-dense";
+ constexpr const char* assistantMarker = "<｜hy_place▁holder▁no▁2｜>";
+@@ -49,6 +50,7 @@ void reset() {
+     poolsCreated = poolsFreed = attaches = detaches = 0;
+     clears = trims = specialTokenizations = contentTokenizations = decodedTokens = 0;
+     swa = 0; architecture = "hunyuan-dense";
++    saves = restores = 0; failRestore = false;
+     failPool = failDecode = endless = false; canTrim = true;
+     sampleInputs.clear();
+     marker = Marker::Valid; badEos = false;
+@@ -66,6 +68,10 @@ std::vector<llama_token> promptTokens(const std::string& text, bool raw = false)
+     if (!raw) result.push_back(2);
+     return result;
+ }
++// Gemma: tokens decoded for a prompt whose first [shared] tokens match the cache. Whole groups of four are kept, one token is generated.
++int decodedAfterReuse(const std::string& text, size_t shared) {
++    return static_cast<int>(promptTokens(text).size() - shared / 4 * 4) + 1;
++}
+ void expectedFailure(transiber::TextModel& model, const std::string& text, const char* cause) {
+     try { model.translate(text); check(false, "expected translation failure"); }
+     catch (const std::exception& error) {
+@@ -148,6 +154,7 @@ llama_pos llama_memory_seq_pos_max(llama_memory_t memory, llama_seq_id) {
+     return static_cast<llama_pos>(memory->tokens.size()) - 1;
+ }
+ bool llama_memory_seq_rm(llama_memory_t memory, llama_seq_id sequence, llama_pos from, llama_pos to) {
++    check(architecture != "gemma3" || from % 4 == 0, "a Gemma prompt is only split between GGML's groups of four tokens");
+     check(sequence == 0 && from >= 0 && to == -1, "trim only current sequence suffix");
+     memory->tokens.resize(static_cast<size_t>(from));
+     ++trims;
+@@ -177,6 +184,18 @@ int32_t llama_tokenize(const llama_vocab*, const char* text, int32_t size,
+ llama_batch llama_batch_get_one(llama_token* tokens, int32_t size) {
+     llama_batch batch{}; batch.token = tokens; batch.n_tokens = size; return batch;
+ }
++size_t llama_state_seq_get_size(llama_context* context, llama_seq_id) { return context->memory.tokens.size() * sizeof(llama_token); }
++size_t llama_state_seq_get_data(llama_context* context, uint8_t* out, size_t size, llama_seq_id) {
++    check(context->memory.tokens.size() % 4 == 0, "a saved state ends between groups of four tokens");
++    std::memcpy(out, context->memory.tokens.data(), size); ++saves; return size;
++}
++size_t llama_state_seq_set_data(llama_context* context, const uint8_t* data, size_t size, llama_seq_id) {
++    check(context->memory.tokens.empty(), "a saved state is only restored into empty memory");
++    ++restores;
++    context->memory.tokens.resize(size / sizeof(llama_token));
++    std::memcpy(context->memory.tokens.data(), data, size);
++    return failRestore ? 0 : size; // A failed restore can leave part of the state behind.
++}
+ int32_t llama_decode(llama_context* context, llama_batch batch) {
+     check(context->pool && poolsCreated == 1 && poolsFreed == 0,
+           "every token decode uses the existing worker pool");
+@@ -238,7 +257,8 @@ int main() {
+         check(model.translate("translate into Arabic: help") == "ok", "shared-prefix translation succeeds");
+         check(sampleInputs.back() == promptTokens("translate into Arabic: help"),
+               "generated tail and changed prompt suffix absent from next request");
+-        check(decodedTokens < coldTokens && trims == 1 && clears == 1,
++        check(decodedTokens < coldTokens && trims == 1 && clears == 1 &&
++              decodedTokens == static_cast<int>(promptTokens("translate into Arabic: help").size()) - 27 + 1,
+               "shared instruction prefix skips prefill work");
+         decodedTokens = 0;
+         check(model.translate("translate into Arabic: help") == "ok", "identical prompt succeeds");
+@@ -266,10 +286,25 @@ int main() {
+     reset(); swa = 1024; architecture = "gemma3";
+     {
+         transiber::TextModel model("fake-gemma.gguf");
+-        model.translate("same"); decodedTokens = 0;
+-        model.translate("same");
+-        check(decodedTokens == static_cast<int>(promptTokens("same").size()) + 1 && trims == 0,
+-              "sliding-window models retain safe full-prefill behavior");
++        model.translate("translate into Arabic: hello"); decodedTokens = 0;
++        model.translate("translate into Arabic: help");
++        check(sampleInputs.back() == promptTokens("translate into Arabic: help") &&
++              decodedTokens == decodedAfterReuse("translate into Arabic: help", 27) &&
++              trims == 1 && clears == 1, "short captions reuse a sliding-window model's instruction prefix");
++    }
++    reset(); architecture = "gemma3";
++    swa = static_cast<int>(promptTokens("caption one").size()) + 1; // the prompt and one output token fill it
++    {
++        transiber::TextModel model("fake-gemma-full-window.gguf");
++        model.translate("caption one"); decodedTokens = 0;
++        model.translate("caption two");
++        check(sampleInputs.back() == promptTokens("caption two") && trims == 0 && clears == 2 &&
++              decodedTokens == static_cast<int>(promptTokens("caption two").size()) + 1,
++              "a filled sliding window may have recycled the prefix, so the prompt is evaluated anew");
++        model.translate("capital"); decodedTokens = 0;
++        model.translate("capitol");
++        check(sampleInputs.back() == promptTokens("capitol") && trims == 1 && decodedTokens == decodedAfterReuse("capitol", 6),
++              "clearing the cache makes reuse safe again");
+     }
+     reset(); swa = 1024; architecture = "gemma3";
+     {
+@@ -363,6 +398,34 @@ int main() {
+               "failed Qwen decode cannot contaminate the next caption");
+     }
+     check(poolsCreated == 1 && poolsFreed == 1, "Qwen requests retain one persistent worker pool");
++    reset(); architecture = "qwen35"; scriptedTokens = {1000, assistantMarkerId};
++    {
++        transiber::TextModel model("fake-index-saved-state.gguf");
++        const std::string arabic = "translate to Arabic: ", french = "translate to French: ";
++        // Returns how many prompt tokens were evaluated, after proving the model saw the whole prompt.
++        const auto evaluated = [&](const std::string& text) {
++            const int before = decodedTokens;
++            check(model.translate(text) == "ok" && sampleInputs.back() == promptTokens(text), "a restored state continues with the exact prompt");
++            return decodedTokens - before - 1;
++        };
++        const auto whole = [](const std::string& text) { return static_cast<int>(promptTokens(text).size()); };
++        const int instruction = (whole(arabic) - 1) / 4 * 4; // without promptTokens' end token, in groups of four
++        check(evaluated(arabic + "one") == whole(arabic + "one") && saves == 0, "one prompt has nothing to share");
++        check(evaluated(arabic + "two") == whole(arabic + "two") && saves == 1, "the second prompt saves the instruction");
++        check(evaluated(arabic + "three") == whole(arabic + "three") - instruction && saves == 1 && restores == 1, "the third skips the instruction");
++        check(evaluated(arabic + "thrice") == whole(arabic + "thrice") - instruction && saves == 1, "a few equal letters do not replace the saved instruction");
++        const std::string repeated = arabic + std::string(300, 'x');
++        check(evaluated(repeated) == whole(repeated) - instruction, "long prompts continue from the saved state in several batches");
++        const int switched = evaluated(french + "one");
++        check(switched == whole(french + "one"), "another language cannot use this state");
++        check(evaluated(french + "two") > whole("two") && evaluated(french + "six") <= whole(" six"), "the new instruction is saved in turn");
++        failRestore = true;
++        check(evaluated(french + "ten") == whole(french + "ten"), "a failed restore evaluates everything");
++        failRestore = false;
++        failDecode = true;
++        expectedFailure(model, french + "bad", "injected graph failure");
++        check(evaluated(french + "end") <= whole(french + "end"), "a failed decode leaves no partial state");
++    }
+     reset(); architecture = "qwen35";
+     try { transiber::TextModel model("fake-index-raw.gguf", 2, 0, true); check(false, "raw mode must reject Qwen3.5"); }
+     catch (const std::exception& error) {
+diff --git a/text_model.h b/text_model.h
+index d80ba1d..0371f3c 100644
+--- a/text_model.h
++++ b/text_model.h
+@@ -55,6 +55,12 @@ class TextModel {
+     bool prefixCacheEnabled = false;
+     llama_token assistantEnd = LLAMA_TOKEN_NULL;
+     std::vector<llama_token> cachedPrompt;
++    // Positions used since the cache was last cleared, and Gemma's attention window.
++    size_t reached = 0;
++    size_t slidingWindow = 0;
++    // Qwen3.5 only: its state right after the instruction that consecutive prompts share.
++    std::vector<llama_token> savedPrompt;
++    std::vector<uint8_t> savedState;
+     std::vector<llama_token> promptPrefix;
+     std::vector<llama_token> promptSuffix;
+     std::vector<llama_token> tokenize(const std::string& text, bool special) const {
+@@ -66,6 +72,13 @@ class TextModel {
+         tokens.resize(n);
+         return tokens;
+     }
++    static size_t commonPrefix(const std::vector<llama_token>& a, const std::vector<llama_token>& b) {
++        return static_cast<size_t>(std::mismatch(a.begin(), a.begin() + static_cast<std::ptrdiff_t>(std::min(a.size(), b.size())), b.begin()).first - a.begin());
++    }
++    // GGML can multiply a batch in groups of four tokens and rounds a leftover token
++    // differently. Gemma and Qwen3.5 split prompts between groups, which keeps the text
++    // of one full run. The other models have always reused every shared token.
++    size_t wholeGroups(size_t count) const { return qwen35 || slidingWindow ? count - count % 4 : count; }
+     static bool abortDecode(void* p) {
+         auto& self = *static_cast<TextModel*>(p);
+         return self.cancelled.load() || std::chrono::steady_clock::now() >= self.deadline;
+@@ -92,12 +105,13 @@ public:
+             if (std::string(architecture) != "llama") throw std::runtime_error("EuroLLM/Riva prompt requires the pinned Llama architecture");
+         } else if (!gemma && !qwen35 && std::string(architecture) != "hunyuan-dense") throw std::runtime_error("Unsupported translation architecture: " + std::string(architecture));
+         if (rawPrompt && !gemma) throw std::runtime_error("Raw translation prompt requires a Gemma 3 model");
+-        // Gemma's sliding-window cache can evict the start of a previous
+-        // prompt. Keep its existing full-prefill behavior until checkpointed
+-        // SWA reuse has model-level parity coverage.
++        // Gemma's cache recycles cells that fall out of its sliding window, so a
++        // prefix is reusable only while no request has ever filled that window.
+         // Qwen3.5 combines attention with recurrent state. Its last state cannot
+-        // be rewound by deleting a token suffix, even when n_swa is zero.
+-        prefixCacheEnabled = !qwen35 && llama_model_n_swa(model.get()) == 0;
++        // be rewound by deleting a token suffix, even when n_swa is zero, so it
++        // restores a saved copy instead.
++        prefixCacheEnabled = !qwen35;
++        slidingWindow = static_cast<size_t>(std::max(0, llama_model_n_swa(model.get())));
+         if (!gemma) {
+             // Hunyuan's own chat template ends assistant messages with this
+             // control token. Some pinned GGUF conversions instead label an
+@@ -178,29 +192,46 @@ public:
+             if (tokens.empty()) throw std::runtime_error("llama_tokenize returned no translation tokens");
+             auto memory = llama_get_memory(context.get());
+             size_t reused = 0;
+-            if (prefixCacheEnabled && !cachedPrompt.empty() &&
++            if (prefixCacheEnabled && !cachedPrompt.empty() && (!slidingWindow || reached < slidingWindow) &&
+                 llama_memory_seq_pos_min(memory, 0) == 0 &&
+                 llama_memory_seq_pos_max(memory, 0) >= static_cast<llama_pos>(cachedPrompt.size() - 1)) {
+-                while (reused < cachedPrompt.size() && reused < tokens.size() &&
+-                       cachedPrompt[reused] == tokens[reused]) ++reused;
++                reused = commonPrefix(cachedPrompt, tokens);
+                 // A fresh decode is required even for an identical/shorter prompt:
+                 // existing logits belong to the previous generated output.
+-                reused = std::min(reused, tokens.size() - 1);
++                reused = wholeGroups(std::min(reused, tokens.size() - 1));
+                 if (reused && !llama_memory_seq_rm(memory, 0, static_cast<llama_pos>(reused), -1)) reused = 0;
+             }
+-            if (!reused) llama_memory_clear(memory, true);
++            if (!reused) { llama_memory_clear(memory, true); reached = 0; }
++            size_t save = 0; // Qwen3.5: keep the state after this many tokens.
++            if (qwen35) {
++                if (!savedPrompt.empty() && savedPrompt.size() < tokens.size() &&
++                    commonPrefix(savedPrompt, tokens) == savedPrompt.size()) {
++                    if (llama_state_seq_set_data(context.get(), savedState.data(), savedState.size(), 0)) reused = savedPrompt.size();
++                    else { savedPrompt.clear(); llama_memory_clear(memory, true); }
++                }
++                // Two sentences can start alike by chance, so only a clearly longer match replaces the saved one.
++                const size_t shared = wholeGroups(std::min(commonPrefix(cachedPrompt, tokens), tokens.size() - 1));
++                if (shared >= reused + 8) save = shared;
++            }
+             auto decode = [this](llama_batch batch) {
++                reached = std::max(reached, static_cast<size_t>(batch.pos[batch.n_tokens - 1]) + 1);
+                 if (abortDecode(this)) throw std::runtime_error(cancelled.load() ? "Local translation cancelled" : "Local translation exceeded 20 seconds");
+                 const int status = llama_decode(context.get(), batch);
+                 if (status != 0) throw failure(cancelled.load() ? "Local translation cancelled" : abortDecode(this) ? "Local translation exceeded 20 seconds" : "llama_decode failed: " + std::to_string(status));
+             };
+             std::array<llama_pos, 128> positions{};
+-            for (size_t i = reused; i < tokens.size(); i += 128) {
+-                const auto count = std::min<size_t>(128, tokens.size() - i);
++            for (size_t i = reused, count; i < tokens.size(); i += count) {
++                count = std::min<size_t>(128, (i < save ? save : tokens.size()) - i);
+                 for (size_t j = 0; j < count; ++j) positions[j] = static_cast<llama_pos>(i + j);
+                 auto batch = llama_batch_get_one(tokens.data() + i, static_cast<int32_t>(count));
+                 batch.pos = positions.data();
+                 decode(batch);
++                if (save && i + count == save) {
++                    savedPrompt.clear();
++                    savedState.resize(llama_state_seq_get_size(context.get(), 0));
++                    if (!savedState.empty() && llama_state_seq_get_data(context.get(), savedState.data(), savedState.size(), 0) == savedState.size())
++                        savedPrompt.assign(tokens.begin(), tokens.begin() + static_cast<std::ptrdiff_t>(save));
++                }
+             }
+             std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(), llama_sampler_free);
+             if (!sampler) throw failure("Local translation sampler creation failed");
+@@ -214,7 +245,7 @@ public:
+                     (gemma || llama_vocab_is_control(vocab, token));
+                 if ((assistantEnd != LLAMA_TOKEN_NULL && token == assistantEnd) || metadataEnd) {
+                     if (output.find_first_not_of(" \n\r\t") == std::string::npos) throw std::runtime_error("Local translation model returned empty text");
+-                    if (prefixCacheEnabled) cachedPrompt = tokens;
++                    cachedPrompt = tokens;
+                     return output;
+                 }
+                 std::array<char, 128> piece{};

@@ -1,5 +1,11 @@
 # Model Lab: compare local speech, translation and voices
 
+To compare CPU builds and thread counts on the same English clips, use the
+separate [Hearth Bench app](../bench/README.md). The
+[Samsung report](benchmarks/2026-12-26-samsung-speech.md) includes processing
+times, word errors and peak memory. Use Model Lab below for your installed
+models, language pairs, recordings and voices.
+
 Open **Settings → Model Lab** in either Basic or Advanced mode. The quick
 settings sheet also opens it directly. Search Settings for “benchmark”,
 “models”, “GPU”, “بنشمارك” or “基准测试”. Model Lab has three sections:

@@ -116,11 +116,22 @@ internal class HandsFree(
     ) {
         if (active) return
         active = true
-        status = if (service == null) "Preparing offline translation…" else "Preparing speech…"
+        status = when {
+            service != null -> "Preparing speech…"
+            input is LocalLiveInput -> "Preparing offline speech and translation…"
+            else -> "Preparing offline translation…"
+        }
         room.liveLayout(true)
         val task = scope.launch(start = CoroutineStart.LAZY) {
             var model: LiveModel? = null
+            val owner = coroutineContext[Job]
+            val onFatal = { message: String -> if (session === owner) stop(message) }
             try {
+                if (input is LocalLiveInput) {
+                    source = input
+                    input.prepare(this, onFatal)
+                    ensureActive()
+                }
                 if (service == null) model = openLocal()
                 ensureActive()
                 val engine = service ?: checkNotNull(model)
@@ -128,7 +139,7 @@ internal class HandsFree(
                 val stages = engineRegistry(allowCloud = service != null) {
                     translate(engine.descriptor, engine)
                 }
-                val normalize = service == null && input is HearthMic
+                val normalize = service == null && input is LocalLiveInput
                 val conversation = LiveConversation(this, target, clock) { text ->
                     stages.translate(if (normalize) forTranslation(text) else text, selection, "en", target)
                 }
@@ -140,7 +151,7 @@ internal class HandsFree(
                     if (stream === conversation) face.discarded(conversation.state.value)
                 },
                     { if (stream === conversation) status = it },
-                    { if (stream === conversation) stop(it) },
+                    onFatal,
                     { if (stream === conversation) microphone = true })
                 conversation.state.collectLatest { presentation ->
                     reading = presentation.reading(clock())
@@ -153,7 +164,7 @@ internal class HandsFree(
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
-                stop((failure as? LiveTranslationFailure)?.message ?: "Live stopped. Check offline models and permissions.")
+                onFatal((failure as? LiveTranslationFailure)?.message ?: "Live stopped. Check offline models and permissions.")
             } finally {
                 model?.close()
             }

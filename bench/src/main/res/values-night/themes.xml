@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bench_page">@color/bench_ink</color>
+    <style name="BenchBase" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bench_page</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@color/bench_page</item>
+        <item name="android:navigationBarColor">@color/bench_page</item>
+    </style>
+</resources>

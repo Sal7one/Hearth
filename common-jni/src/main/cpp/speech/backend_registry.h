@@ -26,6 +26,10 @@ struct BackendSpec {
             (acceleration == "opencl" && devices == SpeechDevices::CpuVulkanOpenCl);
     }
 
+    // GGML picks its CPU kernels at compile time, so its engines ship a second arm64
+    // build with dot products. ONNX Runtime picks its own when it starts.
+    bool hasDotProductBuild() const { return std::string_view(library) != "libhearth_qwen"; }
+
     bool accepts(const HearthSpeechBackend* api) const {
         return api && api->abi_version == HEARTH_SPEECH_ABI_VERSION && api->size == sizeof(HearthSpeechBackend) &&
             api->id && std::string_view(id) == api->id && api->revision && std::string_view(revision) == api->revision &&

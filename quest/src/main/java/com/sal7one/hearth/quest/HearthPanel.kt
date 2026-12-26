@@ -163,6 +163,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                         Overlay.Plugins -> Plugins(desk, cards)
                         Overlay.Services -> Services(desk)
                         Overlay.Speech -> SpeechSettings(desk)
+                        Overlay.LiveSetup -> LiveSetup(desk)
                         Overlay.Voice -> VoiceSettings(desk)
                         null -> when (desk.page) {
                             Page.Room -> RoomPanel(desk)
@@ -181,7 +182,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                     val tint = if (connected) Apricot else Mint
                     Box(Modifier.size(10.dp).background(tint, CircleShape))
                     Tag(desk.voice.network?.let { "AI voice  ·  ${it.provider.label}" }
-                        ?: if (connected) "Services ready" else "Offline", tint)
+                        ?: if (connected) "Configured" else "Offline", tint)
                     val message = desk.status.ifBlank {
                         when {
                             listen && desk.phraseMode && seats -> when {
@@ -200,6 +201,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
                                 else -> live.status.ifBlank { "Mic off · Live listens until you stop." }
                             }
                             desk.overlay == Overlay.Sizes -> "Sizes are saved on this headset. Pins stay in place."
+                            desk.overlay == Overlay.LiveSetup -> "Ask everyone first. The mic stays off until you start Live."
                             desk.overlay != null -> "Hearth Quest   ·   Settings"
                             desk.page == Page.Game -> "Find the item, say its name, then pick a translation."
                             desk.page == Page.Tutor -> "Practise with Pip   ·   Voice availability depends on your headset."
@@ -337,6 +339,7 @@ internal val theme = darkColorScheme(primary = Mint, onPrimary = Ink, surface = 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Bar {
             Tag("Show")
+            Action("Live setup", Icons.Rounded.GraphicEq) { desk.show(Overlay.LiveSetup) }
             Space()
             for (mode in Lines.entries) Action(if (mode == Lines.Target) desk.target else mode.name, selected = desk.lines == mode) { desk.lines = mode }
         }

@@ -88,10 +88,7 @@ import kotlinx.coroutines.delay
 @Composable internal fun LiveStart(desk: QuestDesk) {
     val context = LocalContext.current.applicationContext
     val live = desk.live
-    val local = remember(context) { LiveModel.bundled(context) }
-    val speech = remember(context) {
-        runCatching { "final.mdl" in context.assets.list("$SPEECH_ASSET/am").orEmpty() }.getOrDefault(false)
-    }
+    val (speech, local) = liveAssets()
     val service = if (live.useService) desk.translator else null
     val provider = live.provider
     val cloud = provider?.let { desk.speech[it] }
@@ -118,6 +115,7 @@ import kotlinx.coroutines.delay
                 Text("English   →   ${desk.target}    ·    $route", color = if (provider == null && service == null) Mint else Apricot,
                     fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Action("Presets", Icons.Rounded.Tune) { desk.show(Overlay.LiveSetup) }
             Action("Head aim", Icons.Rounded.CenterFocusStrong, selected = desk.headAim) { desk.toggleHeadAim() }
             LiveButton(desk, stop = false, enabled = missing == null) {
                 desk.status = ""

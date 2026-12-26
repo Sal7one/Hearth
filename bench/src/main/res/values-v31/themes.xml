@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Bench" parent="BenchBase">
+        <item name="android:windowSplashScreenBackground">@color/bench_page</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_bench</item>
+    </style>
+</resources>

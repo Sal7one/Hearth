@@ -2,6 +2,8 @@
 #define HEARTH_WHISPER_RUNTIME_H
 
 #include "whisper_runtime_api.h"
+#include "arm_cpu_features.h"
+#include "logging.h"
 #include <dlfcn.h>
 #include <mutex>
 #include <stdexcept>
@@ -10,9 +12,33 @@
 namespace stt {
 class WhisperRuntime {
 public:
-    static const HearthWhisperApi& cpu() {
+    // Built for the oldest supported CPU of each ABI. Always available.
+    static const HearthWhisperApi& portableCpu() {
         static const HearthWhisperApi api = hearthWhisperCpuApi();
         return api;
+    }
+    // The fastest CPU build this device can run. Both builds hold the same
+    // pinned source, so a missing or stale faster one costs speed, not captions.
+    static const HearthWhisperApi& cpu() {
+        static const HearthWhisperApi* api = deviceRunsArmV82DotProduct()
+            ? openCpuVariant("libhearth_whisper_dotprod.so", "hearth_whisper_dotprod_api_v1") : nullptr;
+        return api ? *api : portableCpu();
+    }
+    // Returns null when the library is absent or belongs to another build.
+    // A valid one stays loaded for the process, like the Vulkan runtime below.
+    static const HearthWhisperApi* openCpuVariant(const char* name, const char* symbol) {
+        void* library = dlopen(name, RTLD_NOW | RTLD_LOCAL);
+        if (!library) {
+            const char* error = dlerror();
+            LOG_W(TAG_WHISPER, "Using the portable CPU build: %s", error ? error : "loader failed");
+            return nullptr;
+        }
+        auto get = reinterpret_cast<const HearthWhisperApi* (*)()>(dlsym(library, symbol));
+        const HearthWhisperApi* candidate = get ? get() : nullptr;
+        if (hearthWhisperApiValid(candidate)) return candidate;
+        LOG_W(TAG_WHISPER, "Using the portable CPU build: %s does not match this app", name);
+        dlclose(library);
+        return nullptr;
     }
     static const HearthWhisperApi& vulkan() {
         // Invoked only on explicit opt-in. Keep the DSO loaded for process

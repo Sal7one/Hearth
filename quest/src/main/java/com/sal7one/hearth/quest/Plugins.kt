@@ -137,19 +137,34 @@ internal interface ServiceFactory {
             Space()
             Action("Done", Icons.Rounded.Check) { desk.show(null) }
         }
-        key(option) {
+        key(option, desk.sessionEpoch) {
             val enabled = if (option == null) desk.conversation != null else desk.translator?.providerLabel == option.title
+            var tutor by remember { mutableStateOf<CloudProvider?>(null) }
             var url by remember { mutableStateOf(option?.endpoint.orEmpty()) }
             var model by remember { mutableStateOf("") }
             var region by remember { mutableStateOf("") }
             var token by remember { mutableStateOf("") }
-            val optionalKey = option == null || (option.optionalKey && url.trimEnd('/') != option.endpoint)
+            val optionalKey = if (option == null) tutor == null else option.optionalKey && url.trimEnd('/') != option.endpoint
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Tag(if (option == null) "Send shares the last 10 chat messages and your new reply. Choose a trusted chat completions endpoint."
+                Tag(if (option == null) "Pip shares your reply and up to 10 recent messages when you press Send."
                     else "Translate sends text to ${option.label}. Using it in Live sends each final English line. Only trust a known API root with your key.")
                 if (!enabled) {
-                    OutlinedTextField(url, { url = it.take(512); token = "" }, Modifier.fillMaxWidth(), singleLine = true,
+                    if (chat) Bar {
+                        for (provider in listOf(null, CloudProvider.OPENAI, CloudProvider.OPENROUTER)) {
+                            Action(provider?.label ?: "Your PC / custom", selected = provider == tutor) {
+                                if (tutor != provider) {
+                                    token = ""
+                                    tutor = provider
+                                    url = provider?.let { "${it.root}/chat/completions" }.orEmpty()
+                                    model = provider?.translationModel.orEmpty()
+                                    desk.status = ""
+                                }
+                            }
+                        }
+                        if (tutor != null) Tag(url.substringAfter("https://").substringBefore('/'), Apricot)
+                    }
+                    if (tutor == null) OutlinedTextField(url, { url = it.take(512); token = "" }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(if (chat) "Full HTTPS URL ending in /chat/completions" else "HTTPS API root") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     Bar {
@@ -158,7 +173,7 @@ internal interface ServiceFactory {
                         if (option?.hasRegion == true) OutlinedTextField(region, { region = it.take(64) }, Modifier.weight(1f),
                             singleLine = true, label = { Text("Azure region (optional)") })
                         OutlinedTextField(token, { token = it.take(1024) }, Modifier.weight(1f), singleLine = true,
-                            label = { Text(if (optionalKey) "Optional API key" else "${option?.title} API key") },
+                            label = { Text(if (optionalKey) "Optional API key" else "${tutor?.label ?: option?.title} API key") },
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
                     }

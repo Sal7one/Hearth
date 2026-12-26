@@ -61,7 +61,7 @@ namespace stt {
 
     struct WhisperEngine::Impl {
         whisper_context* ctx = nullptr;
-        const HearthWhisperApi* api = &WhisperRuntime::cpu();
+        const HearthWhisperApi* api = &WhisperRuntime::portableCpu();
         std::string runtimeDescription;
         EngineConfig config;
         std::atomic<bool> initialized{false};

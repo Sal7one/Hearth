@@ -1,5 +1,6 @@
 package com.sal7one.common_jni.translation
 
+import com.sal7one.common_jni.core.CpuVariantLibrary
 import com.sal7one.common_jni.model.ModelIntegrity
 import com.sal7one.common_jni.speech.SpeechTextTranslator
 import com.sal7one.common_jni.speech.TranslationDirection
@@ -9,7 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal object LocalTranslationNative {
-    init { System.loadLibrary("transiber_translation") }
+    /** Names the build in use, so a benchmark or a bug report shows which one ran. */
+    val executionInfo = if (CpuVariantLibrary.load("transiber_translation").endsWith(CpuVariantLibrary.SUFFIX))
+        "CPU · llama.cpp · ARMv8.2 dot product" else "CPU · llama.cpp"
     external fun promptProtocolVersion(): Int
     external fun create(path: ByteArray, promptMode: Int): Long
     external fun translate(handle: Long, prompt: ByteArray): ByteArray
@@ -49,7 +52,7 @@ internal interface TranslationRuntime {
 private object CpuTranslationRuntime : TranslationRuntime {
     override fun protocolVersion() = LocalTranslationNative.promptProtocolVersion()
     override fun create(path: ByteArray, promptMode: Int) = LocalTranslationNative.create(path, promptMode)
-    override fun executionInfo(handle: Long) = "CPU · llama.cpp"
+    override fun executionInfo(handle: Long) = LocalTranslationNative.executionInfo
     override fun translate(handle: Long, prompt: ByteArray) = LocalTranslationNative.translate(handle, prompt)
     override fun cancel(handle: Long) = LocalTranslationNative.cancel(handle)
     override fun destroy(handle: Long) = LocalTranslationNative.destroy(handle)

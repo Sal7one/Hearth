@@ -9,14 +9,22 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
+/** Only the archive metadata is needed to validate a Vosk installation. */
+internal interface VoskArchiveSource {
+    val archiveBytes: Long
+    val archiveSha256: String
+    val archiveRoot: String
+    val expandedBytes: Long
+}
+
 /** The original ZIP and the expanded model tree must both match independent catalog pins. */
 internal object VoskPublisherPackage {
-    fun populate(input: InputStream, source: VoskDownload, work: File,
+    fun populate(input: InputStream, source: VoskArchiveSource, work: File,
                  sink: ModelIntegrity.DirectorySink, checkActive: () -> Unit = {}) {
-        val staged = ModelIntegrity.stageFile(input, work, "publisher.zip", source.artifact.sha256,
-            source.artifact.bytes) { checkActive() }
+        val staged = ModelIntegrity.stageFile(input, work, "publisher.zip", source.archiveSha256,
+            source.archiveBytes) { checkActive() }
         try {
-            require(staged.file.length() == source.artifact.bytes) { "Vosk archive has the wrong size" }
+            require(staged.file.length() == source.archiveBytes) { "Vosk archive has the wrong size" }
             // Commons preserves Unix entry modes for rejecting links/special files.
             // The platform ZIP reader handles only STORE/DEFLATE data: using the
             // generic Commons decoder would retain unrelated optional codecs in R8.
@@ -26,7 +34,7 @@ internal object VoskPublisherPackage {
                     val files = mutableSetOf<String>()
                     var entries = 0
                     var expanded = 0L
-                    val root = checkNotNull(source.artifact.archiveRoot)
+                    val root = source.archiveRoot
                     val iterator = metadata.entries
                     while (iterator.hasMoreElements()) {
                         checkActive()

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Center the same 24-unit waveform as BenchStyle inside the 66dp safe circle. -->
+    <group android:translateX="8" android:translateY="8">
+        <path
+            android:strokeColor="#FFAD76"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.2"
+            android:pathData="M2,11v4 M7,7v11 M12,3v18 M17,9v9 M22,11v4" />
+        <path
+            android:fillColor="#79E6CE"
+            android:pathData="M17,2.12a1.68,1.68 0,1 1,0 3.36a1.68,1.68 0,1 1,0 -3.36z" />
+    </group>
+</vector>
