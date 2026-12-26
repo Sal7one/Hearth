@@ -1,5 +1,17 @@
 # Screenshot capture notes
 
+## Hearth Quest
+
+These are native Compose panels rendered by the [Quest UI tests](../../quest/src/test/java/com/sal7one/hearth/quest/QuestPanelTest.kt)
+at 1024 × 592 with sample settings. They show the [0.7.0-dev setup](../../quest/README.md#live-presets).
+Headset testing is still pending.
+
+| Local English to Spanish | Optional continuous speech |
+| --- | --- |
+| ![Vosk and SMaLL-100 running locally](quest/preset-headset.png) | ![Scribe streaming with an empty ElevenLabs key field](quest/preset-stream.png) |
+| **Review before starting** | **Pip tutor setup** |
+| ![Listen with separate speech, translation and face controls](quest/live-start.png) | ![Choose OpenRouter, OpenAI or a custom server for Pip](quest/tutor-preset.png) |
+
 ## Hearth Bench 2.1
 
 Captured on 26 December 2026 on a Samsung SM-S908E running Android 16.

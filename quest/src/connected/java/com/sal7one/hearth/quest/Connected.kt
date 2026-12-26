@@ -3,6 +3,7 @@ package com.sal7one.hearth.quest
 import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineKind
 import com.sal7one.hearth.core.PipelineStage
+import com.sal7one.hearth.core.providers.CloudProvider
 import com.sal7one.transiber.translation.CloudTranslationConnection
 import com.sal7one.transiber.translation.CloudTranslationProtocol
 import com.sal7one.transiber.translation.TextTranslationProvider
@@ -70,6 +71,13 @@ internal class ConnectedServices(private val post: suspend (Request) -> String =
         require(url.isHttps && url.username.isEmpty() && url.password.isEmpty() && url.query == null &&
             url.fragment == null && url.encodedPath.trimEnd('/').endsWith("/chat/completions"))
         require(model.isNotBlank() && model.length <= 128 && key.all { it.code in 33..126 })
+        val host = listOf(CloudProvider.OPENAI, CloudProvider.OPENROUTER).find {
+            url.host == it.root.substringAfter("https://").substringBefore('/')
+        }
+        if (host != null) {
+            require(url.toString().trimEnd('/') == "${host.root}/chat/completions")
+            host.validateKey(key)
+        }
         return TutorConversation { language, history ->
             val target = if (language == "zh") "Mandarin (simplified Chinese)" else languageNames.getValue(language)
             require(history.lastOrNull()?.learner == true)
@@ -83,7 +91,15 @@ internal class ConnectedServices(private val post: suspend (Request) -> String =
                 require(message.text.isNotBlank() && message.text.length <= 1024)
                 messages.put(JSONObject().put("role", if (message.learner) "user" else "assistant").put("content", message.text))
             }
-            val body = JSONObject().put("model", model).put("messages", messages).put("max_tokens", 400)
+            val body = JSONObject().put("model", model).put("messages", messages)
+            if (host == CloudProvider.OPENAI) {
+                body.put("max_completion_tokens", 400)
+                if (model == "gpt-6-luna") body.put("reasoning_effort", "none")
+            } else {
+                body.put("max_tokens", 400)
+                if (host == CloudProvider.OPENROUTER && model == "openai/gpt-6-luna")
+                    body.put("reasoning", JSONObject().put("effort", "none"))
+            }
             val request = Request.Builder().url(url)
                 .apply { if (key.isNotEmpty()) header("Authorization", "Bearer $key") }
                 .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()

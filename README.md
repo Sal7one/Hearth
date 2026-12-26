@@ -13,6 +13,9 @@ opening the downloaded file in a browser. It works offline. See
 The [Hearth Quest 0.6.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.6.0)
 brings live subtitles and language practice to Quest 3 and 3S. It now opens into
 [a dream island](quest/README.md#the-dream) where every word you learn becomes a lantern.
+Building from source? [Quest Live setup](quest/README.md#live-presets) includes a
+no-key headset preset, continuous ElevenLabs speech and short clips with OpenAI
+or Nemotron on OpenRouter. [See the native panels](docs/screenshots/README.md#hearth-quest).
 The Android and desktop downloads below predate the latest provider changes on main.
 
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)

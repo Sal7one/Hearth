@@ -11,6 +11,7 @@ import com.sal7one.common_jni.engine.vosk.VoskEngine
 import com.sal7one.common_jni.model.LanguageConfig
 import com.sal7one.common_jni.model.SttConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -27,11 +28,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Only bundled local speech can prepare before translation is ready. No audio is captured here. */
+internal interface LocalLiveInput : LiveInput {
+    @MainThread fun prepare(scope: CoroutineScope, onFatal: (String) -> Unit)
+}
+
 /** The phone's Vosk engine and continuous PCM input. No OS speech service or network fallback. */
-internal class HearthMic(context: Context) : LiveInput {
+internal class HearthMic(context: Context) : LocalLiveInput {
     private val app = context.applicationContext
-    private val worker = CoroutineScope(Dispatchers.IO)
     private var session: Job? = null
+    private var pending: CompletableDeferred<suspend (VoskEngine) -> Unit>? = null
 
     @MainThread
     override fun start(
@@ -42,12 +48,23 @@ internal class HearthMic(context: Context) : LiveInput {
         onFatal: (String) -> Unit,
         onReady: () -> Unit,
     ) {
+        val gate = checkNotNull(pending)
+        pending = null
+        onStatus("Loading Hearth speech…")
+        gate.complete { engine -> capture(engine, onPartial, onFinal, onDiscard, onStatus, onReady) }
+    }
+
+    @MainThread
+    override fun prepare(scope: CoroutineScope, onFatal: (String) -> Unit) {
         stop()
-        session = worker.launch {
+        val gate = CompletableDeferred<suspend (VoskEngine) -> Unit>()
+        pending = gate
+        // Stay a child of Live even while waiting for translation. Cancelling startup releases
+        // the native handle whether Vosk is still loading or already waiting at the gate.
+        session = scope.launch(Dispatchers.IO) {
             // A rapid Stop/Start must wait for release, even if the caller created another HearthMic.
             try {
                 microphone.withLock {
-                    withContext(Dispatchers.Main.immediate) { onStatus("Loading Hearth speech…") }
                     CommonJni.init(app)
                     val directory = liveSpeechDirectory(app)
                     currentCoroutineContext().ensureActive()
@@ -60,7 +77,9 @@ internal class HearthMic(context: Context) : LiveInput {
                             numThreads = 2,
                             modelSha256 = LIVE_SPEECH_SHA,
                         )).getOrThrow()
-                        capture(engine, onPartial, onFinal, onDiscard, onStatus, onReady)
+                        val beginCapture = gate.await()
+                        currentCoroutineContext().ensureActive()
+                        beginCapture(engine)
                     } finally {
                         // The same owner waits for every in-flight native operation before destruction.
                         withContext(NonCancellable) { engine.release() }
@@ -88,6 +107,7 @@ internal class HearthMic(context: Context) : LiveInput {
         // Cancel pending main-thread deliveries too. Never send a tail transcript after Stop.
         session?.cancel()
         session = null
+        pending = null
     }
 
     private suspend fun capture(

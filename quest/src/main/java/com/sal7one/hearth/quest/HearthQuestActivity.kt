@@ -310,11 +310,8 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onHMDUnmounted() {
         unmounted = true
-        suspendPlayback()
-        desk.speech.clear()
-        desk.voice.useNetwork(null)
-        desk.live.provider = null
-        if (desk.overlay == Overlay.Speech || desk.overlay == Overlay.Voice) desk.show(null)
+        desk.clearConnections()
+        dream?.rest()
         clearSeats()
         desk.people.reset()
         super.onHMDUnmounted()

@@ -17,6 +17,30 @@ class ConnectedServicesTest {
     private fun body(request: Request) =
         JSONObject(Buffer().apply { request.body!!.writeTo(this) }.readUtf8())
 
+    @Test fun tutorPresetsBindTheirOwnKeysAndLimitShortReplies() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val factory = ConnectedServices { request ->
+            requests += request
+            val answer = JSONObject().put("text", "Hola").put("english", "Hello")
+            val message = JSONObject().put("content", answer.toString())
+            JSONObject().put("choices", JSONArray().put(JSONObject().put("message", message))).toString()
+        }
+        val direct = "https://api.openai.com/v1/chat/completions"
+        val router = "https://openrouter.ai/api/v1/chat/completions"
+        assertThrows(IllegalArgumentException::class.java) { factory.chat(direct, "gpt-6-luna", "sk-or-wrong") }
+        assertThrows(IllegalArgumentException::class.java) { factory.chat(router, "openai/gpt-6-luna", "sk-proj-wrong") }
+        val a = factory.chat(direct, "gpt-6-luna", "fixture-direct")
+        val b = factory.chat(router, "openai/gpt-6-luna", "fixture-router")
+        assertTrue(requests.isEmpty())
+        for (session in listOf(a, b)) session.reply("es", listOf(TutorMessage(true, "hello")))
+        assertEquals("Bearer fixture-direct", requests.first().header("Authorization"))
+        assertEquals("Bearer fixture-router", requests.last().header("Authorization"))
+        assertEquals("none", body(requests.first()).getString("reasoning_effort"))
+        assertEquals(400, body(requests.first()).getInt("max_completion_tokens"))
+        assertEquals("none", body(requests.last()).getJSONObject("reasoning").getString("effort"))
+        assertEquals(400, body(requests.last()).getInt("max_tokens"))
+    }
+
     @Test fun explicitTextOnlyAndSeparateCredentials() = runBlocking {
         val requests = mutableListOf<Request>()
         val factory = ConnectedServices { request ->

@@ -5,6 +5,8 @@ The globe switches to Mandarin Chinese with simplified text and pinyin,
 Russian or Arabic. English is the prompt language. The headset remembers
 your choice.
 
+[Live presets on main](#live-presets) · [Native setup previews](../docs/screenshots/README.md#hearth-quest) · [Build both editions](#build-and-verify)
+
 ## Download for Quest 3 and 3S
 
 The [0.6.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.6.0) includes
@@ -64,6 +66,49 @@ python quest/dream/sound.py
 `quest/dream/preview` renders the same models with the same shader code in a
 desktop browser. It is a preview and not a headset capture. Its room is a
 stand-in. Comfort, frame rate and heat still need headset testing.
+
+## Live presets
+
+The **0.7.0-dev** source build adds **Listen → Presets** and **Settings → Live setup**.
+The published 0.6.0 APKs use the individual controls described [below](#live-english-to-spanish).
+
+![Live setup in the native Quest app with Spanish selected](../docs/screenshots/quest/preset-headset.png)
+
+*Native Compose preview from host tests. Headset timing and tracking still need testing.*
+
+For a conversation with one English speaker, try **On headset → Español → Face follow**
+and leave **Bilingual** on. Turn on **Head aim** for hands-free start and stop.
+Choose **Apply preset**, review the route and press **Start live** once everyone agrees.
+Only Start live requests sensors. Choose **Panel only** to leave the camera off.
+The camera can follow one visible face but cannot decide who is talking.
+
+All presets translate final English lines with the bundled SMaLL-100 model. You can
+change the language to Chinese, Russian or Arabic or choose a different translator
+in Listen. The headset loads Vosk and SMaLL-100 in parallel and waits for both
+before capturing local speech. No PC is required.
+
+| Preset | Speech model | What you need |
+| --- | --- | --- |
+| On headset | Vosk Small US English 0.15 | Nothing else. Both models are bundled in Live builds. |
+| Live stream · Quest + | [Scribe v3 Live](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) | An [ElevenLabs key](https://elevenlabs.io/docs/overview/administration/workspaces/api-keys) with speech-to-text access. Streams microphone audio including silence. |
+| Short clips · Quest + | [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) | An [OpenAI API key](https://platform.openai.com/api-keys). Sends short audio segments. |
+| Nemotron · Quest + | [Nemotron 3.5 ASR 0.6B](https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b-20260813) | An [OpenRouter key](https://openrouter.ai/settings/keys). Hearth sends clips through OpenRouter to its provider. |
+| Meta speech | Horizon OS speech recognizer | A supported headset with on-device English recognition. |
+
+Enter a key only in the matching provider’s masked field. Use a dedicated key
+with a low spending limit where available. Setup checks the format locally.
+The first request tests access and may cost money. Switching providers clears
+an unfinished key. Removing the headset clears configured connections.
+Stopping Live turns network speech and translation off for the next session.
+The camera stays local.
+
+For **Pip**, use **Settings → Plugins → Configure → Free chat** in Quest +.
+The OpenAI and OpenRouter buttons fill in the chat endpoint and the appropriate
+[GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) model ID.
+Enter the tutor key separately. You can edit the model or choose **Your PC / custom**
+and enter an accessible HTTPS chat completions endpoint and its model ID.
+This requires an existing service. Automatic discovery and paired PC speech
+streaming are still future work. The built-in lessons work without a key.
 
 ## Live English to Spanish
 
@@ -190,6 +235,9 @@ app data, and leaves camera and microphone consent to the wearer.
 ```
 
 The helper expects the prepared APK and SHA256SUMS in `build/quest-0.6.0`.
+For a prepared development build, put the two `hearth-quest-0.7.0-dev-<edition>-debug.apk`
+files and their `SHA256SUMS` in `build/quest-0.7.0-dev` and pass `-Development`
+alongside `-Install`. The helper checks the selected file before installing it.
 For a fresh Gradle checkout, use `adb devices -l` and install the build
 output with `adb -s SERIAL install -r PATH_TO_APK` instead. Disconnect the
 cable after setup. Local translation and speech run on the headset.
