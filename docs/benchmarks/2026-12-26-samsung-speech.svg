@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="1171" viewBox="0 0 1260 1171" role="img" aria-labelledby="title description" font-family="Segoe UI,Arial,sans-serif">
+<title id="title">Speech recognition on Samsung SM-S908E</title>
+<desc id="description">Time and word error rate for seven English clips, fastest first. The dashed line marks the duration of the audio. Both axes start at zero.</desc>
+<rect width="1260" height="1171" rx="28" fill="#101118"/>
+<rect x="44" y="41.5" width="6.000" height="13" rx="3" fill="#ffad76"/>
+<rect x="53" y="35.5" width="6.000" height="25" rx="3" fill="#ffad76"/>
+<rect x="62" y="31.0" width="6.000" height="34" rx="3" fill="#ffad76"/>
+<rect x="71" y="38.5" width="6.000" height="19" rx="3" fill="#ffad76"/>
+<rect x="80" y="42.5" width="6.000" height="11" rx="3" fill="#ffad76"/>
+<rect x="71" y="29" width="6.000" height="6" rx="3" fill="#79e6ce"/>
+<text x="102" y="55" text-anchor="start" fill="#ffad76" font-size="19" font-weight="700">HEARTH BENCH</text>
+<text x="1216" y="55" text-anchor="end" fill="#b7bacd" font-size="18" font-weight="600">14 MODELS   /   2 PASSES</text>
+<text x="42" y="113" text-anchor="start" fill="#f6f5fc" font-size="42" font-weight="700">Speech recognition on Samsung SM-S908E</text>
+<text x="44" y="150" text-anchor="start" fill="#b7bacd" font-size="21" font-weight="400">7 English FLEURS clips   ·   55.96 s of audio   ·   Lower is better for both measures</text>
+<rect x="44" y="176" width="1172.000" height="1" rx="0" fill="#303343"/>
+<text x="44" y="213" text-anchor="start" fill="#b7bacd" font-size="17" font-weight="700">MODEL</text>
+<text x="356" y="213" text-anchor="start" fill="#79e6ce" font-size="17" font-weight="700">PROCESSING TIME</text>
+<text x="924" y="213" text-anchor="start" fill="#beb3ff" font-size="17" font-weight="700">WORD ERROR RATE</text>
+<text x="356" y="242" text-anchor="start" fill="#b7bacd" font-size="16" font-weight="400">0</text>
+<text x="773" y="242" text-anchor="end" fill="#b7bacd" font-size="16" font-weight="400">95 s</text>
+<text x="924" y="242" text-anchor="start" fill="#b7bacd" font-size="16" font-weight="400">0</text>
+<text x="1098" y="242" text-anchor="end" fill="#b7bacd" font-size="16" font-weight="400">30%</text>
+<text x="601.635" y="242" text-anchor="middle" fill="#ffad76" font-size="16" font-weight="600">Real time · 55.96 s</text>
+<path d="M601.635 248 L601.63 260" stroke="#ffad76" fill="none"/>
+<text x="44" y="290" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Moonshine Tiny EN</text>
+<rect x="356" y="276" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="276" width="6.861" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="290" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">1.56 s</text>
+<rect x="924" y="278" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="278" width="157.429" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="290" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">27.1%</text>
+<text x="44" y="346" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">TranscribePsy 250M</text>
+<rect x="356" y="332" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="332" width="12.326" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="346" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">2.81 s</text>
+<rect x="924" y="334" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="334" width="124.286" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="346" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">21.4%</text>
+<text x="44" y="402" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Phonon 2</text>
+<rect x="356" y="388" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="388" width="22.035" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="402" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">5.02 s</text>
+<rect x="924" y="390" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="390" width="124.286" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="402" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">21.4%</text>
+<rect x="27" y="426" width="1206.000" height="50" rx="10" fill="#28232a"/>
+<rect x="27" y="436" width="4.000" height="30" rx="2" fill="#ffad76"/>
+<text x="44" y="458" text-anchor="start" fill="#ffad76" font-size="21" font-weight="700">Phonon 2.5</text>
+<rect x="356" y="444" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="444" width="22.147" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="458" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">5.05 s</text>
+<rect x="924" y="446" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="446" width="95.286" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="458" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">16.4%</text>
+<text x="44" y="514" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Vosk Small EN *</text>
+<rect x="356" y="500" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="500" width="25.036" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="514" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">5.70 s</text>
+<rect x="924" y="491" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="491" width="165.714" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="503" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">28.6%</text>
+<rect x="924" y="513" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="513" width="153.286" height="10" rx="3" fill="#ffad76"/>
+<text x="1216" y="525" text-anchor="end" fill="#ffad76" font-size="20" font-weight="600">26.4%</text>
+<rect x="27" y="538" width="1206.000" height="50" rx="10" fill="#28232a"/>
+<rect x="27" y="548" width="4.000" height="30" rx="2" fill="#ffad76"/>
+<text x="44" y="570" text-anchor="start" fill="#ffad76" font-size="21" font-weight="700">Cohere Transcribe 2 Nano</text>
+<rect x="356" y="556" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="556" width="38.369" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="570" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">8.74 s</text>
+<rect x="924" y="558" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="558" width="78.714" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="570" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">13.6%</text>
+<text x="44" y="626" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Omnilingual CTC 300M</text>
+<rect x="356" y="612" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="612" width="41.333" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="626" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">9.42 s</text>
+<rect x="924" y="614" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="614" width="124.286" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="626" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">21.4%</text>
+<text x="44" y="682" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Whisper Tiny</text>
+<rect x="356" y="668" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="668" width="56.314" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="682" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">12.83 s</text>
+<rect x="924" y="670" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="670" width="91.143" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="682" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">15.7%</text>
+<text x="44" y="738" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Qwen3-ASR 0.6B</text>
+<rect x="356" y="724" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="724" width="80.729" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="738" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">18.39 s</text>
+<rect x="924" y="726" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="726" width="70.429" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="738" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">12.1%</text>
+<rect x="27" y="762" width="1206.000" height="50" rx="10" fill="#28232a"/>
+<rect x="27" y="772" width="4.000" height="30" rx="2" fill="#ffad76"/>
+<text x="44" y="794" text-anchor="start" fill="#ffad76" font-size="21" font-weight="700">Nemotron 3.5 ASR</text>
+<rect x="356" y="780" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="780" width="96.091" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="794" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">21.89 s</text>
+<rect x="924" y="782" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="782" width="128.429" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="794" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">22.1%</text>
+<text x="44" y="850" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Fun-ASR MLT Nano</text>
+<rect x="356" y="836" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="836" width="102.447" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="850" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">23.34 s</text>
+<rect x="924" y="838" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="838" width="91.143" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="850" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">15.7%</text>
+<text x="44" y="906" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Cohere Transcribe Arabic</text>
+<rect x="356" y="892" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="892" width="156.807" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="906" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">35.72 s</text>
+<rect x="924" y="894" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="894" width="87.000" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="906" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">15.0%</text>
+<text x="44" y="962" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">OWSM v4 Base</text>
+<rect x="356" y="948" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="948" width="209.655" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="962" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">47.76 s</text>
+<rect x="924" y="950" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="950" width="120.143" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="962" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">20.7%</text>
+<text x="44" y="1018" text-anchor="start" fill="#f6f5fc" font-size="21" font-weight="500">Audar V1 Flash</text>
+<rect x="356" y="1004" width="417.000" height="14" rx="4" fill="#303343"/>
+<rect x="356" y="1004" width="396.458" height="14" rx="4" fill="#79e6ce"/>
+<text x="885" y="1018" text-anchor="end" fill="#f6f5fc" font-size="21" font-weight="600">90.32 s</text>
+<rect x="924" y="1006" width="174.000" height="10" rx="3" fill="#303343"/>
+<rect x="924" y="1006" width="107.714" height="10" rx="3" fill="#beb3ff"/>
+<text x="1216" y="1018" text-anchor="end" fill="#beb3ff" font-size="20" font-weight="600">18.6%</text>
+<path d="M601.63 260 V1039" stroke="#ffad76" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="44" y="1048" width="1172.000" height="1" rx="0" fill="#303343"/>
+<text x="44" y="1084" text-anchor="start" fill="#ffad76" font-size="18" font-weight="600">Highlighted models</text>
+<text x="229" y="1084" text-anchor="start" fill="#b7bacd" font-size="18" font-weight="400">·   Guide picks for different language and streaming needs.</text>
+<text x="44" y="1112" text-anchor="start" fill="#b7bacd" font-size="18" font-weight="400">Each row uses the recommended setting or the standard build. Timing excludes loading and warm-up.</text>
+<text x="44" y="1140" text-anchor="start" fill="#ffad76" font-size="18" font-weight="400">* Text changed on repeat. Where error rates differ, the first pass appears above the second.</text>
+</svg>

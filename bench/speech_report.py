@@ -96,6 +96,8 @@ class Row:
     second_pass_s: float | None = None
     max_thermal: int | None = None
     median_load_s: float | None = None
+    second_wer_pct: float | None = None
+    unchanged_on_repeat: int | None = None
 
 
 def settings(model, runs, refs):
@@ -124,6 +126,8 @@ def settings(model, runs, refs):
         row.first_pass_s = totals[0]
         if len(totals) >= 2:
             row.second_pass_s = totals[1]
+            row.second_wer_pct = 100 * wer(refs, group[1]["texts"])
+            row.unchanged_on_repeat = sum(a == b for a, b in zip(group[0]["texts"], group[1]["texts"], strict=True))
         loads = [run.get("loadMs", 0) for run in group]
         if all(math.isfinite(ms) and ms > 0 for ms in loads):
             row.median_load_s = statistics.median(loads) / 1000

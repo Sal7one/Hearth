@@ -3,10 +3,30 @@
 Compare speech and translation engines on your Android phone. Bench is a separate app
 (`com.sal7one.hearth.bench`). Your Hearth installation and settings stay unchanged.
 
+## On a Samsung phone
+
+Phonon 2.5 processed 55.96 seconds of recorded English in **5.05 seconds**
+with a **16.4% word error rate**. Cohere Transcribe 2 Nano took **8.74 seconds**
+with **13.6%**. That’s four fewer word errors for about 3.7 seconds of extra
+processing across seven clips on a Samsung SM-S908E.
+
+<table>
+  <tr><th>Home</th><th>Models</th><th>Results</th></tr>
+  <tr>
+    <td><a href="../docs/screenshots/bench/home.png"><img src="../docs/screenshots/bench/home.png" width="220" alt="Hearth Bench showing a measured speedup and the Quick, CPU and Full modes" /></a></td>
+    <td><a href="../docs/screenshots/bench/models.png"><img src="../docs/screenshots/bench/models.png" width="220" alt="Speech model picker showing download sizes and installed models" /></a></td>
+    <td><a href="../docs/screenshots/bench/results.png"><img src="../docs/screenshots/bench/results.png" width="220" alt="Processing times and word error rates measured on the Samsung phone" /></a></td>
+  </tr>
+</table>
+
+[See the chart and method](../docs/benchmarks/2026-12-26-samsung-speech.md) ·
+[Download all settings as CSV](../docs/benchmarks/2026-12-26-samsung-speech.csv) ·
+[Screenshot details](../docs/screenshots/README.md#hearth-bench-21)
+
 ## A first run
 
 1. In **Models**, start with Cohere Transcribe 2 Nano (335 MB), or Moonshine Tiny EN (30 MB) for a small download. Bench verifies every package before use. Leave extra space for the expanded files. Once installed, local tests work offline.
-2. In **Home**, choose **Quick** and start. Keep the phone unlocked with Bench visible. If the phone heats up, Bench waits for it to cool. Leaving the app makes Bench repeat the interrupted measurement.
+2. In **Home**, choose **Quick** and start. Keep the phone unlocked with Bench visible. Bench waits between settings while the phone cools. On Android 10 and later, it checks every five seconds during a run and stops at severe thermal status or higher. Completed models stay saved. Leaving the app makes Bench repeat the interrupted measurement.
 3. In **Results**, compare time and text quality together. Bench keeps the latest complete test for each model. Stopping mid-model preserves its previous result. Older reports still load, even when their date and mode are unknown.
 
 | Mode | What runs |
@@ -53,7 +73,10 @@ Hearth Bench does not change the settings used by Hearth.
 
 ## Run over USB
 
-Use Python 3.11+, `ANDROID_HOME`, Android platform tools, NDK 27.0.12077973, CMake and Ninja.
+Use Python 3.11+, Git, `ANDROID_HOME`, Android platform tools, NDK 27.0.12077973, CMake and Ninja.
+The build applies [the prompt cache experiment](src/main/cpp/prompt-cache.patch) to a copy
+of the translation wrapper and its tests under `build/bench/translation`. Production libraries
+continue to use the pinned source in `common-jni`.
 Enable USB debugging and authorize the computer on the phone. From the repository root, build
 and launch a small test with automatic download of the selected model.
 
@@ -96,10 +119,13 @@ from one physical phone and the same suite revision.
 
 ```sh
 python bench/speech_report.py first.json second.json --csv settings.csv --markdown summary.md
+python bench/speech_chart.py settings.csv chart.svg --device "Phone model"
 python -B -m unittest discover -s bench -p "test_*.py"
 ```
 
-Review the generated metrics, then include phone model, chipset, Android version,
+The chart expects two passes on the seven English clips. It shows the recommended
+setting or the standard build when a comparison is unavailable. Review the
+generated metrics, then include phone model, chipset, Android version,
 Bench revision, language, test mode and failures with your contribution. The CSV
 contains per-setting aggregates, pass totals, peak resident memory, thermal status
 and fixed error categories. Leave weights, audio, transcripts, keys and serial

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.coroutineContext
+
+/** A single large decode can heat the device before the next between-run check. */
+internal suspend fun <T> monitorTemperature(
+    thermal: () -> Int,
+    intervalMs: Long = 5_000,
+    measure: suspend () -> T,
+): T = coroutineScope {
+    val monitor = launch {
+        while (true) {
+            delay(intervalMs)
+            check(thermal() < 3) { "Stopped because the phone is too warm. Let it cool before retrying." }
+        }
+    }
+    try {
+        measure()
+    } finally {
+        monitor.cancel()
+    }
+}
 
 data class UiState(
     val selected: Set<String> = emptySet(), val present: Set<String> = emptySet(), val downloading: Map<String, Float> = emptyMap(),
@@ -184,7 +204,7 @@ class BenchViewModel(private val app: Application) : AndroidViewModel(app) {
             }
             val hidden = timesHidden
             mutable.update { it.copy(cooling = false, activity = "${model.label} · ${config.label}") }
-            val measured = runner.run(model, config, 1)
+            val measured = monitorTemperature(runner::thermal) { runner.run(model, config, 1) }
             if (visible.value && hidden == timesHidden) return measured
         }
     }

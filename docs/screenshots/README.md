@@ -1,5 +1,21 @@
 # Screenshot capture notes
 
+## Hearth Bench 2.1
+
+Captured on 26 December 2026 on a Samsung SM-S908E running Android 16.
+These are unedited 1440 × 3088 screenshots of the separate
+[Hearth Bench app](../../bench/README.md) during and after local speech tests.
+
+| Screenshot | What to look for |
+| --- | --- |
+| [Home](bench/home.png) | Fastest qualifying speedup relative to the same model’s standard build, plus Quick, CPU and Full modes. |
+| [Models](bench/models.png) | The installed models and package sizes on this phone. |
+| [Results](bench/results.png) | Time spent processing seven English clips and word errors against the published transcripts. Cohere Transcribe Arabic also used English audio. |
+| [Voxtral in progress](bench/voxtral-in-progress.png) | The first CPU step was still running when this screenshot was taken. We stopped the test after repeated thermal warnings. |
+
+See [the Samsung measurements](../benchmarks/2026-12-26-samsung-speech.md)
+for the test method, failed GPU settings and complete results.
+
 ## Owner-shared overlay and Quick Settings examples
 
 Added on 2026-09-22 from four images supplied by the project owner for publication.

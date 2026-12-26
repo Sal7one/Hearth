@@ -7,6 +7,9 @@ partial appears, how often it changes, and how long the final caption takes afte
 speech ends. Seven short English recordings can test a batch path and reveal a broken
 backend. They cannot answer those three live questions.
 
+See the [Samsung speech benchmark](2026-12-26-samsung-speech.md) for measured
+processing times, word errors and memory on one physical Android phone.
+
 ## What to try in Hearth
 
 | Need | Candidate | Why it belongs on the shortlist |

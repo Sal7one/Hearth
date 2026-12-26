@@ -35,6 +35,14 @@ class SpeechReportTests(unittest.TestCase):
         self.assertAlmostEqual(0.4, report.wer(REFS, ["A!", "two more extra words"]))
         self.assertEqual(0, report.wer(["IT'S naïve_3"], ["it's NAÏVE 3."]))
 
+    def test_different_second_pass_retains_both_scores_without_recommending(self):
+        data = export([run(threads=None), run(threads=None, texts=["word", REFS[1]])], "vosk-small-en-us-0.15")
+        row, = report.comparison([data], REFS)["vosk-small-en-us-0.15"]
+        self.assertEqual((0, 20, 1), (row.wer_pct, row.second_wer_pct, row.unchanged_on_repeat))
+        self.assertFalse(row.stable)
+        self.assertFalse(row.recommended)
+        self.assertIsNone(row.speedup)
+
     def test_sums_item_medians_and_compares_exact_text(self):
         candidate = run("dotprod", 4, 50, ["A word", REFS[1]])
         candidate["milliseconds"] = [[10, 1000], [1000, 20], [100, 100]]
