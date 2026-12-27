@@ -4,13 +4,10 @@ import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PcmFrame
 import com.sal7one.hearth.core.SpeechSegment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -81,44 +78,14 @@ internal object DesktopCohere {
         val maximum = desktopSpeechWindowMs(selection, live)
         require(maximum <= 15000 && maximum % 20 == 0) { "Use a 1–15 second window in 20 ms steps" }
         val (model, speakers) = verify(selection)
-        var engine: DesktopBackendSpeechEngine? = null
-        try {
-            // Publish inside the IO block so cancellation during open still closes the handle.
-            withContext(Dispatchers.IO) {
-                engine = DesktopBackendSpeechEngine.open(
-                    LIBRARY, "cohere_v2", model, language, threads,
-                    entrySymbol = if (live) "hearth_cohere_v2_backend_v1" else "hearth_cohere_v2_file_backend_v1",
-                    encoder = speakers, maximumMs = maximum, thresholdDb = if (live) -45f else -70f,
-                )
-            }
-            val active = checkNotNull(engine)
-            var accepted = 0L
-            var start = 0L
-            var sequence = 0
-            suspend fun feed(samples: FloatArray, finish: Boolean) {
-                val owner = currentCoroutineContext()
-                val events = joinedBlocking(active::cancel) {
-                    owner.ensureActive()
-                    active.feed(samples, finish)
-                }
-                accepted += samples.size
-                for (event in events) {
-                    val segment = decode(event, speakers != null, sequence, start, accepted, language) ?: continue
-                    emit(segment)
-                    sequence++
-                    start = segment.endMs * 16
-                }
-            }
-            frames.collect { frame ->
-                val pcm = ByteBuffer.wrap(frame.bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                while (pcm.hasRemaining()) {
-                    feed(FloatArray(minOf(pcm.remaining(), 16000)) { pcm.get() / 32768f }, false)
-                }
-            }
-            feed(FloatArray(0), true)
-            check(sequence > 0) { "No speech was recognized in the supplied audio" }
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) { engine?.close() }
+        streamDesktopSpeech(frames, emit, open = {
+            DesktopBackendSpeechEngine.open(
+                LIBRARY, "cohere_v2", model, language, threads,
+                entrySymbol = if (live) "hearth_cohere_v2_backend_v1" else "hearth_cohere_v2_file_backend_v1",
+                encoder = speakers, maximumMs = maximum, thresholdDb = if (live) -45f else -70f,
+            )
+        }) { event, sequence, start, accepted ->
+            decode(event, speakers != null, sequence, start, accepted, language)
         }
     }
 }

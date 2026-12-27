@@ -65,6 +65,7 @@ tasks.named("preBuild") { dependsOn(clips, publishers, checkVariants) }
 
 dependencies {
     implementation(project(":common-jni"))
+    implementation(project(":hearth-core"))
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)

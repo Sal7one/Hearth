@@ -185,6 +185,11 @@ def require_exports(dylib, prefix, expected):
 
 def snapshot():
     paths = [ROOT / "scripts/desktop/build-native.py", ROOT / "scripts/desktop/windows_stages.py"]
+    paths.extend([ROOT / "scripts/tinyasr/build.py", ROOT / "docs/models/tinyasr.json",
+                  ROOT / "common-jni/src/main/cpp/speech/tinyasr/versions.h"])
+    runtime = ROOT / "scripts/tinyasr/runtime"
+    paths.extend(p for p in runtime.rglob("*") if p.is_file() and "target" not in p.parts and
+                 (p.suffix == ".rs" or p.name in {"Cargo.lock", "Cargo.toml"}))
     cuda_stager = ROOT / "scripts/desktop/stage-cuda-runtime.py"
     if cuda_stager.is_file(): paths.append(cuda_stager)
     for folder in ["scripts/desktop/native", "desktop-runtime/src/main/cpp", "common-jni/src/main/cpp/ocr"]:
@@ -455,6 +460,23 @@ def ct2_install(build_dir, output, jobs):
     return sha(receipt) if receipt.is_file() else ""
 
 
+def tinyasr_install(output, windows):
+    """Bundle only the Rust backend. Each language pack and VAD are installed separately."""
+    target = output / ("hearth_tinyasr.dll" if windows else "libhearth_tinyasr.dylib")
+    subprocess.run([sys.executable, "-B", str(ROOT / "scripts/tinyasr/build.py"),
+                    "--desktop", "--output", str(target)], check=True)
+    if windows:
+        windows_stages.require_exports(target, "hearth_speech_backend_v1", 1)
+        windows_stages.require_system_imports(target)
+    else:
+        require_exports(target, "_hearth_speech_backend_v1", 1)
+        for line in subprocess.check_output(["otool", "-L", str(target)], text=True).splitlines()[1:]:
+            dependency = line.strip().split(" ")[0]
+            if dependency and not dependency.startswith(("/usr/lib/", "/System/Library/", "@rpath/" + target.name)):
+                raise RuntimeError(f"TinyASR has an unbundled dependency: {dependency}")
+    return json.loads((ROOT / "docs/models/tinyasr.json").read_text(encoding="utf-8"))["runtimeRevision"]
+
+
 def speech_backend_install(names, output, jobs):
     """Build the pinned speech backends with the host recipe and stage their dylibs."""
     environment = os.environ.copy()
@@ -714,7 +736,7 @@ def magpie_install(output, nemo_root, build_dir, jobs, windows=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=["all", "whisper", "translation", "supertonic", "ocr", "onnx", "ct2", "moss", "omnivoice", "magpie", "chatterbox", "backend", "vosk", "ming"], default="all")
-    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: transcribepsy, nemotron, transcribe_cpp (macOS arm64), nemotron-cuda (Windows x64). "
+    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: tinyasr, transcribepsy, nemotron, transcribe_cpp (macOS arm64), nemotron-cuda (Windows x64). "
                         "Default: every backend this host can build; nemotron-cuda only when fetch-cuda-toolkit.py has fetched its build tools")
     parser.add_argument("--llama-root", type=Path, default=ROOT / "build/translation-runtime/llama.cpp")
     parser.add_argument("--sherpa-root", type=Path, default=ROOT / "build/desktop-dependencies/sherpa-onnx")
@@ -746,7 +768,12 @@ def main():
     args.build_dir.mkdir(parents=True, exist_ok=True)
     stages = ["whisper", "translation", "supertonic", "ocr"] if args.stage == "all" else [args.stage]
     windows = target == "windows-x64"
-    supported = EXTENDED_STAGES if target == "macos-arm64" else WINDOWS_EXTENDED_STAGES if windows else []
+    intel_mac = target == "macos-x64"
+    supported = {
+        "macos-arm64": EXTENDED_STAGES,
+        "macos-x64": ["backend"],  # TinyASR uses the portable CPU backend.
+        "windows-x64": WINDOWS_EXTENDED_STAGES,
+    }.get(target, [])
     if args.stage == "all":
         stages.extend(supported)
         skipped = [name for name in EXTENDED_STAGES if name not in supported]
@@ -756,7 +783,7 @@ def main():
         if name in EXTENDED_STAGES and name not in supported and not (windows and name in WINDOWS_ON_REQUEST_STAGES):
             parser.error(f"The {name} stage is built for macOS arm64{' and Windows x64' if name in WINDOWS_EXTENDED_STAGES + WINDOWS_ON_REQUEST_STAGES else ''} only; host is {target}")
     if args.speech_backends is None:
-        speech_backends = ["transcribepsy", "nemotron"]
+        speech_backends = ["tinyasr"] if intel_mac else ["transcribepsy", "nemotron", "tinyasr"]
         if target == "macos-arm64":
             speech_backends.append("transcribe_cpp")
         if windows and "backend" in stages:
@@ -768,7 +795,7 @@ def main():
                 print(f"Nemotron CUDA backend not built: {reason}. To build it: python scripts/desktop/fetch-cuda-toolkit.py --accept-nvidia-eula", file=sys.stderr)
     else:
         speech_backends = [value.strip() for value in args.speech_backends.split(",") if value.strip()]
-    allowed = ("transcribepsy", "nemotron", "nemotron-cuda") if windows else ("transcribepsy", "nemotron", "transcribe_cpp")
+    allowed = ("tinyasr",) if intel_mac else ("transcribepsy", "nemotron", "tinyasr", "nemotron-cuda" if windows else "transcribe_cpp")
     if any(value not in allowed for value in speech_backends):
         parser.error("--speech-backends accepts " + ", ".join(allowed) + " on this host")
     if args.nemotron_cuda_native:
@@ -865,15 +892,21 @@ def main():
     backend_revisions = None
     nemotron_cuda = None
     vosk_upstreams = None
+    cpp_backends = [name for name in speech_backends if name != "tinyasr"]
     if "backend" in stages:
-        if windows:
-            backend_revisions, nemotron_cuda = windows_stages.speech_backends(speech_backends, output, args.jobs,
+        if not cpp_backends:
+            # A TinyASR-only rebuild must leave installed C++ backends and their notices intact.
+            backend_revisions = {}
+        elif windows:
+            backend_revisions, nemotron_cuda = windows_stages.speech_backends(cpp_backends, output, args.jobs,
                 {"transcribepsy": TRANSCRIBEPSY_PIN, "nemotron": NEMO_PIN, "sentencepiece": SENTENCEPIECE_PIN}, args.nemotron_cuda_native)
             if nemotron_cuda is None:
                 # A CUDA backend from an earlier build must not outlive the build that leaves it out.
                 for name in windows_stages.NEMOTRON_CUDA.values(): (output / name).unlink(missing_ok=True)
         else:
-            backend_revisions = speech_backend_install(speech_backends, output, args.jobs)
+            backend_revisions = speech_backend_install(cpp_backends, output, args.jobs)
+        if "tinyasr" in speech_backends:
+            backend_revisions["tinyasrRevision"] = tinyasr_install(output, windows)
     ming_revisions = None
     if "ming" in stages:
         ming_revisions = ming_install(output, windows)
@@ -1176,7 +1209,7 @@ def main():
             raise RuntimeError("CUDA runtime receipt no longer matches its bundled files; restage with --cuda")
         manifest["cudaRuntime"] = cuda_receipt
     # The Nemotron CUDA backend: recorded when built now, kept when an unrelated stage was rebuilt and its files are unchanged.
-    recorded = nemotron_cuda or (previous_manifest.get("nemotronCuda") if "backend" not in stages else None)
+    recorded = nemotron_cuda or (previous_manifest.get("nemotronCuda") if "backend" not in stages or not cpp_backends else None)
     if recorded:
         members = [recorded[key] for key in ("backend", "blas", "notices")]
         if nemotron_cuda:

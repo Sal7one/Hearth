@@ -30,6 +30,7 @@ tasks.processResources {
     from("../common-jni/src/main/assets/ocr") { include("manga.json","manga-provenance.json","koharu-provenance.json");into("ocr") }
     from("../common-jni/src/main/assets/ocr") { include("latin.json", "arabic.json", "cjk.json", "cyrillic.json", "provenance.json"); into("ocr") }
     from("../common-jni/src/main/assets/licenses/ocr") { into("licenses/ocr") }
+    from("../common-jni/src/main/assets/licenses/tinyasr") { into("licenses/tinyasr") }
     from("../common-jni/src/main/assets/licenses/android/Apache-2.0.txt") { into("licenses/ocr") }
     from(layout.projectDirectory.dir("native-libs")) {
         into("native")

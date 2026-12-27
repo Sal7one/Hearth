@@ -37,7 +37,7 @@ processing across seven clips on a Samsung SM-S908E.
 
 ## Engine coverage
 
-The 16 speech checkpoints below exercise 14 Android speech paths, counting the two
+The 18 speech checkpoints below exercise 15 Android speech paths, counting the two
 Cohere backends separately. [Choosing speech engines](../docs/benchmarks/2026-12-26-speech-engines.md)
 covers language fit and streaming candidates.
 
@@ -48,6 +48,7 @@ covers language fit and streaming candidates.
 | Dedicated native backends | TranscribePsy 250M, Audar V1 Flash, OWSM v4 Base | CPU builds and threads. TranscribePsy also has GPU paths. |
 | Sherpa / ONNX Runtime | Phonon 2, Phonon 2.5, Moonshine Tiny EN, Qwen3-ASR 0.6B, Omnilingual CTC 300M v2 | Threads. The runtime selects CPU kernels internally. |
 | Vosk | Small US English 0.15 | One CPU result through Hearth’s batch recognizer. |
+| TinyASR | INT4 English / Spanish / Italian / Portuguese and English / Russian / Ukrainian | CPU threads with the publisher’s Silero VAD and the streaming decoder. Both use English for this suite. |
 | whisper.cpp | Tiny Q5_1, Large v3 Turbo Q5_0 | CPU builds, thread counts and optional Vulkan. |
 
 Bench also includes five translation checkpoints. Pick speech IDs explicitly to run

@@ -13,6 +13,8 @@ hearth-tts-chatterbox/src/main/assets/licenses/chatterbox/perth-conversion.json 
 scripts/build-arm-dotprod.py text eol=lf
 scripts/native_abis.py text eol=lf
 scripts/speech/** text=auto eol=lf
+scripts/tinyasr/** text=auto eol=lf
+common-jni/src/main/assets/licenses/tinyasr/** text eol=lf
 scripts/voice/** text=auto eol=lf
 scripts/translation/** text=auto eol=lf
 scripts/whisper/** text=auto eol=lf

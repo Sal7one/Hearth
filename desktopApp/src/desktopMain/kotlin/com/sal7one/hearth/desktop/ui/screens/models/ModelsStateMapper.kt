@@ -10,6 +10,7 @@ import com.sal7one.hearth.desktop.ModelTransfer
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
+import com.sal7one.hearth.desktop.ui.language.languageLabel as sourceLabel
 import java.util.Locale
 
 /**
@@ -137,10 +138,7 @@ internal fun formatBytes(bytes: Long): String {
 internal fun languageLabel(languages: Set<String>): String {
     if (languages.isEmpty()) return "Languages not listed"
     if ("multilingual" in languages) return "Multiple languages"
-    val names = languages.take(3).map { code ->
-        runCatching { Locale.forLanguageTag(code).getDisplayName(Locale.ENGLISH) }
-            .getOrNull()?.takeIf { it.isNotBlank() } ?: code.uppercase()
-    }
+    val names = languages.take(3).map(::sourceLabel)
     val suffix = if (languages.size > 3) " +${languages.size - 3}" else ""
     return names.joinToString(", ") + suffix
 }

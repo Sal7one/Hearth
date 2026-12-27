@@ -240,6 +240,19 @@ for name, digest in speech['adapterSources'].items():
 pins = dict(re.findall(r'#define\s+(HEARTH_\w+_REVISION)\s+"([0-9a-f]+)"', (root/'common-jni/src/main/cpp/speech/backend_versions.h').read_text()))
 assert speech['abi'] == 2, 'Speech ABI mismatch'
 assert pins == speech['pins'] == speech_gpu['pins'], 'Speech runtime revision mismatch'
+tiny_dir = root / 'common-jni/src/main/assets/licenses/tinyasr'
+tiny = json.loads((tiny_dir/'runtime-build.json').read_text())
+tiny_catalog = json.loads((root/'docs/models/tinyasr.json').read_text(encoding='utf-8'))
+assert tiny['revision'] == tiny_catalog['runtimeRevision']
+assert f'#define HEARTH_TINYASR_REVISION "{tiny["revision"]}"' in (root/'common-jni/src/main/cpp/speech/tinyasr/versions.h').read_text()
+assert tiny['sourceSetSha256'] == source_set_digest(tiny['sources'])
+for name, digest in tiny['sources'].items():
+    assert hashlib.sha256((root/name).read_bytes()).hexdigest() == digest, f'TinyASR must be rebuilt: {name}'
+assert {(a['abi'], a['file']) for a in tiny['artifacts']} == {(abi, 'libhearth_tinyasr.so') for abi in ABIS}
+for artifact in tiny['artifacts']:
+    name = f"lib/{artifact['abi']}/{artifact['file']}"
+    assert vendor_hashes[name] == artifact['sha256'], f'TinyASR pin mismatch: {name}'
+    assert (libroot/artifact['abi']/artifact['file']).stat().st_size == artifact['bytes']
 dotprod_pins = {'translation': record['llama_revision'], 'nemotron': pins['HEARTH_NEMO_REVISION'],
     'transcribepsy': pins['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
     'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
@@ -263,6 +276,7 @@ assert hashlib.sha256((ocr_assets/'manga.json').read_bytes()).hexdigest() == man
 assert len(json.loads((ocr_assets/'manga.json').read_text())) == manga['classes'] == 6144
 
 expected_libs = {'libtransiber_translation.so','libcommon_jni.so','libc++_shared.so','libvosk.so','libonnxruntime.so','libhearth_qwen.so','libhearth_nemotron.so','libhearth_transcribepsy.so','libandroidx.graphics.path.so','libdatastore_shared_counter.so','libimage_processing_util_jni.so'}
+expected_libs.add('libhearth_tinyasr.so')
 # Prebuilt TTS families are ARM64-only: their wrappers and runtime DSOs travel together.
 # So is Whisper's ARMv8.2 build, which Gradle compiles beside libcommon_jni.
 arm64_only_libs = {
@@ -296,6 +310,9 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
         assert signers == delivery_signers, f'{apk.name}: signer differs from the other delivery APKs; upgrades would fail'
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as tmp:
         native = [n for n in archive.namelist() if n.startswith('lib/') and n.endswith('.so')]
+        for notice in tiny_dir.iterdir():
+            if notice.is_file():
+                assert archive.read('assets/licenses/tinyasr/' + notice.name) == notice.read_bytes(), notice.name
         packaged_abis = set(ABIS) if architecture == 'universal' else {architecture}
         aria_abis = packaged_abis & {'arm64-v8a', 'x86_64'} if flavor == 'play' else set()
         aria_name = 'libhearth_aria2c.so'
@@ -341,6 +358,11 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
             needed = set(re.findall(r'\(NEEDED\).*?\[(.*?)\]', dynamic))
             allowed_platform = platform | ({'libvulkan.so'} if gpu_artifacts.get(file.name, (None, False))[1] else set())
             assert not needed - flavor_libs - allowed_platform, (name, needed)
+            if file.name == 'libhearth_tinyasr.so':
+                symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)
+                exports = {line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)}
+                assert exports == {'hearth_speech_backend_v1'}, exports
+                assert not needed - {'libc.so', 'libm.so', 'libdl.so', 'liblog.so'}, needed
             if file.name in ('libtransiber_translation.so', gpu_binary['name'], opencl_binary['name']):
                 prefix = 'Java_com_sal7one_common_1jni_translation_' + ({'libtransiber_translation_vulkan.so': 'LocalTranslationVulkanNative_', 'libtransiber_translation_opencl.so': 'LocalTranslationOpenClNative_'}.get(file.name, 'LocalTranslationNative_'))
                 symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)

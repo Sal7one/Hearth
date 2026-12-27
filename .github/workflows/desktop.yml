@@ -7,6 +7,8 @@ on:
       - 'desktop*/**'
       - 'hearth-core/**'
       - 'scripts/desktop/**'
+      - 'scripts/tinyasr/**'
+      - 'docs/models/tinyasr.json'
       - 'hearth-tts/src/**'
       - 'hearth-tts-*/src/**'
       - 'common-jni/src/main/cpp/**'
@@ -18,6 +20,8 @@ on:
       - 'desktop*/**'
       - 'hearth-core/**'
       - 'scripts/desktop/**'
+      - 'scripts/tinyasr/**'
+      - 'docs/models/tinyasr.json'
       - 'hearth-tts/src/**'
       - 'hearth-tts-*/src/**'
       - 'common-jni/src/main/cpp/**'
@@ -51,8 +55,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d
-      - name: Install the pinned Ming Rust toolchain
-        if: matrix.os == 'macos-15' || matrix.os == 'windows-latest'
+      - name: Install the Rust toolchain for speech and voice
         shell: bash
         run: |
           rustup toolchain install 1.99.0 --profile minimal
@@ -99,6 +102,7 @@ jobs:
       - name: Verify model catalog matches Android pins
         shell: bash
         run: |
+          python scripts/tinyasr/catalog.py --check
           python scripts/desktop/generate-catalog.py --check
           python -m unittest discover -s scripts/desktop -p 'test_*.py'
       - name: Prepare pinned model-free native dependencies

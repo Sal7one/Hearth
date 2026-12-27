@@ -3,12 +3,13 @@ package com.sal7one.transiber.setup
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.models.SpeechArtifact
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.translation.MarianPackage
 
 internal enum class LocalBundleKind(val translates: Boolean) {
-    SHORT_CAPTIONS(false), PHONON_CAPTIONS(false), STREAMING_CAPTIONS(false), COMPACT_CAPTIONS(false),
+    SHORT_CAPTIONS(false), PHONON_CAPTIONS(false), STREAMING_CAPTIONS(false), COMPACT_CAPTIONS(false), TINYASR_CAPTIONS(false),
     BALANCED_TRANSLATION(true), SPEAKER_TRANSLATION(true), MULTILINGUAL_TRANSLATION(true),
     QUICKMT_TRANSLATION(true), FAST_TRANSLATION(true), BROAD_TRANSLATION(true),
 }
@@ -80,6 +81,12 @@ internal object LocalBundlePresets {
                 .takeIf { source in it.sourceLanguages && target in it.targetLanguages }?.id ?: return null
             else -> null
         }
+        val tinyPack = if (kind == LocalBundleKind.TINYASR_CAPTIONS) {
+            TinyAsrCatalog.packs.firstOrNull { source in it.languages }
+                ?: TinyAsrCatalog.packs.firstOrNull { pack -> pack.languages.any { TinyAsrCatalog.translationLanguage(it) == source } }
+                ?: return null
+        } else null
+        val spoken = tinyPack?.languages?.firstOrNull { it == source || TinyAsrCatalog.translationLanguage(it) == source } ?: source
         val artifact = if (translationOnly) null else {
             val short = shortSpeech[source]?.id
             val phonon = SpeechProfile.PHONON_2_5.takeIf { source in it.capabilities.sourceLanguages }?.id
@@ -93,17 +100,18 @@ internal object LocalBundlePresets {
                 }
                 LocalBundleKind.SHORT_CAPTIONS -> short
                 LocalBundleKind.PHONON_CAPTIONS -> phonon
+                LocalBundleKind.TINYASR_CAPTIONS -> tinyPack?.id
                 LocalBundleKind.STREAMING_CAPTIONS, LocalBundleKind.BROAD_TRANSLATION -> SpeechProfile.NEMOTRON_3_5_ASR_0_6B.id
                 LocalBundleKind.COMPACT_CAPTIONS -> "whisper-tiny-q5_1"
                 LocalBundleKind.FAST_TRANSLATION, LocalBundleKind.QUICKMT_TRANSLATION ->
                     short ?: phonon ?: "whisper-base-q5_1"
             } ?: return null
             SpeechArtifactCatalog.find(speechId)?.takeIf {
-                it.profile?.acceptsSource(source) ?: (source == "auto" || source in it.languages)
+                it.profile?.acceptsSource(spoken) ?: (spoken == "auto" || spoken in it.languages)
             } ?: return null
         }
         val setup = PortableSetup(name = kind.name.lowercase().replace('_', ' '),
-            speech = artifact?.let { PortableSpeechStage(PortableModelRef(it.family, catalogId = it.id), source) },
+            speech = artifact?.let { PortableSpeechStage(PortableModelRef(it.family, catalogId = it.id), spoken) },
             translation = translatorId?.let { PortableTranslationStage(it, source, target) })
         return LocalBundlePreset(kind, artifact, translatorId,
             (artifact?.bytes ?: 0) + (translatorId?.let(::translationBytes) ?: 0), setup)

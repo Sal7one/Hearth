@@ -82,6 +82,7 @@ enum class CaptionEngineChoice(val label: String, val explanation: String) {
     FUNASR_MLT("Fun-ASR MLT Nano (local)", "Multilingual recognition including Arabic and English in short utterance windows. Independent optional translation."),
     VOXTRAL("Voxtral Realtime (local)", "Multilingual automatic recognition with bounded windowed partials. Large model; S25 performance needs testing."),
     AUDAR("Audar Flash (local)", "Arabic/English utterance recognition with an independent decoder and BF16 audio encoder. Optional translation and voices remain separate."),
+    TINYASR("TinyASR (local)", "Live captions with small offline language packs. Choose one spoken language. Translation uses a separate model."),
     OWSM("OWSM v4 Base (local)", "Compact experimental Arabic/English utterance recognition. Accuracy varies; independent optional translation."),
     /**
      * NETWORK CODE (BYOK) — play distribution only; hidden in the FOSS

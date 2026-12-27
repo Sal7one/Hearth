@@ -1,5 +1,6 @@
 package com.sal7one.hearth.core
 
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -84,6 +85,9 @@ class HearthPipeline(
         input: PipelineInput, config: PipelineConfig, session: OwnedSession, localCaptions: Boolean,
     ) = coroutineScope {
         val recent = if (localCaptions) CaptionTranslations() else null
+        // Keep the script/dialect on the transcript. Translation and voice engines use ISO tags.
+        val tinyAsr = input !is PipelineInput.Text && config.speech?.engineId == "tinyasr-local"
+        fun downstreamLanguage(tag: String) = if (tinyAsr) TinyAsrCatalog.translationLanguage(tag) else tag
         // Both writers update these inside session.update, which also serializes snapshot publication.
         val positions = mutableMapOf<String, Int>()
         var textLength = 0
@@ -94,7 +98,7 @@ class HearthPipeline(
         val finals = Channel<SpeechSegment>(8)
         suspend fun processFinal(segment: SpeechSegment) {
             var spokenText = segment.text
-            var spokenLanguage = segment.language ?: config.sourceLanguage
+            var spokenLanguage = downstreamLanguage(segment.language ?: config.sourceLanguage)
             config.translation?.let { route ->
                 session.update { it.copy(stage = PipelineStage.TRANSLATION) }
                 currentCoroutineContext().ensureActive()
@@ -123,8 +127,9 @@ class HearthPipeline(
             if (input !is PipelineInput.Text) session.update { it.copy(stage = PipelineStage.STT) }
         }
         val downstream = launch {
-            if (localCaptions && config.sourceLanguage != "auto" && config.sourceLanguage != config.targetLanguage) {
-                engines.prepareCaptionTranslation(checkNotNull(config.translation), config.sourceLanguage, config.targetLanguage)
+            val source = downstreamLanguage(config.sourceLanguage)
+            if (localCaptions && source != "auto" && source != config.targetLanguage) {
+                engines.prepareCaptionTranslation(checkNotNull(config.translation), source, config.targetLanguage)
             }
             for (segment in finals) processFinal(segment)
         }

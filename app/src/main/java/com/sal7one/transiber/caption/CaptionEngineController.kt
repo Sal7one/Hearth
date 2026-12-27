@@ -587,7 +587,8 @@ class CaptionEngineController(
         if (activeRoute in setOf(CaptionTranslationRoute.ENGLISH_PIVOT, CaptionTranslationRoute.ENGLISH_TEXT))
             com.sal7one.transiber.runtime.LocalModelPolicy.requireAllowed(context, "translation")
         val spokenLanguage = CaptionLanguages.effectiveSource(config, cloudMode, captionLanguageModel(context, config))
-        resolvedSpokenLanguage = spokenLanguage
+        resolvedSpokenLanguage = if (config.engine == CaptionEngineChoice.TINYASR)
+            com.sal7one.hearth.core.models.TinyAsrCatalog.translationLanguage(spokenLanguage) else spokenLanguage
         if (config.effectiveEngine.speechBackend != null) {
             val models = LocalSpeechModels(java.io.File(context.filesDir, "speech-models"))
             val model = models.select(config.effectiveEngine, config.modelId)
@@ -1304,6 +1305,9 @@ class CaptionEngineController(
                     }
                 val languageTag = if (config.mode == CaptionMode.TRANSLATE && activeRoute !in setOf(CaptionTranslationRoute.ORIGINAL, CaptionTranslationRoute.UNSUPPORTED)) {
                     config.target.languageTag
+                } else if (config.engine == CaptionEngineChoice.TINYASR) {
+                    // TinyASR requires a known source. Its raw decoder tag may be a nonstandard dialect.
+                    resolvedSpokenLanguage
                 } else {
                     detectedLanguage?.takeUnless {it == "auto" || it.isBlank()}
                         ?: CaptionLanguages.effectiveSource(config, com.sal7one.transiber.byok.CloudConfigStore.sttMode(context), captionLanguageModel(context,config)).takeUnless {it == "auto"}

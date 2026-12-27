@@ -7,6 +7,17 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 
 class PortableSetupTest {
+    @Test fun tinyAsrDialectSurvivesExportAndUsesBaseLanguageForTheTranslator() {
+        val ref = PortableModelRef("tinyasr", "tinyasr-ar")
+        val stage = PortableSpeechStage(ref, "ar-levantine")
+        val setup = PortableSetup("Arabic", stage, PortableTranslationStage("ct2-quickmt-ar-en", stage.translationSource(), "en"))
+        val restored = PortableSetup.parse(setup.toJson())
+        assertEquals("ar-levantine", restored.speech?.sourceLanguage)
+        assertEquals("ar", restored.translation?.sourceLanguage)
+        rejects { PortableSpeechStage(ref, "ar-inventedtag") }
+        rejects { PortableSpeechStage(PortableModelRef("whisper", "whisper-tiny-q5_1"), "ar-levantine") }
+    }
+
     @Test fun jisrDialectRoundTripsWithoutChangingUnrelatedStagesOrAcceptingForeignFields() {
         for (id in listOf("ct2-jisr-50m-en-ar","ct2-jisr-50m-en-ar-int8")) {
             val recipe=PortableSetup("Saudi captions",translation=PortableTranslationStage(id,"en","ar",arabicDialect="ars"))

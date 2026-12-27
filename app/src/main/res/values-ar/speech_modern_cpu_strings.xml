@@ -5,4 +5,8 @@
     <string name="speech_component_set_digest">SHA-256 لقائمة المكونات: %1$s</string>
     <string name="speech_audar_label">Audar-ASR V1 Flash</string>
     <string name="speech_owsm_label">OWSM v4 Base 102M</string>
+    <string name="speech_tinyasr_label">TinyASR (محلي)</string>
+    <string name="setup_preset_tinyasr">تسميات مباشرة مع TinyASR</string>
+    <string name="speech_tinyasr_import">للاستيراد دون اتصال، ضع حزمة لغة واحدة بامتداد ‎.tzf.gz وملف ‎silero_vad.onnx.gz مباشرةً داخل أرشيف ZIP. احتفظ بالملفَّين مضغوطَين وباسميهما الأصليين.</string>
+    <string name="speech_tinyasr_note">اختر لغة الكلام من الحزمة المثبّتة. يعرض TinyASR النص لحظيًا على جهازك ويستخدم Silero VAD لاكتشاف الكلام.</string>
 </resources>

@@ -2,6 +2,8 @@ package com.sal7one.transiber.models
 
 import android.content.Context
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrFile
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.caption.LocalSpeechModel
 import com.sal7one.transiber.caption.LocalSpeechModels
@@ -47,7 +49,11 @@ internal object SpeechComponents {
             396700512L, "8b0008ada2f47aaf7c82c10a115f6f964a70ebad71062d491db8c2f6ec8054ed"),
         SpeechComponent(audarId, "encoder", "mmproj-Audar-ASR-V1-Flash.gguf", base + "mmproj-Audar-ASR-V1-Flash.gguf",
             378575424L, "73f06fc82a009b4a9d6c825782a3676cb553402b3a5ecc27ae77a92caa6b7fa9"),
-    )), speakerGroup())
+    )), speakerGroup()) + TinyAsrCatalog.packs.map { pack ->
+        fun TinyAsrFile.component(role: String) = SpeechComponent(pack.id, role, filename, url, bytes, sha256)
+        SpeechComponentGroup(pack.id, SpeechProfile.fromId(pack.id), TinyAsrCatalog.REVISION,
+            listOf(pack.model.component("model"), TinyAsrCatalog.vad.component("frontend")))
+    }
 
     private fun speakerGroup(): SpeechComponentGroup {
         val profile = SpeechProfile.COHERE_NEMOTRON_SPEAKERS

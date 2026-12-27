@@ -24,7 +24,8 @@ int main() {
     catch (const std::runtime_error& error) { check(std::string(error.what()).find("_dotprod") == std::string::npos); }
     // ONNX Runtime chooses its own kernels; GPU libraries have no such copy.
     for (const auto& spec : speechBackends)
-        check(spec.hasDotProductBuild() == (std::string(spec.library) != "libhearth_qwen"));
+        check(spec.hasDotProductBuild() == (std::string(spec.library) != "libhearth_qwen" &&
+                                         std::string(spec.library) != "libhearth_tinyasr"));
     if (failures) return 1;
     std::cout << "dotprod_backend_test: " << checks << " checks PASS\n";
     return 0;

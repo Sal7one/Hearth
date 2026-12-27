@@ -25,6 +25,7 @@ class HearthPipelineTest {
         var translation: suspend (String) -> String = { "مرحبا" }
         override fun capabilities() = listOf(
             EngineDescriptor("s", "Speech", PipelineStage.STT, EngineKind.LOCAL),
+            EngineDescriptor("tinyasr-local", "TinyASR", PipelineStage.STT, EngineKind.LOCAL),
             EngineDescriptor("m", "Translation", PipelineStage.TRANSLATION, EngineKind.LOCAL),
             EngineDescriptor("v", "Voice", PipelineStage.TTS, EngineKind.SYSTEM),
         )
@@ -59,6 +60,21 @@ class HearthPipelineTest {
             .state.first { it.terminal }
         assertEquals(PipelineStatus.COMPLETED, result.status)
         assertEquals(listOf("prepare:m:en:ar", "translate:first:en:ar", "translate:second:en:ar"), engines.calls)
+    }
+
+    @Test fun onlyTinyAsrUsesBaseLanguageForTranslationPreloadAndReadAloud() = runTest {
+        for ((speechEngine, translationTag) in listOf("tinyasr-local" to "zh", "s" to "zh-hant")) {
+            val engines = Engines().apply {
+                prepare = { _, source, _ -> calls += "prepare:$source" }
+                speech = { it(SpeechSegment("one", "你好", true, language = "zh-hant")) }
+            }
+            val route = config.copy(speech = EngineSelection(speechEngine), sourceLanguage = "zh-hant", speakTranslatedText = false)
+            val result = HearthPipeline(engines, this).start(PipelineRequest(PipelineInput.AudioFile("clip.wav"), route))
+                .state.first { it.terminal }
+            assertEquals(PipelineStatus.COMPLETED, result.status)
+            assertEquals("你好", result.segments.single().original)
+            assertEquals(listOf("prepare:$translationTag", "translate:你好:$translationTag:ar", "speak:你好:$translationTag:female"), engines.calls)
+        }
     }
 
     @Test fun typedInputAndUnknownSpeechLanguageDoNotPrepareAnAssumedDirection() = runTest {

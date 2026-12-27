@@ -25,6 +25,27 @@ class PipelineLanguagesTest {
     private val euro = card("euro", "llama-translation-local", PipelineStage.TRANSLATION, setOf("ar", "en", "fr"))
     private val catalog = listOf(forward, reverse, whisper, euro)
 
+    @Test fun tinyAsrAsksForScriptAndKeepsDialectWhenTranslationUsesABaseTag() {
+        val chinese = card("tinyasr-zh", "tinyasr-local", PipelineStage.STT, setOf("zh-hans", "zh-hant"))
+        val arabic = card("tinyasr-ar", "tinyasr-local", PipelineStage.STT, setOf("ar", "ar-eg", "ar-gulf"))
+        val translate = forward.copy(id = "zh-en", options = mapOf("sources" to "zh", "targets" to "en"))
+        val cards = catalog + listOf(chinese, arabic, translate)
+        val config = PipelineConfig(speech = EngineSelection("tinyasr-local", chinese.id),
+            translation = EngineSelection("marian-local", translate.id), sourceLanguage = "auto", targetLanguage = "en")
+        val options = pipelineLanguages(config, engines, cards)
+        assertEquals(setOf("zh-hans", "zh-hant"), options.sources.map { it.code }.toSet())
+        assertContains(assertNotNull(options.issue), "TinyASR")
+        assertEquals(config, normalizePipelineLanguages(config, engines, cards))
+        assertNull(pipelineLanguages(config.copy(sourceLanguage = "zh-hans"), engines, cards).issue)
+        val dialect = config.copy(speech = EngineSelection("tinyasr-local", arabic.id),
+            translation = EngineSelection("marian-local", reverse.id), sourceLanguage = "ar-eg", targetLanguage = "ar")
+        val normalized = normalizePipelineLanguages(dialect, engines, cards)
+        assertEquals(dialect.copy(targetLanguage = "en"), normalized)
+        val state = pipelineLanguages(normalized, engines, cards)
+        assertNull(state.issue)
+        assertEquals("Egyptian Arabic", state.sources.single { it.code == "ar-eg" }.label)
+    }
+
     @Test fun quickMtNeverOffersAutoOrTheOppositeDirectionAndRepairsOnlyOnExplicitUse() {
         val speech = EngineSelection("whisper-local", "whisper", "/verified/whisper", options = mapOf("threads" to "3"))
         val initial = PipelineConfig(speech = speech, translation = EngineSelection("marian-local", forward.id, "/verified/quick"),

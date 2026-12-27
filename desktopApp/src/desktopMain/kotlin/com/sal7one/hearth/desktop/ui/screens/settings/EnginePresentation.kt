@@ -13,6 +13,7 @@ import java.net.URI
 internal fun engineRuntimeLabel(engine: EngineDescriptor): String {
     val runtime = when (engine.id) {
         "whisper-local" -> "whisper.cpp"
+        "tinyasr-local" -> "TinyASR · Rust INT4"
         "qwen3-asr-local", "moonshine-local", "omnilingual-local", "phonon-local" -> "sherpa-onnx"
         "vosk-local" -> "Vosk / Kaldi"
         "cohere-v2-local" -> "transcribe.cpp"

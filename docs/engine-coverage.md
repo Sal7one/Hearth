@@ -15,12 +15,16 @@ silent. Ask everyone nearby before enabling capture or sharing.
 
 | Build | Speech to text | Translation | Voice output |
 | --- | --- | --- | --- |
-| Android phone, Play | Local models including Vosk and Whisper. OpenAI batch and live, OpenRouter batch, ElevenLabs Scribe streaming. Other streaming adapters include Soniox, Deepgram and AssemblyAI. | Local models including CT2, Google Cloud Translation, Azure, DeepL or LibreTranslate | Installed and local voices. OpenAI, OpenRouter, ElevenLabs, Google Gemini and compatible endpoints |
-| Android phone, FOSS | Local, imported models | Local models | Local or installed offline voices |
+| Android phone, Play | Local models including [TinyASR](models/tinyasr.md), Vosk and Whisper. OpenAI batch and live, OpenRouter batch, ElevenLabs Scribe streaming. Other streaming adapters include Soniox, Deepgram and AssemblyAI. | Local models including CT2, Google Cloud Translation, Azure, DeepL or LibreTranslate | Installed and local voices. OpenAI, OpenRouter, ElevenLabs, Google Gemini and compatible endpoints |
+| Android phone, FOSS | Local, imported models including [TinyASR ZIPs](models/tinyasr.md#offline-android-import) | Local models | Local or installed offline voices |
 | Android TV | Local model loading is blocked. Play has network recognition. | Network on Play | Installed voices |
 | Quest 3 / 3S offline | Bundled English Vosk in Live builds, optional Meta recognizer where available | SMaLL-100 in Live builds. English to Spanish, Mandarin Chinese, Russian or Arabic | Installed offline voices, subject to headset availability |
 | Quest+ | Same, plus OpenAI and OpenRouter clips, or continuous ElevenLabs Scribe | Same, plus the four phone text services | Same, plus OpenAI, OpenRouter Gemini and ElevenLabs for pronunciation and Pip |
-| Windows x64 / macOS Apple silicon | Local helpers, including Whisper, Vosk and Nemotron where packaged. OpenAI-compatible, OpenRouter and ElevenLabs Scribe use audio windows | Local helpers, OpenAI-compatible or OpenRouter chat completions | Local models, system voices, self-hosted Ming, OpenAI-compatible, OpenRouter Gemini WAV and ElevenLabs |
+| Windows x64 / macOS Apple silicon | Local helpers, including [TinyASR](models/tinyasr.md), Whisper, Vosk and Nemotron where packaged. OpenAI-compatible, OpenRouter and ElevenLabs Scribe use audio windows | Local helpers, OpenAI-compatible or OpenRouter chat completions | Local models, system voices, self-hosted Ming, OpenAI-compatible, OpenRouter Gemini WAV and ElevenLabs |
+
+The Intel Mac build also includes the TinyASR speech backend. Select an explicit
+spoken language for TinyASR. A multilingual pack can serve several sessions in
+different languages.
 
 Android FOSS and Quest offline lack Internet permission. A cloud connection is
 specific to the selected stage. The Android and Quest clients share Scribe

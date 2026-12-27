@@ -29,6 +29,13 @@ internal object BuiltInPresets {
             sourceLanguage = "auto",
             featured = true,
         ),
+        PresetDefinition(
+            id = "tinyasr-spanish",
+            title = "Spanish captions",
+            description = "Follow spoken Spanish offline with TinyASR. The same pack also supports English, Italian and Portuguese.",
+            speechId = "tinyasr-en-es-it-pt",
+            sourceLanguage = "es",
+        ),
         translated(speech, "en", "ar", "English → Arabic"),
         translated(speech, "ar", "en", "Arabic → English"),
         PresetDefinition(

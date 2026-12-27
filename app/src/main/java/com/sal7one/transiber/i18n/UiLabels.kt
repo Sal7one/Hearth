@@ -114,6 +114,7 @@ internal fun UiText.label(value: com.sal7one.transiber.caption.CaptionEngineChoi
     com.sal7one.transiber.caption.CaptionEngineChoice.NEMOTRON -> R.string.label_captionenginechoice_nemotron_label
     com.sal7one.transiber.caption.CaptionEngineChoice.TRANSCRIBEPSY -> R.string.label_captionenginechoice_transcribepsy_label
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_label
+    com.sal7one.transiber.caption.CaptionEngineChoice.TINYASR -> R.string.speech_tinyasr_label
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_label
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_label
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_label
@@ -132,6 +133,7 @@ internal fun UiText.explanation(value: com.sal7one.transiber.caption.CaptionEngi
     com.sal7one.transiber.caption.CaptionEngineChoice.NEMOTRON -> R.string.label_captionenginechoice_nemotron_explanation
     com.sal7one.transiber.caption.CaptionEngineChoice.TRANSCRIBEPSY -> R.string.label_captionenginechoice_transcribepsy_explanation
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_note
+    com.sal7one.transiber.caption.CaptionEngineChoice.TINYASR -> R.string.speech_tinyasr_note
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_note
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_note
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_note
@@ -228,7 +230,8 @@ internal fun UiText.modelSection(id: String): String = when (id) {
 internal fun UiText.languageName(code: String): String = when (code) {
     "auto" -> this(R.string.language_auto)
     "model" -> this(R.string.language_model)
-    else -> java.util.Locale.forLanguageTag(code).getDisplayName(locale)
+    else -> com.sal7one.common_jni.language.LanguageCatalog.speechVariantLabel(code)
+        ?: java.util.Locale.forLanguageTag(code).getDisplayName(locale)
 }
 
 internal fun UiText.languageLabel(option: com.sal7one.common_jni.language.LanguageOption): String {

@@ -2,6 +2,12 @@
 
 Hearth distinguishes what a profile declares, what this build can link, and what a device can actually run.
 
+The [TinyASR integration](../docs/models/tinyasr.md) uses the shared speech ABI on
+all four Android architectures. It reads one pinned INT4 pack and Silero VAD.
+Use an explicit language from the pack, for example `es` with
+`SpeechProfile.TINYASR_EN_ES_IT_PT`. The [Rust adapter](../scripts/tinyasr/runtime)
+also serves desktop through its JNI bridge.
+
 | Question | API | What it proves |
 | --- | --- | --- |
 | Which built-in speech engines were compiled? | `SttEngineFactoryImpl.getInstance().getCapabilities()` | Whisper, Vosk and ONNX flags from this JNI library. A missing bridge returns no engines. |

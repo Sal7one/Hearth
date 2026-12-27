@@ -2,6 +2,8 @@ package com.sal7one.transiber.caption
 
 import com.sal7one.common_jni.model.ModelIntegrity
 import com.sal7one.common_jni.speech.*
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.transiber.models.SpeechComponentPackage
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -14,6 +16,7 @@ internal val CaptionEngineChoice.speechBackend: SpeechBackend? get() = when (thi
     CaptionEngineChoice.MOONSHINE -> SpeechBackend.MOONSHINE
     CaptionEngineChoice.QWEN -> SpeechBackend.QWEN3_ASR
     CaptionEngineChoice.OMNILINGUAL -> SpeechBackend.OMNILINGUAL_CTC
+    CaptionEngineChoice.TINYASR -> SpeechBackend.TINYASR
     CaptionEngineChoice.PHONON -> SpeechBackend.PHONON
     CaptionEngineChoice.NEMOTRON -> SpeechBackend.NEMOTRON_3_5
     CaptionEngineChoice.TRANSCRIBEPSY -> SpeechBackend.TRANSCRIBEPSY
@@ -29,6 +32,7 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.MOONSHINE -> CaptionEngineChoice.MOONSHINE
     SpeechBackend.QWEN3_ASR -> CaptionEngineChoice.QWEN
     SpeechBackend.OMNILINGUAL_CTC -> CaptionEngineChoice.OMNILINGUAL
+    SpeechBackend.TINYASR -> CaptionEngineChoice.TINYASR
     SpeechBackend.PHONON -> CaptionEngineChoice.PHONON
     SpeechBackend.NEMOTRON_3_5 -> CaptionEngineChoice.NEMOTRON
     SpeechBackend.TRANSCRIBEPSY -> CaptionEngineChoice.TRANSCRIBEPSY
@@ -65,6 +69,7 @@ internal val SpeechProfile.label: String get() = when (this) {
     SpeechProfile.PHONON_2_5 -> "Phonon 2.5 · 25 European languages"
     SpeechProfile.NEMOTRON_3_5_ASR_0_6B -> "Nemotron 3.5 ASR 0.6B"
     SpeechProfile.TRANSCRIBEPSY_250M_EU_SUB -> "TranscribePsy 250M · European languages"
+    else -> checkNotNull(TinyAsrCatalog.find(id)).label
 }
 internal data class LocalSpeechModel(val id: String, val profile: SpeechProfile, val root: File)
 internal data class LocalSpeechModelSnapshot(val models: List<LocalSpeechModel>, val issues: List<String>)
@@ -111,7 +116,7 @@ internal class LocalSpeechModels(private val root: File) {
             ?: error("No ${engine.label} model installed. Open Models to download or import it.")).also { SpeechAbiPolicy.requireSupported(it.profile) }
     }
 
-    /** ZIP contents must have hearth-speech.json at the root. No temporary extracted tree is selectable. */
+    /** Require a root manifest or an exact, catalog-pinned TinyASR pair. No staging tree is selectable. */
     fun importZip(input: InputStream, checkActive: () -> Unit = {}): LocalSpeechModel =
         importZip(input, null, checkActive)
 
@@ -123,10 +128,12 @@ internal class LocalSpeechModels(private val root: File) {
             val staged = ModelIntegrity.stageDirectory(workRoot, "package") { sink ->
                 ZipInputStream(input).use { zip ->
                     var entries = 0
+                    val pair = mutableSetOf<String>()
                     while (true) {
                         checkActive()
                         val entry = zip.nextEntry ?: break
                         require(++entries <= 2000) { "Speech archive exceeds 2000 entries" }
+                        if (entries <= 2) pair += entry.name
                         if (entry.isDirectory) sink.addDirectory(entry.name.trimEnd('/'))
                         else sink.addFile(entry.name, object : java.io.FilterInputStream(zip) {
                             override fun read(b: ByteArray, off: Int, len: Int): Int {
@@ -134,6 +141,9 @@ internal class LocalSpeechModels(private val root: File) {
                             }
                         })
                         zip.closeEntry()
+                    }
+                    if (entries == 2) SpeechComponentPackage.tinyAsrManifest(pair)?.use {
+                        sink.addFile(SpeechModelPackage.MANIFEST, it)
                     }
                 }
             }

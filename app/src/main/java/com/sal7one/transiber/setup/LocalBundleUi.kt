@@ -17,8 +17,10 @@ import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.common_jni.translation.TranslationLanguages
 import com.sal7one.hearth.core.models.ModelPerformanceCatalog
 import com.sal7one.hearth.core.models.PerformancePlatform
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.R
 import com.sal7one.transiber.byok.ByokPolicy
+import com.sal7one.transiber.caption.CaptionEngineChoice
 import com.sal7one.transiber.caption.CaptionMode
 import com.sal7one.transiber.caption.CaptionOverlayConfig
 import com.sal7one.transiber.caption.LocalSpeechModels
@@ -62,9 +64,13 @@ internal fun LocalBundleUi(
     val downloads = remember { if (ByokPolicy.FEATURE_BYOK) FileDownloads(context) else null }
     val supportsCt2 = remember { Ct2Package.runtimeSupported() }
     var translates by rememberSaveable { mutableStateOf(translationOnly || config.mode == CaptionMode.TRANSLATE) }
+    val speechLanguages = remember {
+        LanguageCatalog.whisperCodes + TinyAsrCatalog.packs.flatMap { it.languages }.map(TinyAsrCatalog::translationLanguage)
+    }
     var source by rememberSaveable {
-        val saved = config.streamLanguage.takeIf { it in LanguageCatalog.whisperCodes }
-        val device = Locale.getDefault().language.takeIf { it in LanguageCatalog.whisperCodes }
+        val saved = (if (config.engine == CaptionEngineChoice.TINYASR) TinyAsrCatalog.translationLanguage(config.streamLanguage)
+            else config.streamLanguage).takeIf { it in speechLanguages }
+        val device = Locale.getDefault().language.takeIf { it in speechLanguages }
         mutableStateOf(saved ?: device ?: "en")
     }
     var target by rememberSaveable {
@@ -180,7 +186,7 @@ internal fun LocalBundleUi(
         val codes = if (translationOnly) {
             TranslationCatalog.find(LocalBundlePresets.BROAD_TRANSLATOR).sourceLanguages +
                 Ct2Catalog.models.flatMap { it.sources } + MarianPackage.pairs.map { it.source }
-        } else LanguageCatalog.whisperCodes
+        } else speechLanguages
         codes.map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
     }
     val targetOptions = remember {
@@ -336,6 +342,7 @@ private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, previ
 private val LocalBundleKind.title get() = when (this) {
     LocalBundleKind.SHORT_CAPTIONS -> R.string.setup_preset_short_captions
     LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_phonon
+    LocalBundleKind.TINYASR_CAPTIONS -> R.string.setup_preset_tinyasr
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact
     LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced
@@ -349,6 +356,7 @@ private val LocalBundleKind.title get() = when (this) {
 private fun LocalBundleKind.detail(translationOnly: Boolean) = when (this) {
     LocalBundleKind.SHORT_CAPTIONS, LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_short_detail
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming_detail
+    LocalBundleKind.TINYASR_CAPTIONS -> R.string.speech_tinyasr_note
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact_detail
     LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced_detail
     LocalBundleKind.SPEAKER_TRANSLATION -> R.string.setup_preset_speakers_detail

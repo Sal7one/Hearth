@@ -18,7 +18,7 @@ class BenchTest {
 
     @Test fun modelsUseTheAppsPins() {
         val sources = File("../app/src/main/java/com/sal7one/transiber/models").listFiles()!!.filter { it.name.endsWith("Downloads.kt") || it.name == "SpeechComponents.kt" }
-            .joinToString("\n") { it.readText() }
+            .joinToString("\n") { it.readText() } + File("../docs/models/tinyasr.json").readText()
         Models.all.filter { it.kind != Kind.TRANSLATION }.flatMap { it.files }.forEach {
             if (it.role == "archive") {
                 assertTrue(it.name, it.sha256 in sources && "${it.bytes}" in sources)
@@ -40,6 +40,13 @@ class BenchTest {
             assertEquals(listOf(4, 2), entry.planFor(RunMode.QUICK, newPhone, 8).map { it.threads })
         }
         assertEquals(listOf(Config(Variant.BASELINE, null)), model("vosk-small-en-us-0.15").plan(newPhone))
+        for (id in listOf("tinyasr-en-es-it-pt", "tinyasr-en-ru-uk")) {
+            val tiny = model(id)
+            assertEquals("tinyasr", tiny.profile?.backend?.id)
+            assertEquals(listOf("model", "frontend"), tiny.files.map { it.role })
+            assertTrue(tiny.plan(newPhone).all { it.variant == Variant.BASELINE })
+            assertEquals(listOf(4, 2), tiny.planFor(RunMode.QUICK, newPhone, 8).map { it.threads })
+        }
     }
 
     @Test fun aPhoneOnlyRunsBuildsItsProcessorSupports() {

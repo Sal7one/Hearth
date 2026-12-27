@@ -196,7 +196,9 @@ class SpeechSession internal constructor(
                 rawText[2].digitToInt()
             } else null
             SpeechTranscript(e.getLong("utteranceId"), e.getLong("revision"), if (speaker == null) rawText else rawText.drop(5),
-                e.getString("language").ifBlank { null }?.let(SpeechLanguage::normalize), e.getBoolean("final"), e.getLong("audioEndSamples"), speaker)
+                e.getString("language").ifBlank { null }?.let {
+                    if (profile.backend == SpeechBackend.TINYASR) profile.runtimeSourceLanguage(it) else SpeechLanguage.normalize(it)
+                }, e.getBoolean("final"), e.getLong("audioEndSamples"), speaker)
         }
         return SpeechUpdate(transcripts, j.getLong("acceptedSamples"), nanos)
     }

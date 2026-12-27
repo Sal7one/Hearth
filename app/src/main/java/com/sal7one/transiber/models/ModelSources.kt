@@ -34,6 +34,7 @@ internal object ModelSources {
 
     private fun artifactSource(artifact: SpeechArtifact): ModelSource {
         val guidance = when (artifact.engine) {
+            CaptionEngineChoice.TINYASR -> "For offline import, place ${checkNotNull(artifact.components).parts.joinToString(" and ") { it.fileName }} together at the root of a ZIP. Keep both files compressed. Select one spoken language before starting."
             CaptionEngineChoice.AUDAR -> " Arabic/English short utterance finals. CPU only; decoder and the matching BF16 audio encoder are both required. Phone performance unverified."
             CaptionEngineChoice.OWSM -> " Experimental 102M Arabic/English utterance finals. CPU only; Arabic accuracy was uneven in host smoke tests. No partials or phone speed claim."
             CaptionEngineChoice.COHERE -> " Arabic/English utterance finals; choose the spoken language explicitly. CPU or explicit ARM64 Vulkan; phone speed unverified."
@@ -52,7 +53,7 @@ internal object ModelSources {
             else -> error("Unsupported automatic speech source: ${artifact.id}")
         }
         return ModelSource(artifact.id, artifact.label, artifact.publisherUrl, artifact.filesUrl,
-            "$packaging$guidance ${artifact.license}.", artifact.url.takeIf { artifact.components == null }, artifact.bytes.takeIf { artifact.components == null })
+            "${if (artifact.engine == CaptionEngineChoice.TINYASR) "" else packaging}$guidance ${artifact.license}.", artifact.url.takeIf { artifact.components == null }, artifact.bytes.takeIf { artifact.components == null })
     }
 
     // The legacy custom-folder adapter remains English→Arabic. Automatic packages for

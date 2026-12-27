@@ -1,0 +1,21 @@
+[package]
+name = "hearth_tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# The outer build fetches and verifies the exact Git revision recorded in the ABI.
+tinyasr = { path = "../../../build/tinyasr/upstream" }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+# Never propagate a panic across the C ABI.
+panic = "unwind"
+strip = "debuginfo"

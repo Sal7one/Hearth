@@ -66,6 +66,7 @@ internal object DesktopSelfCheck {
                 "vosk-local" to listOf("hearth_desktop_backend_speech", "hearth_vosk"),
                 "omnilingual-local" to listOf("hearth_desktop_backend_speech", "hearth_desktop_qwen3_asr"),
                 "phonon-local" to listOf("hearth_desktop_backend_speech", "hearth_desktop_qwen3_asr"),
+                "tinyasr-local" to listOf("hearth_desktop_backend_speech", "hearth_tinyasr"),
                 "marian-local" to listOf("hearth_desktop_ct2"),
                 "moss-tts-local" to listOf("hearth_desktop_moss"),
                 "omnivoice-tts-local" to listOf("hearth_desktop_omnivoice"),

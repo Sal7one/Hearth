@@ -120,6 +120,26 @@ class LocalBundlePresetTest {
         assertTrue(LocalBundlePresets.choices(true, "ja", "en", false, true).none { it.kind == LocalBundleKind.SPEAKER_TRANSLATION })
     }
 
+    @Test fun tinyAsrPresetPicksARealPackAndAnExplicitDecoderTag() {
+        for ((language, profile, tag) in listOf(
+            Triple("es", SpeechProfile.TINYASR_EN_ES_IT_PT, "es"),
+            Triple("ru", SpeechProfile.TINYASR_EN_RU_UK, "ru"),
+            Triple("zh", SpeechProfile.TINYASR_ZH, "zh-hans"),
+            Triple("zh-hant", SpeechProfile.TINYASR_ZH, "zh-hant"),
+            Triple("ar-levantine", SpeechProfile.TINYASR_AR, "ar-levantine"),
+            Triple("nb", SpeechProfile.TINYASR_NL_SV_NO_DA_IS_AF, "no-bokmal"),
+        )) {
+            val bundle = checkNotNull(LocalBundlePresets.create(LocalBundleKind.TINYASR_CAPTIONS, language, "en"))
+            assertEquals(profile, bundle.speech?.profile)
+            assertEquals(2, bundle.speechDownloadIds.size)
+            assertEquals(tag, bundle.setup.speech?.sourceLanguage)
+            PortableSetupCatalog.validateSpeech(checkNotNull(bundle.setup.speech))
+            assertEquals(bundle.setup, PortableSetup.parse(bundle.setup.toJson()))
+        }
+        assertNull(LocalBundlePresets.create(LocalBundleKind.TINYASR_CAPTIONS, "auto", "en"))
+        assertNull(LocalBundlePresets.create(LocalBundleKind.TINYASR_CAPTIONS, "zz", "en"))
+    }
+
     @Test fun everyRecipeRetainsAnImmutableCatalogReferenceAcrossJsonExport() {
         for (kind in LocalBundleKind.entries) {
             val source = if (kind == LocalBundleKind.MULTILINGUAL_TRANSLATION) "ru" else "en"

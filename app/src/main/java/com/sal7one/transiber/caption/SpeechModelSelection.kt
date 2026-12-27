@@ -1,18 +1,27 @@
 package com.sal7one.transiber.caption
 
 import com.sal7one.common_jni.speech.SpeechLanguage
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.transiber.translation.TranslationOptions
 
 // Engine selection and preference restoration both happen before the installed model loads.
-// All the profiles for each explicit-language engine share their spoken languages.
-private val explicitSources = SpeechProfile.entries.filterNot { it.capabilities.automaticSourceLanguage }
+// TinyASR needs the selected pack. Never let one pack's languages leak into another.
+private val explicitSources = SpeechProfile.entries.filterNot {
+    it.backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR || it.capabilities.automaticSourceLanguage
+}
     .associate { it.captionEngine to it.capabilities.sourceLanguages }
 
 /** Null leaves automatic detection and fixed-language models on their existing paths. */
-internal fun CaptionOverlayConfig.requiredSpokenLanguage(forEngine: CaptionEngineChoice = engine): String? {
-    val languages = explicitSources[forEngine] ?: return null
-    if (streamLanguage in languages) return streamLanguage
+internal fun CaptionOverlayConfig.requiredSpokenLanguage(
+    forEngine: CaptionEngineChoice = engine,
+    profileId: String = modelId,
+): String? {
+    val languages = if (forEngine == CaptionEngineChoice.TINYASR) {
+        TinyAsrCatalog.find(profileId)?.languages?.toSet() ?: return null
+    } else explicitSources[forEngine] ?: return null
+    val saved = streamLanguage.trim().lowercase(java.util.Locale.ROOT).replace('_', '-')
+    if (saved in languages) return saved
     SpeechLanguage.normalize(streamLanguage).takeIf { it in languages }?.let { return it }
 
     // Repair old Auto selections. A single-direction translator gives a better default
@@ -33,13 +42,14 @@ internal fun CaptionOverlayConfig.requiredSpokenLanguage(forEngine: CaptionEngin
 
 internal fun CaptionOverlayConfig.selectSpokenLanguage(code: String): CaptionOverlayConfig {
     // An open picker can outlive a model switch. Ignore its stale Auto callback.
+    if (engine == CaptionEngineChoice.TINYASR && (code == "auto" || code == "model")) return this
     if (explicitSources[engine]?.contains(code) == false) return this
     return copy(streamLanguage = if (code == "model") "auto" else code)
 }
 
 /** Explicit STT activation changes only that stage and preserves a valid spoken-language choice. */
 internal fun activateSpeechModel(previous: CaptionOverlayConfig, profile: SpeechProfile, modelId: String): CaptionOverlayConfig {
-    val source = previous.requiredSpokenLanguage(profile.captionEngine)
+    val source = previous.requiredSpokenLanguage(profile.captionEngine, profile.id)
         ?: previous.streamLanguage.takeIf(profile::acceptsSource) ?: "auto"
     return previous.copy(engine = profile.captionEngine, modelId = modelId, streamLanguage = source)
 }

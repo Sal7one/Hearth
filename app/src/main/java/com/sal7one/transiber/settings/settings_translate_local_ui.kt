@@ -64,7 +64,7 @@ internal fun SettingsTranslateLocalUi(
     val registryModels by registry.registeredModels.collectAsState()
     val catalog = remember { translationBrowserItems() }
     val languageModel = rememberCaptionLanguageModel(config)
-    val spoken = CaptionLanguages.effectiveSource(config, CloudConfigStore.sttMode(context), languageModel)
+    val spoken = CaptionLanguages.translationSource(config, CloudConfigStore.sttMode(context), languageModel)
     val browsePrefix=if(onLocalModelSelected!=null)"ocr-translation" else "translation"
     var source by com.sal7one.transiber.models.rememberModelBrowseString("$browsePrefix-source",selectionSource ?: spoken.takeIf {it in catalog.flatMap {model ->model.sourceLanguages}} ?: "any")
     var target by com.sal7one.transiber.models.rememberModelBrowseString("$browsePrefix-target",selectionTarget ?: config.target.languageTag)

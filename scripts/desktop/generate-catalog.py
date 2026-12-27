@@ -149,6 +149,22 @@ def vosk_models(models):
                 url=f"https://alphacephei.com/vosk/models/{pin['checkpoint']}.zip")],
             archive=dict(format='zip', root=pin['checkpoint'], expandedBytes=pin['expanded_bytes'], treeSha256=pin['tree_sha256'])))
 
+def tinyasr_models(models):
+    pins = json.loads((ROOT / 'docs/models/tinyasr.json').read_text(encoding='utf-8'))
+    source = 'https://huggingface.co/TelegramMessenger/TinyASR'
+    assert len(pins['packs']) == len({p['id'] for p in pins['packs']}) == 38
+    for pack in pins['packs']:
+        assert pack['languages'] and pack['id'] == 'tinyasr-' + pack['slug']
+        files = [pack['model'], pins['vad']]
+        assert [f['filename'] for f in files] == [pack['slug'] + '.tzf.gz', 'silero_vad.onnx.gz']
+        assert all(f['url'] == f"{source}/resolve/{pins['revision']}/models/{f['filename']}" for f in files)
+        models.append(dict(id=pack['id'], name=pack['label'], family='TinyASR', stage='STT',
+            engineId='tinyasr-local', languages=pack['languages'], source=source, license='GPL-3.0',
+            note='Telegram INT4 pack with Silero VAD. Choose one spoken language for live captions or files. CPU only.',
+            options={}, platforms=[*PORTED_PLATFORMS, 'macos-x64'],
+            artifacts=[{k: f[k] for k in ('filename', 'bytes', 'sha256', 'url')} for f in files]))
+
+
 def cohere_models(models):
     """Match Android downloads to the GGUF files the Apple silicon runtime accepts."""
     android = ROOT / 'app/src/main/java/com/sal7one/transiber/models'
@@ -456,7 +472,8 @@ def generate():
         artifacts=[dict(filename=nemotron['url'].rsplit('/', 1)[-1], bytes=nemotron['bytes'], sha256=nemotron['sha256'], url=nemotron['url'])]))
     vosk_models(models)
     ming_models(models)
-    assert len(models) == 80, len(models)
+    tinyasr_models(models)
+    assert len(models) == 118, len(models)
     return json.dumps({'schemaVersion':1,'provenance':'Generated from existing Android pins, the audited Qwen3-ASR release archive, reviewed CT2 catalog pins and reviewed desktop engine pins; run scripts/desktop/generate-catalog.py --check','models':models},ensure_ascii=False,indent=2)+'\n'
 
 

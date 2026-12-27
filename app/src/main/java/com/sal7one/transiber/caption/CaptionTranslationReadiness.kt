@@ -45,7 +45,7 @@ internal suspend fun checkCaptionTranslationSetup(
         CaptionTranslationRoute.ORIGINAL -> "Original captions · ${config.source.label}"
         CaptionTranslationRoute.UNSUPPORTED -> error("The selected speech path cannot translate with this setup. Choose a text translator or switch to original captions.")
         CaptionTranslationRoute.TEXT_TRANSLATOR -> {
-            val spoken = CaptionLanguages.effectiveSource(config, cloudMode, model ?: captionLanguageModel(context, config))
+            val spoken = CaptionLanguages.translationSource(config, cloudMode, model ?: captionLanguageModel(context, config))
             if (spoken == "auto" && captionRequiresKnownTranslationSource(config.engine, cloudMode)) {
                 if (config.engine == CaptionEngineChoice.CLOUD && cloudMode == CloudConfigStore.SttMode.STREAMING_ASSEMBLYAI) {
                     error("AssemblyAI's current speech adapter does not report the detected language or accept a spoken-language selection. Choose a speech engine that reports its language, or switch to original captions; changing the translation model will not fix this adapter limitation.")

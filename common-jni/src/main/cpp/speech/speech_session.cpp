@@ -43,7 +43,14 @@ SpeechConfig::SpeechConfig(const std::string& json) {
     double db = 0; const auto* threshold = j.find("silenceThresholdDb");
     if (!threshold || !threshold->asDouble(db) || !std::isfinite(db) || db < -100 || db > -10) throw std::invalid_argument("Invalid speech silenceThresholdDb");
     value.silence_threshold_db = static_cast<float>(db);
-    if (backend == "moonshine") {
+    if (backend == "tinyasr") {
+        if (paths[0].empty() || paths[1].empty() || paths[0] == paths[1])
+            throw std::invalid_argument("TinyASR requires a recognition pack and Silero VAD");
+        // The backend checks this exact tag against the loaded TZF language table.
+        if (paths[5].empty() || paths[5] == "auto" || paths[5].size() > 32 ||
+            paths[5].find_first_not_of("abcdefghijklmnopqrstuvwxyz-") != std::string::npos)
+            throw std::invalid_argument("TinyASR requires one explicit language");
+    } else if (backend == "moonshine") {
         if (paths[0].empty() || paths[2].empty() || paths[3].empty())
             throw std::invalid_argument("Moonshine requires tokens, encoder and merged decoder paths");
         if (paths[5] != "auto" && paths[5] != "en" && paths[5] != "ar" && paths[5] != "es" &&

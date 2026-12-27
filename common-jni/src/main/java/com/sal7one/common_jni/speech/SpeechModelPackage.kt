@@ -1,6 +1,7 @@
 package com.sal7one.common_jni.speech
 
 import com.sal7one.common_jni.model.ModelIntegrity
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -28,6 +29,10 @@ class SpeechModelPackage private constructor(
             val files = json.getJSONArray("files")
             require(files.length() in 1..1000) { "Speech package requires 1..1000 assets" }
             val declared = linkedSetOf<String>()
+            // ZIP manifests can be supplied by the user. Verify both TinyASR files against
+            // the publisher pins as well as the manifest, including the shared Silero VAD.
+            val tinyPack = TinyAsrCatalog.find(profile.id)
+            val pins = tinyPack?.let { mapOf(it.model.filename to it.model, TinyAsrCatalog.vad.filename to TinyAsrCatalog.vad) }
             var total = 0L
             for (i in 0 until files.length()) {
                 val entry = files.getJSONObject(i)
@@ -41,6 +46,10 @@ class SpeechModelPackage private constructor(
                 require(total <= ModelIntegrity.MAX_TREE_BYTES) { "Speech package exceeds size limit" }
                 val sha = entry.getString("sha256")
                 require(sha.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 for speech asset: $path" }
+                if (pins != null) {
+                    val pin = pins[path]
+                    require(pin != null && pin.bytes == bytes && pin.sha256 == sha) { "Wrong TinyASR component for ${profile.id}: $path" }
+                }
                 val file = File(root, path)
                 require(ModelIntegrity.isContained(root, file)) { "Speech asset escapes package: $path" }
                 // Every path component must be real; no hidden links into another model.
@@ -69,6 +78,11 @@ class SpeechModelPackage private constructor(
                 SpeechBackend.MOONSHINE -> setOf("model", "encoder", "decoder")
                 SpeechBackend.QWEN3_ASR -> setOf("frontend", "encoder", "decoder", "tokenizer")
                 SpeechBackend.OMNILINGUAL_CTC -> setOf("model", "tokenizer")
+                SpeechBackend.TINYASR -> {
+                    require(roles["model"] == checkNotNull(tinyPack).model.filename &&
+                        roles["frontend"] == TinyAsrCatalog.vad.filename) { "TinyASR requires the pinned language pack and Silero VAD" }
+                    setOf("model", "frontend")
+                }
                 SpeechBackend.PHONON -> setOf("model", "frontend", "encoder", "decoder")
                 SpeechBackend.AUDAR -> setOf("model", "encoder")
                 SpeechBackend.COHERE_V2 -> if (profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS)

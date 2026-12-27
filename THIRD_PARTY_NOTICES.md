@@ -1,12 +1,14 @@
 # Third-party notices
 
-First-party application and speech adapter code: Apache-2.0, see LICENSE and NOTICE.
+Hearth's application code uses Apache-2.0, see LICENSE and NOTICE.
+The TinyASR runtime in `scripts/tinyasr/runtime` uses GPL-3.0-or-later.
 This project started with a speech subset of Hearth at 978382d; modified application
 packages use `com.sal7one.transiber`. Third-party license texts are also included in
 APK assets under `licenses/`.
 
 | Component | Version / provenance | License and notices |
 | --- | --- | --- |
+| TinyASR and its native plugin | [Pinned upstream](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b) · [adapter source, lockfile and build recipe](scripts/tinyasr) · [38 optional model packs and Silero VAD](docs/models/tinyasr.json) | GPL-3.0-or-later runtime, GPL-3.0 model repository, MIT Silero VAD and Rust dependencies. See [licenses and notices](common-jni/src/main/assets/licenses/tinyasr). |
 | whisper.cpp + ggml | Vendored source subset of ggml-org/whisper.cpp, 19ceec8eac980403b714d603e5ca31653cd42a3f | MIT; upstream LICENSE, `licenses/whisper-LICENSE` and `licenses/ggml-cpu-NOTICES.txt` |
 | Vosk Android | Maven com.alphacephei:vosk-android:0.3.70, arm64 shared library | Apache-2.0; `licenses/vosk/`, Kaldi and OpenFst notices (OpenFst in `licenses/speech/openfst/`) |
 | ONNX Runtime | Maven com.microsoft.onnxruntime:onnxruntime-android:1.20.0 | MIT and upstream third-party notices in `licenses/onnxruntime-1.20.0/` |

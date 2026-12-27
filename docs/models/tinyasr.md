@@ -1,0 +1,113 @@
+# Telegram TinyASR in Hearth
+
+TinyASR turns speech into live draft captions and finalized text on the CPU.
+After installing a pack, you can use it offline without an API key. Pick the
+**language being spoken**. To hear English and see Spanish, select English
+here and add an English → Spanish translator in Hearth. A network translator
+will send text to the service you select.
+
+## Try it
+
+- **Android Play** · Open basic setup, choose **Captions → TinyASR live captions**,
+  select the spoken language and install the suggested pack. Use Models for the
+  full list, including script and dialect choices.
+- **Android FOSS** · [Import a ZIP](#offline-android-import), then select the
+  pack and spoken language. The app has no Internet permission.
+- **Desktop** · Try **Presets → Spanish captions**, or search Models for
+  **TinyASR** and install a pack. Choose a source language before starting
+  microphone or desktop audio capture. File transcription uses the same model
+  and returns final text only.
+
+The source builds cover Android phones (arm64-v8a, armeabi-v7a, x86 and
+x86_64), Windows x64, and Apple silicon and Intel Macs. Android TV blocks
+local models. The separate Quest app excludes these speech plugins.
+
+| Speech you want to caption | Pack | Selection | Download including VAD |
+| --- | --- | --- | ---: |
+| English, Spanish, Italian or Portuguese | `en-es-it-pt.tzf.gz` | `en`, `es`, `it`, `pt` | 32.6 MiB |
+| English, Russian or Ukrainian | `en-ru-uk.tzf.gz` | `en`, `ru`, `uk` | 33.7 MiB |
+| Arabic | `ar.tzf.gz` | `ar` or a dialect such as `ar-gulf` | 31.7 MiB |
+| Chinese | `zh.tzf.gz` | Simplified `zh-hans` or Traditional `zh-hant` | 37.4 MiB |
+
+[All 38 packs, files, sizes and checksums](tinyasr.json) cover 94 distinct
+recognition tags. That count includes writing systems and dialects. The tags
+come from the models' language tables. Choose one per session. There is no
+automatic language switching, speaker separation or bundled translation.
+The separately published language identification and text cleanup models
+are outside this adapter.
+
+## Offline Android import
+
+1. From [Telegram’s pinned model directory](https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models),
+   download one `.tzf.gz` file and `silero_vad.onnx.gz`. Keep both names and
+   the gzip compression. Silero detects speech boundaries.
+2. Put just these two files at the root of one ZIP. Skip the containing folder.
+   For example, with Python 3.11+ and the two files in Downloads, run the
+   following from the repository root. Replace `en-es-it-pt` with the filename
+   before `.tzf.gz` for another pack.
+
+   ```sh
+   python scripts/tinyasr/offline_zip.py en-es-it-pt --models ~/Downloads
+   ```
+
+3. Copy `build/tinyasr/tinyasr-en-es-it-pt.zip` to the phone and import it as a
+   local speech model in **Models**. Hearth verifies both file sizes and SHA-256
+   hashes before installing. A checksum failure usually means a partial
+   download, an unpacked file or a different publisher revision.
+
+## Build and verify
+
+The [shared Kotlin catalog](../../hearth-core/src/commonMain/kotlin/com/sal7one/hearth/core/models/TinyAsrCatalog.kt)
+and desktop model cards derive from [one manifest](tinyasr.json). These
+checks run without weights.
+
+```sh
+python scripts/tinyasr/catalog.py --check
+python scripts/desktop/generate-catalog.py --check
+```
+
+The [Rust adapter](../../scripts/tinyasr/runtime) runs a single recognition
+session per handle. It accepts 16 kHz mono float PCM, bounds decompression,
+coalesces pending drafts and sends committed words through Hearth's speech ABI.
+The normal desktop native build stages the plugin. For a standalone build,
+install Git and stable Rust with the native host compiler, then run the command
+below. On macOS use `libhearth_tinyasr.dylib` as the output name.
+
+```sh
+python scripts/tinyasr/build.py --desktop --output build/tinyasr/hearth_tinyasr.dll
+cargo test --locked --manifest-path scripts/tinyasr/runtime/Cargo.toml --target-dir build/tinyasr/target
+```
+
+Android builds use the checked-in libraries. To refresh all four, set
+`ANDROID_NDK_HOME` to NDK 27.0.12077973. The staging command checks the
+ABI, exports, dependencies and 16 KiB alignment before updating the native
+libraries, provenance record and checksums. Neither build downloads weights.
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+python scripts/tinyasr/build.py --android --stage
+```
+
+For all-pack verification, place the original 38 speech packs and Silero under
+`build/tinyasr/models/`. Save the [pinned file metadata](https://huggingface.co/api/models/TelegramMessenger/TinyASR/revision/7a22af6ecb5b28aab96afb92be6b528b079a4d7d?blobs=true)
+as `build/tinyasr/meta.json`, then run the following.
+
+```sh
+python scripts/tinyasr/catalog.py --publisher build/tinyasr --check
+python scripts/tinyasr/smoke.py --library build/tinyasr/hearth_tinyasr.dll
+```
+
+The Windows x64 smoke run opened all 100 pack and tag combinations. Four
+used real FLEURS recordings in English, Russian, Arabic and Simplified Chinese.
+Each emitted drafts and one final transcript. The other 96 checked session
+handling with silence. The Windows desktop integration tests also compared
+file and streamed finals for those four clips. These are functional checks.
+Speed and word error rates need separate measurements. [Hearth Bench](../../bench/README.md)
+covers the first two packs above using English audio and CPU thread sweeps.
+
+## Sources and licensing
+
+[TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)
+lists GPL-3.0. The [pinned Rust runtime](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b)
+and adapter use GPL-3.0-or-later. See the [notices and Android build record](../../common-jni/src/main/assets/licenses/tinyasr)
+for Silero VAD, dependencies and source hashes. Model weights stay outside Git.

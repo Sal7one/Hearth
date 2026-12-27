@@ -1,6 +1,7 @@
 package com.sal7one.hearth.bench
 
 import com.sal7one.transiber.models.SpeechDownloads
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.speech.SpeechAcceleration
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.TranslationCatalog
@@ -45,7 +46,7 @@ data class BenchModel(
     fun plan(cpu: Set<String>, cores: Int = Runtime.getRuntime().availableProcessors()): List<Config> {
         // These engines choose kernels internally. There is no second .so to benchmark.
         if (kind == Kind.VOSK) return listOf(Config(Variant.BASELINE, null))
-        if (onnx) return listOf(threads, 2, 3, 6, 8).distinct()
+        if (onnx || library == "libhearth_tinyasr") return listOf(threads, 2, 3, 6, 8).distinct()
             .filter { it == threads || it != null && it <= cores }.map { Config(Variant.BASELINE, it) }
         val runs = { variant: Variant -> cpu.containsAll(variant.features) }
         val cpuBuilds = listOf(Variant.BASELINE, Variant.DOTPROD, Variant.DOTPROD_REPACK, Variant.I8MM, Variant.I8MM_REPACK)
@@ -112,7 +113,19 @@ object Models {
             "libhearth_qwen", profile = profile, threads = 4)
     }
 
+    private fun tinyAsr(profile: SpeechProfile): BenchModel {
+        val pack = checkNotNull(TinyAsrCatalog.find(profile.id))
+        require("en" in pack.languages)
+        val files = listOf("model" to pack.model, "frontend" to TinyAsrCatalog.vad).map { (role, part) ->
+            ModelFile(role, part.filename, part.url, part.bytes, part.sha256)
+        }
+        return BenchModel(pack.id, "TinyASR · ${pack.slug.uppercase()} INT4", Kind.SPEECH, files,
+            "libhearth_tinyasr", profile = profile, threads = 4)
+    }
+
     private val speech = listOf(
+        tinyAsr(SpeechProfile.TINYASR_EN_ES_IT_PT),
+        tinyAsr(SpeechProfile.TINYASR_EN_RU_UK),
         whisper("tiny-q5_1", "Whisper tiny Q5_1", 32152673, "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"),
         whisper("large-v3-turbo-q5_0", "Whisper large-v3-turbo Q5_0", 574041195, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
         speech(SpeechProfile.NEMOTRON_3_5_ASR_0_6B, "Nemotron 3.5 ASR 0.6B Q8", "libhearth_nemotron",

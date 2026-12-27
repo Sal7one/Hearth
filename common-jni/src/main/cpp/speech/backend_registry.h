@@ -3,6 +3,7 @@
 #include "backend_versions.h"
 #include "expansion/versions.h"
 #include "modern_cpu/versions.h"
+#include "tinyasr/versions.h"
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -28,7 +29,9 @@ struct BackendSpec {
 
     // GGML picks its CPU kernels at compile time, so its engines ship a second arm64
     // build with dot products. ONNX Runtime picks its own when it starts.
-    bool hasDotProductBuild() const { return std::string_view(library) != "libhearth_qwen"; }
+    bool hasDotProductBuild() const {
+        return std::string_view(library) != "libhearth_qwen" && std::string_view(id) != "tinyasr";
+    }
 
     bool accepts(const HearthSpeechBackend* api) const {
         return api && api->abi_version == HEARTH_SPEECH_ABI_VERSION && api->size == sizeof(HearthSpeechBackend) &&
@@ -39,6 +42,7 @@ struct BackendSpec {
 };
 
 inline constexpr BackendSpec speechBackends[] = {
+    {"tinyasr", "libhearth_tinyasr", "hearth_speech_backend_v1", HEARTH_TINYASR_REVISION},
     {"moonshine", "libhearth_qwen", "hearth_moonshine_backend_v1", HEARTH_QWEN_REVISION},
     {"qwen3_asr", "libhearth_qwen", "hearth_speech_backend_v1", HEARTH_QWEN_REVISION},
     {"omnilingual_ctc", "libhearth_qwen", "hearth_omnilingual_backend_v1", HEARTH_QWEN_REVISION},

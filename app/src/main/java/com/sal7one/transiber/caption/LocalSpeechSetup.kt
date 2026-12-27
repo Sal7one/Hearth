@@ -2,6 +2,7 @@ package com.sal7one.transiber.caption
 
 import com.sal7one.transiber.R as UiR
 import com.sal7one.transiber.i18n.rememberUiText
+import com.sal7one.transiber.i18n.languageName
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,6 +86,9 @@ internal fun LocalSpeechSetup(
         if (runtimeAvailable) Text(uiText(UiR.string.ui_native_runtime_available_f25c7), style = MaterialTheme.typography.labelMedium)
         Text(uiText(UiR.string.ui_downloads_install_automatically_keep_enough_free_space_for_both_t_5f4db), style = MaterialTheme.typography.bodySmall)
         }
+        if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) {
+            Text(uiText(UiR.string.speech_tinyasr_import), style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedButton(enabled = !busy, onClick = { importer.launch(arrayOf("*/*")) }) {
             Text(uiText(UiR.string.model_import_batch_pick))
         }
@@ -104,12 +108,11 @@ internal fun LocalSpeechSetup(
         val ccLanguages = profile.capabilities.sourceLanguages
         TextButton(onClick = { expandedLanguages = !expandedLanguages }) { Text(uiText(UiR.string.ui_cc_language_support_1_s_languages_26530, ccLanguages.size)) }
         if (expandedLanguages) {
-            Text(ccLanguages.sortedBy(com.sal7one.common_jni.translation.TranslationLanguages::label).joinToString(", ") {
-                com.sal7one.common_jni.translation.TranslationLanguages.label(it)
-            })
+            Text(ccLanguages.map { uiText.languageName(it) }.sorted().joinToString(", "))
             Text(if (backend == com.sal7one.common_jni.speech.SpeechBackend.MOONSHINE) uiText(UiR.string.model_moonshine_utterance_note) else if (backend == com.sal7one.common_jni.speech.SpeechBackend.QWEN3_ASR)
                 uiText(UiR.string.ui_publisher_coverage_30_languages_plus_chinese_dialects_auto_or_an_529f3)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.OMNILINGUAL_CTC) uiText(UiR.string.model_omnilingual_language_note)
+            else if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) uiText(UiR.string.speech_tinyasr_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.PHONON) uiText(
                 if (profile == com.sal7one.common_jni.speech.SpeechProfile.PHONON_2_5) UiR.string.model_phonon_25_language_note
                 else UiR.string.model_phonon_language_note)

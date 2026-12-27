@@ -64,6 +64,7 @@ internal fun SpeechArtifactBrowser(config: CaptionOverlayConfig, onManage: (Capt
             delay(1500)
         }
     }
+    val queueByModel = remember(records) { downloadQueueGroups(records).associateBy { it.modelId } }
     val registryMatches = installations.registered
     val localMatches = installations.publisher
     val installedIds = installations.installedIds
@@ -123,7 +124,7 @@ internal fun SpeechArtifactBrowser(config: CaptionOverlayConfig, onManage: (Capt
             var details by rememberSaveable { mutableStateOf(false) }
             val item = variants.firstOrNull { it.id == selectedVariant && speechArtifactMatches(it, query) }
                 ?: preferredSpeechVariant(variants, installedIds, currentArtifact?.id.orEmpty(), query)
-            val componentState = item.components?.let { source -> downloadQueueGroups(records).firstOrNull { it.modelId == source.id } }
+            val componentState = item.components?.let { queueByModel[it.id] }
             val record = componentState?.installedRecord ?: componentState?.failure ?: componentState?.representatives?.firstOrNull { it.active || it.paused } ?: componentState?.representatives?.firstOrNull() ?: records.firstOrNull { it.modelId == item.id }
             val registered = registryMatches[item.id]
             val local = localMatches[item.id]

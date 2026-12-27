@@ -9,13 +9,19 @@ import org.junit.Test
 class SpeechBrowserPresentationTest {
     @Test fun livePartialHintsDescribeTheHearthAdapterRatherThanThePublisherName() {
         val groups = SpeechArtifactCatalog.all.groupBy { it.family }
-        listOf("vosk", "nemotron").forEach { family ->
+        listOf("vosk", "nemotron", "tinyasr").forEach { family ->
             assertTrue(groups.getValue(family).all { speechDecodeMode(it) == SpeechDecodeMode.STREAMING_PARTIALS })
         }
         assertTrue(groups.getValue("voxtral-realtime").all { speechDecodeMode(it) == SpeechDecodeMode.WINDOWED_PARTIALS && it.supportedAbis == setOf("arm64-v8a") })
         assertTrue(groups.getValue("whisper").all { speechDecodeMode(it) == SpeechDecodeMode.WINDOWED_PARTIALS })
         listOf("moonshine", "qwen3-asr", "omnilingual", "phonon", "transcribepsy", "cohere", "funasr-mlt").forEach { family ->
             assertTrue(groups.getValue(family).all { speechDecodeMode(it) == SpeechDecodeMode.UTTERANCE_FINALS })
+        }
+    }
+    @Test fun tinyAsrChinesePackAppearsForTheLanguageAndBothWritingSystems() {
+        listOf("zh", "zh-hans", "zh-hant").forEach { language ->
+            val groups = speechCheckpointGroups(SpeechArtifactCatalog.all, "tinyasr", language, "", false, emptySet())
+            assertEquals("tinyasr-zh", groups.single().single().id)
         }
     }
     private fun artifact(id: String, checkpoint: String = "tiny", bytes: Long = 100,

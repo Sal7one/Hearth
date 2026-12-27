@@ -34,7 +34,7 @@ class AbiRuntimeDeviceTest {
         // Version 3 is required by LocalTranslationSession for the current prompt contracts.
         assertEquals("Translation JNI prompt protocol", 3, LocalTranslationNative.promptProtocolVersion())
         val allAbiBackends = setOf(SpeechBackend.MOONSHINE, SpeechBackend.QWEN3_ASR,
-            SpeechBackend.OMNILINGUAL_CTC, SpeechBackend.PHONON, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.NEMOTRON_3_5)
+            SpeechBackend.OMNILINGUAL_CTC, SpeechBackend.TINYASR, SpeechBackend.PHONON, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.NEMOTRON_3_5)
         val arm64Backends = mapOf(SpeechBackend.COHERE to "libhearth_transcribe_cpp.so",
             SpeechBackend.COHERE_V2 to "libhearth_transcribe_cpp.so",
             SpeechBackend.FUNASR_MLT to "libhearth_transcribe_cpp.so", SpeechBackend.VOXTRAL_REALTIME to "libhearth_transcribe_cpp.so",

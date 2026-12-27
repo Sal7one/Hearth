@@ -10,6 +10,23 @@ spec.loader.exec_module(module)
 
 
 class NativeBundleMetadataTests(unittest.TestCase):
+    def test_intel_mac_speech_stage_builds_only_tinyasr(self):
+        # Stop before compiling. This checks host selection without requiring a Mac SDK.
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            args = ['build-native.py', '--stage', 'backend', '--build-dir', temp, '--output', temp]
+            with (mock.patch.object(module.platform, 'system', return_value='Darwin'),
+                  mock.patch.object(module.platform, 'machine', return_value='x86_64'),
+                  mock.patch.object(module.sys, 'argv', args),
+                  mock.patch.object(module, 'snapshot', return_value={}),
+                  mock.patch.object(module.subprocess, 'run'),
+                  mock.patch.object(module, 'speech_backend_install') as cpp,
+                  mock.patch.object(module, 'tinyasr_install', side_effect=StopIteration) as tinyasr):
+                with self.assertRaises(StopIteration):
+                    module.main()
+                cpp.assert_not_called()
+                tinyasr.assert_called_once_with(folder, False)
+
     def test_qwen_auto_language_is_retained_before_scaffold_is_removed(self):
         anchor = '        cleaned_ids.assign(std::next(asr_text_it), generated_ids.end());'
         prepared = module.prepare_sherpa_qwen_language(anchor)

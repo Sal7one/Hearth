@@ -63,6 +63,20 @@ int main() {
         check(!spec.accepts(&candidate));
     }
     check(backendSpec("cohere_v2", "vulkan").speakerLabelLimit == 8);
+    check(!backendSpec("tinyasr", "cpu").hasDotProductBuild());
+    fails([] { backendSpec("tinyasr", "vulkan"); }, "Unsupported speech backend acceleration");
+    const std::string tiny = R"({"backend":"tinyasr","model":"zh.tzf.gz","frontend":"silero_vad.onnx.gz","encoder":"","decoder":"","tokenizer":"","language":"zh-hans","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";
+    SpeechConfig tinyConfig(tiny);
+    check(std::string(tinyConfig.value.language) == "zh-hans");
+    check(std::string(tinyConfig.value.conv_frontend) == "silero_vad.onnx.gz");
+    for (const char* invalid : {"", "auto", "en,es", "en es"}) {
+        auto bad = tiny;
+        bad.replace(bad.find("zh-hans"), 7, invalid);
+        fails([&] { SpeechConfig c(bad); }, "one explicit language");
+    }
+    auto missingVad = tiny;
+    missingVad.erase(missingVad.find("silero_vad.onnx.gz"), std::strlen("silero_vad.onnx.gz"));
+    fails([&] { SpeechConfig c(missingVad); }, "Silero VAD");
     fails([] { loadBackend("cohere_v2", "opencl"); }, "Unsupported speech backend acceleration");
     fails([] { loadBackend("nemotron_3_5", "vulkan"); }, "Unsupported speech backend acceleration");
     fails([] { loadBackend("transcribepsy", "cpu/../plugin"); }, "Unsupported speech backend acceleration");

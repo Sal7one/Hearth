@@ -1,6 +1,7 @@
 package com.sal7one.transiber.models
 
 import com.sal7one.transiber.caption.CaptionEngineChoice
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 
 /** Runtime compatibility and downloadable identity are separate: a quant is not a new backend. */
 internal enum class SpeechArtifactKind { PUBLISHER, COMPONENTS, WHISPER, VOSK }
@@ -34,6 +35,7 @@ internal data class SpeechArtifact(
     val fileName: String get() = url.substringAfterLast('/')
     /** Browsable artifact provenance, never a multi-gigabyte raw download. */
     val filesUrl: String get() = when {
+        family == "tinyasr" -> "$publisherUrl/tree/$sourceRevision/models"
         components != null && family == "cohere-v2" ->
             "https://huggingface.co/handy-computer/Nemotron-3-Diarization-gguf/tree/$sourceRevision"
         components != null -> "$publisherUrl/tree/$sourceRevision"
@@ -65,6 +67,7 @@ internal data class SpeechArtifact(
             "moonshine" -> CaptionEngineChoice.MOONSHINE
             "qwen3-asr" -> CaptionEngineChoice.QWEN
             "omnilingual" -> CaptionEngineChoice.OMNILINGUAL
+            "tinyasr" -> CaptionEngineChoice.TINYASR
             "phonon" -> CaptionEngineChoice.PHONON
             "nemotron" -> CaptionEngineChoice.NEMOTRON
             "transcribepsy" -> CaptionEngineChoice.TRANSCRIBEPSY
@@ -91,7 +94,14 @@ internal object SpeechArtifactCatalog {
     )
     // Publisher archives are pinned before exposing direct installation; arbitrary imports stay separate.
     val all: List<SpeechArtifact> = SpeechDownloads.all.map { it.artifact() } + SpeechComponents.groups.map { group ->
-        if (group.profile == com.sal7one.common_jni.speech.SpeechProfile.COHERE_NEMOTRON_SPEAKERS) {
+        val tiny = TinyAsrCatalog.find(group.id)
+        if (tiny != null) {
+            val publisher = "https://huggingface.co/TelegramMessenger/TinyASR"
+            SpeechArtifact(group.id, "tinyasr", group.profile.id, "INT4", tiny.label,
+                SpeechArtifactKind.COMPONENTS, publisher, group.bytes, group.componentSetSha256,
+                group.revision, null, null, group.profile.capabilities.sourceLanguages, "GPL-3.0", publisher,
+                installedBytes = group.bytes, components = group)
+        } else if (group.profile == com.sal7one.common_jni.speech.SpeechProfile.COHERE_NEMOTRON_SPEAKERS) {
             val upstream = "https://huggingface.co/nvidia/Nemotron-3-Diarization"
             SpeechArtifact(group.id, "cohere-v2", group.profile.id, "Q4_K_M + Q8_0",
                 "Cohere Nano + NVIDIA Nemotron 3 · 8 speakers", SpeechArtifactKind.COMPONENTS, upstream,
@@ -118,6 +128,7 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechBackend.MOONSHINE -> "moonshine"
             com.sal7one.common_jni.speech.SpeechBackend.QWEN3_ASR -> "qwen3-asr"
             com.sal7one.common_jni.speech.SpeechBackend.OMNILINGUAL_CTC -> "omnilingual"
+            com.sal7one.common_jni.speech.SpeechBackend.TINYASR -> error("TinyASR requires a model and Silero VAD")
             com.sal7one.common_jni.speech.SpeechBackend.PHONON -> "phonon"
             com.sal7one.common_jni.speech.SpeechBackend.NEMOTRON_3_5 -> "nemotron"
             com.sal7one.common_jni.speech.SpeechBackend.TRANSCRIBEPSY -> "transcribepsy"

@@ -1,0 +1,19 @@
+TinyASR for Hearth
+==================
+Hearth's TinyASR plugin uses the TinyASR library from dkaraush/tinyasr.
+The Rust library and plugin are GPL-3.0-or-later. The GPL text is in COPYING.
+Upstream source at the exact build revision
+https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b
+
+Hearth adapter, locked crate dependencies and build recipe
+https://github.com/Sal7one/Hearth/tree/main/scripts/tinyasr
+See runtime-build.json for the Android source and binary hashes.
+
+The optional INT4 speech packs and Silero VAD are downloaded separately.
+TelegramMessenger/TinyASR lists GPL-3.0 for the model repository.
+https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models
+Silero VAD is by the Silero Team. The MIT notice is in Silero-MIT.txt.
+
+The Rust standard library and the following crates use the included MIT notices.
+adler2, cfg-if, crc32fast, flate2, miniz_oxide, simd-adler32
+The crate version numbers appear in the notice filenames and in Cargo.lock.

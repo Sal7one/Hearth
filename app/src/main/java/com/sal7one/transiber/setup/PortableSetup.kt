@@ -1,5 +1,6 @@
 package com.sal7one.transiber.setup
 
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.caption.CaptionSpeakerChoice
 import com.sal7one.transiber.caption.SpeakerGender
 import org.json.JSONObject
@@ -26,7 +27,15 @@ internal data class PortableModelRef(
     }
 }
 internal data class PortableSpeechStage(val model: PortableModelRef, val sourceLanguage: String = "auto") {
-    init { require(language(sourceLanguage)) { "Invalid spoken language" } }
+    init {
+        // Some publisher tags (e.g. ar-levantine) exceed BCP 47 subtag length.
+        require(language(sourceLanguage) || (model.family == "tinyasr" &&
+            TinyAsrCatalog.find(model.catalogId ?: model.profile.orEmpty())?.languages?.contains(sourceLanguage) == true)) {
+            "Invalid spoken language"
+        }
+    }
+    fun translationSource(code: String = sourceLanguage): String =
+        if (model.family == "tinyasr") TinyAsrCatalog.translationLanguage(code) else code
 }
 internal data class PortableTranslationStage(
     val modelId: String, val sourceLanguage: String, val targetLanguage: String, val enabled: Boolean = true,

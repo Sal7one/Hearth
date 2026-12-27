@@ -5,4 +5,8 @@
     <string name="speech_component_set_digest">Component inventory SHA-256: %1$s</string>
     <string name="speech_audar_label">Audar-ASR V1 Flash</string>
     <string name="speech_owsm_label">OWSM v4 Base 102M</string>
+    <string name="speech_tinyasr_label">TinyASR (local)</string>
+    <string name="setup_preset_tinyasr">TinyASR live captions</string>
+    <string name="speech_tinyasr_import">For offline import, put one .tzf.gz language pack and silero_vad.onnx.gz at the root of a ZIP. Keep both files compressed and use their original names.</string>
+    <string name="speech_tinyasr_note">Choose one spoken language from the installed pack. TinyASR streams captions on your device with Silero VAD.</string>
 </resources>

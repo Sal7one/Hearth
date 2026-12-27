@@ -157,7 +157,7 @@ internal class LocalBenchmarkRunner(private val context: Context) {
         packages.issues.forEach(discovery::report)
         val speech = packages.models.mapNotNull { model -> discovery.inspect(model.profile.label) {
             BenchmarkCandidate(model.id, model.profile.label + " · " + model.id.takeLast(6),
-                "Speech / ${model.profile.capabilities.streaming}", model.profile.capabilities.sourceLanguages + (if (model.profile.capabilities.automaticSourceLanguage) setOf("auto") else emptySet()),
+                "Speech / ${model.profile.capabilities.streaming}", BenchmarkLanguagePlan.recordingLanguages(model.profile),
                 file = model.root, profile = model.profile,
                 artifactFingerprint = benchmarkHash(File(model.root, SpeechModelPackage.MANIFEST).readBytes()))
         } }
@@ -289,7 +289,8 @@ internal class LocalBenchmarkRunner(private val context: Context) {
                     onPhase(BenchmarkWorkerPhase.LOAD)
                     require(source in candidate.sourceCodes || candidate.sourceCodes == setOf("model")) { "${candidate.label} cannot use spoken language $source" }
                     recognition = BenchmarkLanguagePlan.recognition(candidate, source)
-                    val recognitionLanguage = candidate.recognitionLanguage ?: source
+                    val recognitionLanguage = if (candidate.profile?.backend == SpeechBackend.TINYASR) checkNotNull(recognition).language
+                        else candidate.recognitionLanguage ?: source
                     when {
                         synthesizing -> {
                             val family = checkNotNull(candidate.voiceFamily)
@@ -329,7 +330,9 @@ internal class LocalBenchmarkRunner(private val context: Context) {
                             check(candidate.artifactFingerprint==null || manifestHash.equals(candidate.artifactFingerprint,true)) {
                                 "The installed speech package changed while queued. Refresh models before benchmarking it."
                             }
-                            runtime += "; ${candidate.profile.id}; package manifest SHA-256 $manifestHash; defaults: threads 4 where supported, right context 3, utterance 4000 ms"
+                            runtime += "; ${candidate.profile.id}; package manifest SHA-256 $manifestHash"
+                            runtime += if (candidate.profile.backend == SpeechBackend.TINYASR) "; Silero VAD, model endpoints"
+                                else "; defaults: threads 4 where supported, right context 3, utterance 4000 ms"
                             runtime += "; requested $acceleration; initialization did not complete"
                             speech = backend.open(checkNotNull(candidate.file), SpeechOptions(sourceLanguage = recognitionLanguage,
                                 acceleration = device,

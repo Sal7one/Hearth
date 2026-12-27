@@ -1,0 +1,44 @@
+{
+  "runtime": "tinyasr",
+  "revision": "39021c5372df3d311c9968583c60331e03ab097b",
+  "url": "https://github.com/dkaraush/tinyasr.git",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "ndk": "27.0.12077973",
+  "sources": {
+    "scripts/tinyasr/build.py": "f087db0336b930f445e6d4ee5894e33bd0d999827337edce5e600e2cb86aff5f",
+    "scripts/tinyasr/runtime/Cargo.lock": "a575063e1743e1fa43470d5157c063665d03c6f4cd9a5e5e5d301289cf90cbd8",
+    "scripts/tinyasr/runtime/Cargo.toml": "3ac2bb38e4c3f8453eb3c1e14d3b19e757fcf0fbd144742f66fdd12f7e9bcdb6",
+    "scripts/tinyasr/runtime/src/engine.rs": "aee6750c3b1d3677feae80d99f89cd1fba3255a1a233b33a9c7956e05f868c67",
+    "scripts/tinyasr/runtime/src/lib.rs": "68f013380485e3963a9e5645177d9980ded30e195fc30b79fd34322f1bfdde44",
+    "scripts/tinyasr/runtime/src/tests.rs": "3a5463643d84edf411806275774123c9c1c3c42a7dea480697497b7d8a84ff72",
+    "common-jni/src/main/cpp/speech/tinyasr/versions.h": "45e69057351251ffbb073bba89b23c2ec1830943bcdb2ac417509d6aa9cd768e",
+    "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788"
+  },
+  "sourceSetSha256": "71c1f11624365aac13c2b0765f9cb4139283af3b73f26dfbf70df5abda982d85",
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "file": "libhearth_tinyasr.so",
+      "bytes": 1108632,
+      "sha256": "422a2aa95d3b42d71ea4c178b18d4f409f54c206388e544083e323238dbc13bf"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "file": "libhearth_tinyasr.so",
+      "bytes": 792796,
+      "sha256": "86794483abd5700383aab13413248986c8a7c6f28e0444882a5d41b5ee49492e"
+    },
+    {
+      "abi": "x86_64",
+      "file": "libhearth_tinyasr.so",
+      "bytes": 1507840,
+      "sha256": "bc2f4695c7826c7f727db96450e78f134e65b570f49e4e966d18b2d6e210dc2e"
+    },
+    {
+      "abi": "x86",
+      "file": "libhearth_tinyasr.so",
+      "bytes": 1242020,
+      "sha256": "2fc38fb817579321eb4623ea18c40533eeb257c4073a129a2ef72e3d508c667d"
+    }
+  ]
+}

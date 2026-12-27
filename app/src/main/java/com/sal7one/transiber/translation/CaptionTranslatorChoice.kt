@@ -53,7 +53,7 @@ internal fun CaptionTranslatorChooser(config: CaptionOverlayConfig,
     val cloudMode = CloudConfigStore.sttMode(LocalContext.current)
     val integrated = integratedCaptionProvider(config.engine, cloudMode)
     val model = rememberCaptionLanguageModel(config)
-    val spokenLanguage = CaptionLanguages.effectiveSource(config, cloudMode, model)
+    val spokenLanguage = CaptionLanguages.translationSource(config, cloudMode, model)
     if(config.engine==CaptionEngineChoice.VOSK && model.fixedSourceLanguage == null)
         androidx.compose.material3.Text(uiText(UiR.string.ui_vosk_imports_do_not_provide_source_language_metadata_to_the_trans_168ba))
     TranslatorChooser(config.textTranslationProviderId, config.localTranslationModelId,

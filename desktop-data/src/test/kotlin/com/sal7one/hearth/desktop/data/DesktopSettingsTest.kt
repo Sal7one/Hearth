@@ -1,5 +1,7 @@
 package com.sal7one.hearth.desktop.data
 
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PipelineConfig
 import kotlinx.coroutines.runBlocking
@@ -66,6 +68,7 @@ class DesktopSettingsTest {
             val moonshine = if (ported) 10 else 0
             val omnilingual = if (ported) 1 else 0
             val phonon = if (ported) 2 else 0
+            val tinyasr = if (ported || desktopPlatform() == "macos-x64") 38 else 0
             val vosk = if (ported) 6 else 0
             val ct2 = if (ported) 8 else 0
             val moss = if (ported) 1 else 0
@@ -75,8 +78,20 @@ class DesktopSettingsTest {
             // Chatterbox stays macOS-only until its English generation is correct on Windows x64.
             val chatterbox = if (desktopPlatform() == "macos-arm64") 1 else 0
             val byStage = library.catalog.groupingBy { it.stage?.name ?: "OCR" }.eachCount()
-            assertEquals(mapOf("STT" to 27 + cohere + qwen + transcribepsy + nemotron + moonshine + omnilingual + phonon + vosk, "TRANSLATION" to 14 + ct2, "TTS" to 1 + moss + omnivoice + magpie + ming + chatterbox, "OCR" to 8), byStage)
-            assertEquals(if (cohere > 0) 9 else if (ported) 8 else 1, library.catalog.filter { it.stage == com.sal7one.hearth.core.PipelineStage.STT }.map { it.family }.distinct().size)
+            assertEquals(mapOf("STT" to 27 + cohere + qwen + transcribepsy + nemotron + moonshine + omnilingual + phonon + vosk + tinyasr, "TRANSLATION" to 14 + ct2, "TTS" to 1 + moss + omnivoice + magpie + ming + chatterbox, "OCR" to 8), byStage)
+            assertEquals(if (cohere > 0) 10 else if (ported) 9 else if (tinyasr > 0) 2 else 1, library.catalog.filter { it.stage == com.sal7one.hearth.core.PipelineStage.STT }.map { it.family }.distinct().size)
+            val tinyCards = library.catalog.filter { it.engineId == "tinyasr-local" }
+            assertEquals(tinyasr, tinyCards.size)
+            for (card in tinyCards) {
+                val pack = assertNotNull(TinyAsrCatalog.find(card.id))
+                assertEquals(setOf("macos-arm64", "macos-x64", "windows-x64"), card.platforms)
+                assertEquals(pack.languages.toSet(), card.languages)
+                assertEquals(pack.model.bytes + TinyAsrCatalog.vad.bytes, card.installedBytes)
+                val pins = listOf(pack.model, TinyAsrCatalog.vad)
+                assertEquals(pins.map { it.filename }, card.artifacts.map { it.filename })
+                assertEquals(pins.map { it.url }, card.artifacts.map { it.url })
+                assertEquals(pins.map { it.sha256 }, card.artifacts.map { it.sha256 })
+            }
             if (qwen == 1) {
                 val card = library.catalog.single { it.id == "qwen3-asr-0.6b" }
                 assertEquals("qwen3-asr-local", card.engineId)

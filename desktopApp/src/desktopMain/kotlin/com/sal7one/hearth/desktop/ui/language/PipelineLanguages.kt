@@ -1,6 +1,7 @@
 package com.sal7one.hearth.desktop.ui.language
 
 import com.sal7one.hearth.core.*
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
@@ -30,7 +31,11 @@ internal val whisperLanguageCodes = ("en zh de es ru ko fr ja pt tr pl ca nl ar 
 
 private val languageNames = ConcurrentHashMap<String, String>()
 internal fun languageLabel(code: String): String = languageNames.computeIfAbsent(code) {
-    if (it == "auto") "Detect language" else Locale.forLanguageTag(it).getDisplayName(Locale.ENGLISH).takeIf(String::isNotBlank) ?: it
+    when {
+        it == "auto" -> "Detect language"
+        '-' in it -> TinyAsrCatalog.languageLabel(it).takeUnless { label -> label == it }
+        else -> null
+    } ?: Locale.forLanguageTag(it).getDisplayName(Locale.ENGLISH).takeIf(String::isNotBlank) ?: it
 }
 
 private fun Set<String>.concrete(): Set<String> = filter { it != "auto" && it != "multilingual" && it.isNotBlank() }.toSet()
@@ -62,7 +67,12 @@ internal fun pipelineLanguages(
     } else speechCard?.languages?.takeUnless { "multilingual" in it }?.concrete()?.takeIf { it.isNotEmpty() }
         ?: speech?.languages?.concrete()?.takeIf { it.isNotEmpty() }
     var sourceCodes = explicitSources.ifEmpty { translationLanguages ?: if (!typedText) speechLanguages ?: broadLanguages else broadLanguages }
-    if (!typedText && speechLanguages != null) sourceCodes = sourceCodes intersect speechLanguages
+    if (!typedText && speechLanguages != null) {
+        sourceCodes = if (config.speech?.engineId == "tinyasr-local") {
+            // Keep dialect/script choices for ASR even when translation uses a base language.
+            speechLanguages.filterTo(linkedSetOf()) { it in sourceCodes || TinyAsrCatalog.translationLanguage(it) in sourceCodes }
+        } else sourceCodes intersect speechLanguages
+    }
     var targetCodes = explicitTargets.ifEmpty { translationLanguages ?: broadLanguages }
     val reverseSources = sourceCodes
     val reverseTargets = targetCodes
@@ -82,6 +92,8 @@ internal fun pipelineLanguages(
         config.sourceLanguage !in sourceCodes -> when {
             config.sourceLanguage == "auto" && typedText -> "Choose the language of your text before translating."
             config.sourceLanguage == "auto" && multilingualPhonon -> "Choose the spoken language for translation; Phonon 2.5 does not report its detected language."
+            config.sourceLanguage == "auto" && config.speech?.engineId == "tinyasr-local" ->
+                "Choose one spoken language from the selected TinyASR pack."
             explicitSources.size == 1 -> "This translation model needs ${languageLabel(explicitSources.single())} as its source language."
             else -> "Choose a source language supported by the selected speech and translation models."
         }
@@ -98,13 +110,17 @@ internal fun pipelineLanguages(
 
 /** Only explicit model/engine Use may repair a forced direction; supported choices and all stages stay intact. */
 internal fun normalizePipelineLanguages(config: PipelineConfig, capabilities: List<EngineDescriptor>, catalog: List<DesktopModelCard>): PipelineConfig {
-    val route = config.translation ?: return config
-    if (capabilities.none { it.id == route.engineId && it.stage == PipelineStage.TRANSLATION }) return config
+    val route = config.translation?.takeIf { selection ->
+        capabilities.any { it.id == selection.engineId && it.stage == PipelineStage.TRANSLATION }
+    }
     val card = selectedCard(route, catalog)
     val sources = route.codes("sources", card)
     val targets = route.codes("targets", card)
     return config.copy(
-        sourceLanguage = if (sources.size == 1 && config.sourceLanguage !in sources) sources.single() else config.sourceLanguage,
+        sourceLanguage = if (config.speech?.engineId == "tinyasr-local") {
+            // Only repair a forced language. Never guess which member of a multilingual pack to use.
+            pipelineLanguages(config, capabilities, catalog).sources.singleOrNull()?.code ?: config.sourceLanguage
+        } else sources.singleOrNull() ?: config.sourceLanguage,
         targetLanguage = if (targets.size == 1 && config.targetLanguage !in targets) targets.single() else config.targetLanguage,
     )
 }

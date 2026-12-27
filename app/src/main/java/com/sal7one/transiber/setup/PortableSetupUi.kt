@@ -14,6 +14,7 @@ import com.sal7one.common_jni.translation.TranslationLanguages
 import com.sal7one.transiber.R
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.i18n.rememberUiText
+import com.sal7one.transiber.i18n.languageName
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.translation.TranslationOptions
 import com.sal7one.transiber.ui.components.ModelFilterPicker
@@ -98,12 +99,14 @@ internal fun PortableSetupUi(onSpeechModels: () -> Unit, onTranslationModels: ()
                     val speechSources = current.speech?.model?.let { ref -> ref.catalogId?.let(SpeechArtifactCatalog::find)?.languages
                         ?: ref.profile?.let { runCatching { SpeechProfile.fromId(it).capabilities.sourceLanguages }.getOrNull() } }
                     val translationSources = current.translation?.takeIf { it.enabled }?.let { TranslationOptions.sourceLanguages(it.modelId) }.orEmpty()
-                    val choices = (if (translationSources.isNotEmpty()) translationSources.intersect(speechSources ?: translationSources)
+                    fun translationSource(code: String) = current.speech?.translationSource(code) ?: code
+                    val choices = (if (translationSources.isNotEmpty())
+                        (speechSources ?: translationSources).filter { translationSource(it) in translationSources }
                         else speechSources ?: LanguageCatalog.whisperCodes).toMutableSet().apply { add(currentSource) }
                     ModelFilterPicker(text(R.string.portable_setup_source), currentSource,
-                        choices.sorted().map { it to if (it == "auto") text(R.string.portable_setup_auto) else TranslationLanguages.label(it) },
+                        choices.sorted().map { it to if (it == "auto") text(R.string.portable_setup_auto) else text.languageName(it) },
                         { source -> setup = current.copy(speech = current.speech?.copy(sourceLanguage = source),
-                            translation = current.translation?.copy(sourceLanguage = source)) }, enabled = !busy)
+                            translation = current.translation?.copy(sourceLanguage = translationSource(source))) }, enabled = !busy)
                 }
                 current.translation?.let { stage ->
                     val targets = TranslationOptions.targetLanguages(stage.modelId, stage.sourceLanguage) + stage.targetLanguage

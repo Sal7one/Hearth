@@ -18,6 +18,11 @@ no-key headset preset, continuous ElevenLabs speech and short clips with OpenAI
 or Nemotron on OpenRouter. [See the native panels](docs/screenshots/README.md#hearth-quest).
 The Android and desktop downloads below predate the latest provider changes on main.
 
+**New on main** · [Telegram TinyASR](docs/models/tinyasr.md) streams local captions on
+Android phones, Windows x64 and macOS. Choose one of 38 packs and a spoken language.
+Try **TinyASR live captions** in Android setup or **Spanish captions** on desktop.
+There’s no speech API key. The downloads below predate TinyASR.
+
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download

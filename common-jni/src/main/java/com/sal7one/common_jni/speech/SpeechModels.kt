@@ -1,9 +1,11 @@
 package com.sal7one.common_jni.speech
 
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+
 /** Runtime identity is separate from model format: arbitrary ONNX/GGUF files are not ASR models. */
 enum class SpeechBackend(val id: String) {
     MOONSHINE("moonshine"), QWEN3_ASR("qwen3_asr"), OMNILINGUAL_CTC("omnilingual_ctc"), PHONON("phonon"), TRANSCRIBEPSY("transcribepsy"), NEMOTRON_3_5("nemotron_3_5"),
-    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm");
+    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm"), TINYASR("tinyasr");
 
     /** Declared adapter combinations. Call SpeechRuntime.availability to check the installed build. */
     fun supports(acceleration: SpeechAcceleration): Boolean = when (acceleration) {
@@ -40,7 +42,45 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     FUNASR_MLT_NANO_2512("fun-asr-mlt-nano-2512", SpeechBackend.FUNASR_MLT),
     VOXTRAL_MINI_REALTIME_2602("voxtral-mini-4b-realtime-2602", SpeechBackend.VOXTRAL_REALTIME),
     AUDAR_ASR_V1_FLASH("audar-asr-v1-flash", SpeechBackend.AUDAR),
-    OWSM_V4_BASE_102M("owsm-v4-base-102m", SpeechBackend.OWSM);
+    OWSM_V4_BASE_102M("owsm-v4-base-102m", SpeechBackend.OWSM),
+    TINYASR_AM("tinyasr-am", SpeechBackend.TINYASR),
+    TINYASR_AR("tinyasr-ar", SpeechBackend.TINYASR),
+    TINYASR_BE("tinyasr-be", SpeechBackend.TINYASR),
+    TINYASR_BG_SR_HR_BS_SL_MK("tinyasr-bg-sr-hr-bs-sl-mk", SpeechBackend.TINYASR),
+    TINYASR_BN("tinyasr-bn", SpeechBackend.TINYASR),
+    TINYASR_EL("tinyasr-el", SpeechBackend.TINYASR),
+    TINYASR_EN_ES_IT_PT("tinyasr-en-es-it-pt", SpeechBackend.TINYASR),
+    TINYASR_EN_FA("tinyasr-en-fa", SpeechBackend.TINYASR),
+    TINYASR_EN_KM("tinyasr-en-km", SpeechBackend.TINYASR),
+    TINYASR_EN_RU_UK("tinyasr-en-ru-uk", SpeechBackend.TINYASR),
+    TINYASR_FA("tinyasr-fa", SpeechBackend.TINYASR),
+    TINYASR_FR_DE("tinyasr-fr-de", SpeechBackend.TINYASR),
+    TINYASR_GU_BN_PA_SI_OR_AS("tinyasr-gu-bn-pa-si-or-as", SpeechBackend.TINYASR),
+    TINYASR_HE("tinyasr-he", SpeechBackend.TINYASR),
+    TINYASR_HI_MR_UR("tinyasr-hi-mr-ur", SpeechBackend.TINYASR),
+    TINYASR_HU_FI_ET("tinyasr-hu-fi-et", SpeechBackend.TINYASR),
+    TINYASR_ID_MS("tinyasr-id-ms", SpeechBackend.TINYASR),
+    TINYASR_JA("tinyasr-ja", SpeechBackend.TINYASR),
+    TINYASR_KA_HY("tinyasr-ka-hy", SpeechBackend.TINYASR),
+    TINYASR_KK_KY("tinyasr-kk-ky", SpeechBackend.TINYASR),
+    TINYASR_KO("tinyasr-ko", SpeechBackend.TINYASR),
+    TINYASR_KU("tinyasr-ku", SpeechBackend.TINYASR),
+    TINYASR_LT_LV("tinyasr-lt-lv", SpeechBackend.TINYASR),
+    TINYASR_MN("tinyasr-mn", SpeechBackend.TINYASR),
+    TINYASR_MY("tinyasr-my", SpeechBackend.TINYASR),
+    TINYASR_NL_SV_NO_DA_IS_AF("tinyasr-nl-sv-no-da-is-af", SpeechBackend.TINYASR),
+    TINYASR_PL_CS_SK("tinyasr-pl-cs-sk", SpeechBackend.TINYASR),
+    TINYASR_RO_SQ("tinyasr-ro-sq", SpeechBackend.TINYASR),
+    TINYASR_TA_TE_KN_ML("tinyasr-ta-te-kn-ml", SpeechBackend.TINYASR),
+    TINYASR_TG("tinyasr-tg", SpeechBackend.TINYASR),
+    TINYASR_TH_LO("tinyasr-th-lo", SpeechBackend.TINYASR),
+    TINYASR_TK("tinyasr-tk", SpeechBackend.TINYASR),
+    TINYASR_TR_AZ("tinyasr-tr-az", SpeechBackend.TINYASR),
+    TINYASR_TT_BA("tinyasr-tt-ba", SpeechBackend.TINYASR),
+    TINYASR_UZ("tinyasr-uz", SpeechBackend.TINYASR),
+    TINYASR_VI("tinyasr-vi", SpeechBackend.TINYASR),
+    TINYASR_YUE("tinyasr-yue", SpeechBackend.TINYASR),
+    TINYASR_ZH("tinyasr-zh", SpeechBackend.TINYASR);
 
     /** Monolingual checkpoints carry their source identity even when the caller chooses Auto. */
     val fixedSourceLanguage: String? get() = when (this) {
@@ -52,18 +92,26 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
         MOONSHINE_BASE_UK -> "uk"
         MOONSHINE_BASE_VI -> "vi"
         MOONSHINE_BASE_ZH -> "zh"
-        else -> null
+        else -> if (backend == SpeechBackend.TINYASR) tinyPack.languages.singleOrNull() else null
+    }
+
+    private val tinyPack get() = checkNotNull(TinyAsrCatalog.find(id))
+
+    // Preserve distinct scripts and dialects supported by the recognizer before reducing a locale to its base.
+    private fun recognitionLanguage(selection: String): String {
+        return if (backend == SpeechBackend.TINYASR) selection.trim().lowercase(java.util.Locale.ROOT).replace('_', '-')
+        else SpeechLanguage.normalize(selection)
     }
 
     /** A fixed-language model declares its language; this does not add a decoder language hint. */
     internal fun runtimeSourceLanguage(selection: String): String {
-        val source = SpeechLanguage.normalize(selection)
+        val source = recognitionLanguage(selection)
         return if (source == "auto") fixedSourceLanguage ?: source else source
     }
 
     /** Recognition selection, including Auto, is validated consistently by UI/imports/runtime. */
     fun acceptsSource(selection: String): Boolean {
-        val code = SpeechLanguage.normalize(selection)
+        val code = recognitionLanguage(selection)
         return if (code == "auto") capabilities.automaticSourceLanguage
         else code in capabilities.sourceLanguages
     }
@@ -80,6 +128,10 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
             partialResults = false, sourceLanguages = setOf("en", "ar", "ru", "zh"), sourceLanguageHints = emptySet(),
             configurableThreads = true,
         )
+        SpeechBackend.TINYASR -> tinyPack.languages.toSet().let { languages ->
+            SpeechCapabilities(SpeechStreamingKind.CACHE_AWARE, true, languages, languages,
+                configurableThreads = true, automaticSourceLanguage = languages.size == 1)
+        }
         SpeechBackend.PHONON -> SpeechCapabilities(
             streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
             partialResults = false,
@@ -166,8 +218,7 @@ data class SpeechOptions(
         require(profile.backend.supports(acceleration)) {
             "Unsupported speech backend acceleration"
         }
-        val source = SpeechLanguage.normalize(sourceLanguage)
-        require(profile.acceptsSource(source)) {
+        require(profile.acceptsSource(sourceLanguage)) {
             "${profile.id} does not support this source-language selection: $sourceLanguage"
         }
     }

@@ -4,6 +4,8 @@ import com.sal7one.transiber.R as UiR
 import com.sal7one.transiber.i18n.UiMessage
 import com.sal7one.common_jni.language.LanguageCatalog
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.SpeechLanguage
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.transiber.byok.CloudSpeechLanguages
 import com.sal7one.transiber.byok.CloudConfigStore.SttMode
@@ -56,6 +58,17 @@ object CaptionLanguages {
                 "%1\$s recognizes %2\$s only. Change the model to change the spoken language.",
                 listOf(model.label, com.sal7one.common_jni.translation.TranslationLanguages.label(language))),
                 listOf(com.sal7one.common_jni.speech.SpeechSourceLanguage(language, false)))
+        }
+        CaptionEngineChoice.TINYASR -> {
+            val pack = TinyAsrCatalog.find(model.id)
+            if (pack == null) automatic(model.label, UiMessage(UiR.string.model_fixed_language_unknown,
+                "Import or select a verified model to see its spoken language."))
+            else {
+                val capabilities = SpeechProfile.fromId(pack.id).capabilities
+                CaptionLanguageChoices(capabilities.sourceLanguages, UiMessage(UiR.string.speech_tinyasr_note,
+                    "Choose one spoken language from the installed pack. TinyASR streams captions on your device with Silero VAD."),
+                    capabilities.languages)
+            }
         }
         CaptionEngineChoice.PHONON -> when (model.id) {
             SpeechProfile.PHONON_2.id -> CaptionLanguageChoices(setOf("en"), UiMessage(UiR.string.model_phonon_language_note,
@@ -143,7 +156,8 @@ object CaptionLanguages {
         // A verified fixed-language model overrides a saved hint. Other paths
         // retain explicit invalid selections so translation cannot advertise them as Auto.
         val fixed = source(config, cloudMode, model).codes.singleOrNull()?.takeUnless { it in setOf("auto", "model") }
-        val spoken = fixed ?: config.requiredSpokenLanguage() ?: config.streamLanguage
+        val spoken = if (config.engine == CaptionEngineChoice.TINYASR) translationSource(config, cloudMode, model)
+            else fixed ?: config.requiredSpokenLanguage() ?: config.streamLanguage
         return targetForSource(if (spoken == config.streamLanguage) config else config.copy(streamLanguage = spoken), cloudMode, textLanguages)
     }
 
@@ -180,10 +194,16 @@ object CaptionLanguages {
         else -> CaptionLanguageChoices(setOf("ar"), UiMessage(UiR.string.capability_note_949094c4d7, "This path needs English speech and the English → Arabic translation model. Other speech stays CC-only."))
     }
 
+    /** Keep the recognition script/dialect intact until the text translation boundary. */
+    fun translationSource(config: CaptionOverlayConfig, cloudMode: SttMode, model: CaptionLanguageModel): String {
+        val source = effectiveSource(config, cloudMode, model)
+        return if (config.engine == CaptionEngineChoice.TINYASR) TinyAsrCatalog.translationLanguage(source) else source
+    }
+
     /** Never forward a remembered hint to an adapter which cannot accept it. */
     fun effectiveSource(config: CaptionOverlayConfig, cloudMode: SttMode, model: CaptionLanguageModel = CaptionLanguageModel(config.modelId)): String {
-        config.requiredSpokenLanguage()?.let { return it }
-        val selected = com.sal7one.common_jni.speech.SpeechLanguage.normalize(config.streamLanguage)
+        config.requiredSpokenLanguage(profileId = model.id)?.let { return it }
+        val selected = SpeechLanguage.normalize(config.streamLanguage)
         val choices = source(config, cloudMode, model)
         choices.codes.singleOrNull()?.takeIf { it !in setOf("auto", "model") }?.let { return it }
         return if (selected in choices.codes && selected != "model") selected else "auto"

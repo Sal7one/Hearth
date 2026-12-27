@@ -138,7 +138,7 @@ internal class PortableSetupActions(context: Context) {
                     }
                 }
                 setup.speech?.let { speech ->
-                    check(speech.sourceLanguage == stage.sourceLanguage) { "Speech and translation source languages must match. Choose the spoken language explicitly." }
+                    check(speech.translationSource() == stage.sourceLanguage) { "Speech and translation source languages must match. Choose the spoken language explicitly." }
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { issues += e.message ?: e.toString() }
@@ -274,7 +274,9 @@ internal class PortableSetupActions(context: Context) {
             }
             val ref = if (known != null) PortableModelRef(family, catalogId = known.id)
                 else ModelIntegrity.inspect(model.root).digest.let { PortableModelRef(family, profile = model.profile.id, sha256 = it.hex, digestKind = "tree") }
-            PortableSpeechStage(ref, config.streamLanguage)
+            val spoken = if (config.engine == CaptionEngineChoice.TINYASR)
+                checkNotNull(config.requiredSpokenLanguage(profileId = model.profile.id)) else config.streamLanguage
+            PortableSpeechStage(ref, spoken)
         } else {
             val type = if (config.engine == CaptionEngineChoice.WHISPER) ModelEngineType.WHISPER else ModelEngineType.VOSK
             val model = registry.getModel(config.modelId) ?: registry.getModelsForEngine(type).firstOrNull { config.modelId.isBlank() }
@@ -289,7 +291,9 @@ internal class PortableSetupActions(context: Context) {
         }
         val translator = config.textTranslationProviderId.takeIf { it.isNotBlank() && it != "local" }?.let { "provider-$it" }
             ?: config.localTranslationModelId.takeIf { it.isNotBlank() }
-        PortableSetup(name, speech, translator?.takeIf { includeTranslation }?.let { PortableTranslationStage(it, config.streamLanguage, config.target.languageTag,
+        val translationSource = speech?.translationSource() ?: if (config.engine == CaptionEngineChoice.TINYASR)
+            com.sal7one.hearth.core.models.TinyAsrCatalog.translationLanguage(config.streamLanguage) else config.streamLanguage
+        PortableSetup(name, speech, translator?.takeIf { includeTranslation }?.let { PortableTranslationStage(it, translationSource, config.target.languageTag,
             config.mode == CaptionMode.TRANSLATE && config.localTranslationEnabled,
             ConversationTranslationSettings.jisrDialect(context).takeIf { _ -> it in setOf("ct2-jisr-50m-en-ar", "ct2-jisr-50m-en-ar-int8") }) },
             if (includeVoice) PortableVoiceStage(config.speakCaptions, config.speakerChoice, config.speakerGender, config.speakerVolume,

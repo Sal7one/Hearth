@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add [Telegram TinyASR](docs/models/tinyasr.md) to Android and desktop. Pick one of 38 local speech packs, including Spanish, Chinese, Russian and Arabic. Android FOSS accepts a two-file ZIP. Hearth Bench includes two packs for English CPU comparisons.
+
 ## Android 0.30.5 RC4 · 2026-12-14
 
 - Add Cohere Transcribe 2 and Nano on ARM64. Pair Nano with NVIDIA Nemotron 3 to follow up to eight numbered speakers. Optional suggestions infer names from English or Arabic introductions during the session.

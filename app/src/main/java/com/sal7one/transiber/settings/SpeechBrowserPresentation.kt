@@ -4,6 +4,7 @@ import com.sal7one.transiber.models.SpeechArtifact
 import com.sal7one.transiber.models.SpeechArtifactKind
 import com.sal7one.transiber.models.ModelSearch
 import com.sal7one.common_jni.speech.SpeechStreamingKind
+import com.sal7one.hearth.core.models.TinyAsrCatalog
 
 internal enum class SpeechDecodeMode { STREAMING_PARTIALS, WINDOWED_PARTIALS, UTTERANCE_FINALS }
 
@@ -32,6 +33,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
     "omnilingual" -> "Omnilingual CTC"
     "whisper" -> "Whisper"
     "moonshine" -> "Moonshine"
+    "tinyasr" -> "TinyASR"
     "phonon" -> "Phonon"
     "vosk" -> "Vosk"
     "transcribepsy" -> "TranscribePsy"
@@ -66,7 +68,8 @@ internal fun speechCheckpointGroups(artifacts: List<SpeechArtifact>, family: Str
     query: String, installedOnly: Boolean, installedIds: Set<String>,
     hardware: com.sal7one.transiber.models.ModelHardwareFilter = com.sal7one.transiber.models.ModelHardwareFilter.ALL): List<List<SpeechArtifact>> = artifacts.asSequence()
     .filter { family.isBlank() || it.family == family }
-    .filter { language.isBlank() || language in it.languages }
+    .filter { item -> language.isBlank() || language in item.languages ||
+        (item.family == "tinyasr" && item.languages.any { TinyAsrCatalog.translationLanguage(it) == language }) }
     .filter { hardware.matches(com.sal7one.transiber.models.speechGpuPaths(it)) }
     .groupBy { it.family to it.checkpoint }.values
     .map { group -> if (installedOnly) group.filter { it.id in installedIds } else group }

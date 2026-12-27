@@ -2,6 +2,7 @@
 #include "desktop_jni.h"
 #include "lease_registry.h"
 #include "backend_abi.h"
+#include "tinyasr/versions.h"
 
 #include <algorithm>
 #include <atomic>
@@ -90,6 +91,8 @@ struct Backend {
         if (!api->id || expectedId != api->id) {
             throw std::runtime_error("Speech backend id mismatch: expected " + expectedId + ", found " + (api->id ? api->id : "null"));
         }
+        if (expectedId == "tinyasr" && (!api->revision || std::strcmp(api->revision, HEARTH_TINYASR_REVISION) != 0))
+            throw std::runtime_error("TinyASR runtime revision mismatch. Rebuild the desktop speech bundle.");
         if (!api->create || !api->destroy || !api->push || !api->next || !api->finish || !api->reset || !api->last_error || !api->execution_info) {
             throw std::runtime_error("Speech backend is missing required ABI operations");
         }
@@ -131,7 +134,7 @@ struct Backend {
     // A stream may span many JNI calls. Windowed engines still reset on both
     // sides of transcribeLocked. In either mode drain after every bounded push.
     template<class Emit>
-    void feedLocked(const std::vector<float>& samples, bool finish, Emit emit) {
+    void feedLocked(const std::vector<float>& samples, bool finish, Emit emit, bool includePartials = false) {
         if (!samples.empty() && !stt::pcm::normalized(samples.data(), samples.size()))
             throw std::invalid_argument("Speech received an invalid PCM sample");
         auto checkCancelled = [&] {
@@ -145,7 +148,8 @@ struct Backend {
                 int available = 0;
                 if (api->next(session, &result, &available) != 0) throw std::runtime_error(api->last_error());
                 if (!available) return;
-                if (result.is_final && result.text && *result.text) emit(result);
+                // TinyASR may withdraw a visible draft with an empty update.
+                if (result.text && (includePartials || (result.is_final && *result.text))) emit(result);
                 if (result.language && *result.language) lastLanguage = result.language;
             }
         };
@@ -264,7 +268,8 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_sal7one_common_1jni_desktop_Des
     catch (...) { desktopFail(env, "Unknown speech backend inference failure"); return nullptr; }
 }
 
-// Each byte array holds one decimal end sample, a newline, then arbitrary UTF-8 text.
+// Finals keep the original decimal end sample, newline and UTF-8 text.
+// Only TinyASR live drafts carry a 'P' prefix. One-shot transcription remains finals-only.
 extern "C" JNIEXPORT jobjectArray JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_feed(
     JNIEnv* env, jobject, jlong handle, jfloatArray pcm, jboolean finish) {
     try {
@@ -284,8 +289,8 @@ extern "C" JNIEXPORT jobjectArray JNICALL Java_com_sal7one_common_1jni_desktop_D
             model->feedLocked(samples, finish, [&](const HearthSpeechResult& r) {
                 if (events.size() >= 64 || r.audio_end_samples < 0)
                     throw std::runtime_error("Invalid speech stream output");
-                events.push_back(std::to_string(r.audio_end_samples) + "\n" + r.text);
-            });
+                events.push_back((r.is_final ? "" : "P") + std::to_string(r.audio_end_samples) + "\n" + r.text);
+            }, std::strcmp(model->api->id, "tinyasr") == 0);
         }
         jclass bytes = env->FindClass("[B");
         if (!bytes) return nullptr;

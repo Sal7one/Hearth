@@ -21,6 +21,17 @@ class BenchmarkLanguagePlanTest {
         }
     }
 
+    @Test fun tinyAsrScoresChineseRecordingsAndRunsWithAnExplicitScript() {
+        val chinese = profile(SpeechProfile.TINYASR_ZH)
+        assertEquals(setOf("zh"), chinese.sourceCodes)
+        val expanded = BenchmarkLanguagePlan.expand(listOf(chinese), "zh", BenchmarkLanguageMode.BOTH)
+        assertEquals("zh-hans", expanded.models.single().recognitionLanguage)
+        assertEquals(BenchmarkRecognitionSetting("forced", "zh-hans"), BenchmarkLanguagePlan.recognition(chinese, "zh"))
+        assertEquals(BenchmarkRecognitionSetting("forced", "zh-hant"),
+            BenchmarkLanguagePlan.recognition(chinese.copy(recognitionLanguage = "zh-hant"), "zh"))
+        assertTrue(BenchmarkLanguagePlan.expand(listOf(chinese), "zh", BenchmarkLanguageMode.AUTOMATIC).models.isEmpty())
+    }
+
     @Test fun enginesWithoutLanguageHintsAreNeverLabelledAsForcedOrDuplicated() {
         listOf(SpeechProfile.OMNILINGUAL_CTC_300M_V2, SpeechProfile.TRANSCRIBEPSY_250M_EU_SUB,
             SpeechProfile.VOXTRAL_MINI_REALTIME_2602, SpeechProfile.PHONON_2_5).forEach { speechProfile ->
@@ -137,7 +148,7 @@ class BenchmarkLanguagePlanTest {
     }
 
     private fun profile(profile: SpeechProfile) = BenchmarkCandidate(profile.id, profile.id, "Speech / utterance",
-        profile.capabilities.sourceLanguages + if (profile.capabilities.automaticSourceLanguage) setOf("auto") else emptySet(),
+        BenchmarkLanguagePlan.recordingLanguages(profile),
         profile = profile, artifactFingerprint = "pin")
 
     private fun result() = BenchmarkResult("run", 1, "Whisper", "whisper", "Whisper / batch", "input", "en", "", 1000,

@@ -5,4 +5,8 @@
     <string name="speech_component_set_digest">组件清单 SHA-256：%1$s</string>
     <string name="speech_audar_label">Audar-ASR V1 Flash</string>
     <string name="speech_owsm_label">OWSM v4 Base 102M</string>
+    <string name="speech_tinyasr_label">TinyASR（本地）</string>
+    <string name="setup_preset_tinyasr">TinyASR 实时字幕</string>
+    <string name="speech_tinyasr_import">离线导入时，将一个 .tzf.gz 语言包和 silero_vad.onnx.gz 放在 ZIP 文件的根目录中。请保留两个文件的原名和压缩格式。</string>
+    <string name="speech_tinyasr_note">从已安装的语言包选择一种口语。TinyASR 在设备上实时显示字幕，并使用 Silero VAD 检测语音。</string>
 </resources>
