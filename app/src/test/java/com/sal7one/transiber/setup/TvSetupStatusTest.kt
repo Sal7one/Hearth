@@ -16,6 +16,7 @@ import org.robolectric.annotation.Config
 class TvSetupStatusTest {
     @Test fun dashboardTracksSavedCredentialsAndRemovalWithoutAcceptingCustomEndpoints() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
+        prepareTvSpeechCredentialFixture(context)
         val config = CaptionOverlayConfig(engine = CaptionEngineChoice.CLOUD)
         assertFalse(readTvSetupStatus(context, config).configured)
         if (!ByokPolicy.FEATURE_BYOK) {

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "TinyASR · English → Spanish",
+  "speech": {
+    "model": {
+      "family": "tinyasr",
+      "catalogId": "tinyasr-en-es-it-pt"
+    },
+    "sourceLanguage": "en"
+  },
+  "translation": {
+    "modelId": "ct2-small100-int8",
+    "sourceLanguage": "en",
+    "targetLanguage": "es",
+    "enabled": true
+  }
+}

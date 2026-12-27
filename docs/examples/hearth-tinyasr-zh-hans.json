@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "TinyASR · Chinese (Simplified) captions",
+  "speech": {
+    "model": {
+      "family": "tinyasr",
+      "catalogId": "tinyasr-zh"
+    },
+    "sourceLanguage": "zh-hans"
+  }
+}

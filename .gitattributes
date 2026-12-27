@@ -12,6 +12,8 @@ hearth-tts-chatterbox/src/main/java/**/Chatterbox*.kt text eol=lf
 hearth-tts-chatterbox/src/main/assets/licenses/chatterbox/perth-conversion.json text eol=lf
 scripts/build-arm-dotprod.py text eol=lf
 scripts/native_abis.py text eol=lf
+scripts/downloads/build-aria2-android.py text eol=lf
+licenses/aria2/** text eol=lf
 scripts/speech/** text=auto eol=lf
 scripts/tinyasr/** text=auto eol=lf
 common-jni/src/main/assets/licenses/tinyasr/** text eol=lf

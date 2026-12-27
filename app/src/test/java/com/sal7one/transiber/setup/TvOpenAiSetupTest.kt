@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 class TvOpenAiSetupTest {
     @Test fun tvSetupRespectsOfflineGateAndNeverReusesACustomServerKey() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
+        prepareTvSpeechCredentialFixture(context)
         val actions = EasySetupActions(context)
         if (!ByokPolicy.FEATURE_BYOK) {
             assertThrows(IllegalStateException::class.java) { actions.tvOpenAiKey() }

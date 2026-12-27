@@ -222,7 +222,7 @@ job record.
 
 ```json
 {
-  "key": "0123456789abcdef0123456789abcdef",
+  "key": "<job-id>",
   "route": "transcribe",
   "operation": "transcribe",
   "state": "completed",

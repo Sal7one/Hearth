@@ -4,6 +4,8 @@ import com.sal7one.hearth.tts.*
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class BenchmarkVoiceProbeTest {
     @Test fun measuresGeneratedDurationWithoutPlaybackAndClosesTheRealSdkReader() = runBlocking {
@@ -28,7 +30,7 @@ class BenchmarkVoiceProbeTest {
     }
 
     @Test fun cancellationStopsSynthesisBeforeTheNextEngineCanStart() = runBlocking {
-        val engine = FixtureEngine(infinite = true)
+        val engine = FixtureEngine(blockUntilCancelled = true)
         val reader = ArticleReader(engine)
         val task = launch(Dispatchers.Default) { BenchmarkVoiceProbe.measure(reader, "Hello", "en", "fixture") }
         withTimeout(5000) { while (engine.frames == 0) yield() }
@@ -38,7 +40,8 @@ class BenchmarkVoiceProbeTest {
         assertTrue(engine.closed)
     }
 
-    private class FixtureEngine(val empty: Boolean = false, val silent: Boolean = false, val infinite: Boolean = false) : SpeechEngine {
+    private class FixtureEngine(val empty: Boolean = false, val silent: Boolean = false, val blockUntilCancelled: Boolean = false) : SpeechEngine {
+        private val stop = CountDownLatch(1)
         override val id = "fixture"
         override val voices = listOf(SpeechVoice("fixture", "Fixture", setOf("en")))
         @Volatile var frames = 0
@@ -47,13 +50,19 @@ class BenchmarkVoiceProbeTest {
         override fun synthesize(text: String, language: String, voice: SpeechVoice, options: SpeechOptions,
             cancellation: SpeechCancellation, emit: (PcmAudio) -> Unit) {
             if (empty) return
-            do {
+            cancellation.throwIfCancelled()
+            emit(PcmAudio(FloatArray(441) { if (silent) 0f else .1f }, 44100))
+            frames++
+            if (blockUntilCancelled) {
+                // Simulate native inference between callbacks. A loop emitting frames can stop
+                // on a closed channel before the reader needs to call engine.cancel().
+                check(stop.await(5, TimeUnit.SECONDS)) { "Reader did not cancel active inference" }
                 cancellation.throwIfCancelled()
-                emit(PcmAudio(FloatArray(441) { if (silent) 0f else .1f }, 44100)); frames++
-                if (!infinite) emit(PcmAudio(FloatArray(882) { if (silent) 0f else .1f }, 44100))
-            } while (infinite)
+            } else {
+                emit(PcmAudio(FloatArray(882) { if (silent) 0f else .1f }, 44100))
+            }
         }
-        override fun cancel() { cancelled = true }
+        override fun cancel() { cancelled = true; stop.countDown() }
         override fun close() { closed = true }
     }
 }

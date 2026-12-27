@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "TinyASR · Spanish captions",
+  "speech": {
+    "model": {
+      "family": "tinyasr",
+      "catalogId": "tinyasr-en-es-it-pt"
+    },
+    "sourceLanguage": "es"
+  }
+}

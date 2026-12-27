@@ -78,6 +78,38 @@ QA uses `com.sal7one.transiber.qa` and installs alongside the base-ID Release
 app. Keep the existing QA signing key for updates; never advise uninstalling as
 a routine fix because that removes app-private history, keys and models.
 
+## Android 0.31.0 upgrade check
+
+Use a clean checkout of the release commit on the Mac that signed 0.30.6.
+Keep the original Android QA signing file on that machine. A CI runner or
+Windows PC can validate its own APKs with `verify-release.py`, but a different
+certificate cannot update existing installs. Never upload a key to a release.
+
+After the tests above, build and validate both editions. Retrieve both
+original ARM64 packages directly from the preceding release.
+
+```sh
+./gradlew :app:assemblePlayQa :app:assembleFossQa
+python3 scripts/verify-release.py
+gh release download v0.30.6 --repo Sal7one/Hearth --pattern 'hearth-0.30.6-*-arm64-v8a-qa.apk' --dir build/qa-previous
+python3 scripts/verify-qa-upgrade.py --previous-dir build/qa-previous --evidence-dir build/qa-evidence
+```
+
+The upgrade check compares the published file hashes and signing certificate,
+checks the package name and increasing version code, then records the current
+ARM64 hashes. It does not install an APK. If the check fails, keep the last
+working download available. Once the release commit has a local `v0.31.0`
+tag, run the packaging gate on that same checkout.
+
+```sh
+python3 scripts/package-android-qa.py --tag v0.31.0 --evidence-dir build/qa-evidence
+```
+
+The resulting `build/releases/v0.31.0` folder contains all ten installable
+APKs, the corresponding aria2 source, validation receipts and checksums.
+When adding the [TinyASR presets](setup-bundles-and-portable-workflows.md#tinyasr-presets)
+or other assets, regenerate the checksums for the complete download set.
+
 ## Production signing
 
 Release builds deliberately have **no signing configuration**. These commands produce

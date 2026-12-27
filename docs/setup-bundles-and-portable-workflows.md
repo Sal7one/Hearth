@@ -10,9 +10,10 @@ applies to the main app and its setup screens, including the full TV interface.
 
 Open **Presets** from Home and choose captions or translation, then set the
 spoken or source language. Hearth shows the exact checkpoints for that choice.
-Captions include language-specific Moonshine, multilingual Phonon and streaming
-Nemotron where supported. Translation-only setup leaves speech alone. Local
-presets are unavailable on Android TV.
+Caption choices include language-specific Moonshine, multilingual Phonon,
+streaming Nemotron and [TinyASR](models/tinyasr.md) from Android 0.31.0.
+Translation-only setup leaves speech alone. Local presets are unavailable on
+Android TV.
 
 For spoken English ↔ Arabic on ARM64 Android or Apple silicon, start with
 **Balanced captions**. Cohere Transcribe 2 Nano recognizes speech, then QuickMT
@@ -64,6 +65,37 @@ backend controls and utterance-window tuning. Typed text keeps language, input,
 translation and playback direct; detailed provider selection and raw runtime
 diagnostics belong to Advanced. Engine errors and explicit CPU retry remain
 visible in either mode.
+
+## TinyASR presets
+
+These Android recipes require **0.31.0 or later**. [Check the Android release
+status](installing-qa.md) before importing. Pick a file based on what you hear
+and what you want to read. For example, if someone speaks English and you
+want Spanish subtitles, choose **English → Spanish**.
+
+| Language | Same-language captions | Read in English | Hear English |
+| --- | --- | --- | --- |
+| Spanish | [Spanish](examples/hearth-tinyasr-es.json) | [Spanish → English](examples/hearth-tinyasr-es-en.json) | [English → Spanish](examples/hearth-tinyasr-en-es.json) |
+| Russian | [Russian](examples/hearth-tinyasr-ru.json) | [Russian → English](examples/hearth-tinyasr-ru-en.json) | [English → Russian](examples/hearth-tinyasr-en-ru.json) |
+| Chinese | [Simplified Chinese](examples/hearth-tinyasr-zh-hans.json) | [Chinese → English](examples/hearth-tinyasr-zh-hans-en.json) | [English → Chinese](examples/hearth-tinyasr-en-zh.json) |
+| Arabic | [Arabic](examples/hearth-tinyasr-ar.json) | [Arabic → English](examples/hearth-tinyasr-ar-en.json) | [English → Arabic](examples/hearth-tinyasr-en-ar.json) |
+
+1. Download the raw JSON file. If you have the presets ZIP, extract it first.
+2. In **Models**, open **⋮ → Import or export setup → Import setup** and
+   select one JSON. Review the spoken and translation languages.
+3. In Play, choose **Download missing models**. In FOSS, import them from
+   local storage. A [TinyASR model ZIP](models/tinyasr.md#offline-android-import)
+   goes in **Speech models** and contains the speech pack and detector.
+   The JSON contains only settings.
+4. Choose **Check again**, then **Apply this setup** when ready.
+
+The translated presets require a 64-bit ARM Android app. They use QuickMT
+for Arabic and SMaLL-100 INT8 for Spanish, Russian and Chinese. Translation
+runs locally as each caption becomes final. Same-language presets turn off
+caption translation. All twelve leave your voice settings alone.
+
+The Chinese speech presets select Simplified Chinese. For Traditional Chinese,
+choose `zh-hant` in the spoken language picker. Both use the same speech pack.
 
 ## Sharing a setup
 

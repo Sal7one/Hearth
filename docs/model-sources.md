@@ -1,6 +1,6 @@
 # Sources and installation by model group
 
-Updated 2026-11-10. This page lists selected model sources and installation
+Updated 2026-12-27. This page lists selected model sources and installation
 paths. The in-app Models catalog lists the complete selection for your device.
 On Android, Play supports model downloads and FOSS supports offline imports.
 Local models are unavailable on Android TV. For macOS and Windows support by
@@ -10,6 +10,7 @@ engine, see [desktop setup](../desktopApp/README.md).
 
 | Choice | Publisher / files | Installation |
 | --- | --- | --- |
+| Telegram TinyASR | [Model card](https://huggingface.co/TelegramMessenger/TinyASR) · [38 pinned packs and Silero VAD](models/tinyasr.json) | Desktop 1.1.0 and Android 0.31.0 source builds. Install one pack, then select a spoken language. [Offline ZIP and setup guide](models/tinyasr.md). |
 | Nemotron 3.5 0.6B | [NVIDIA card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b), [pinned Q8 GGUF](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf) | Download & install in the app; the pinned GGUF is verified and installed automatically. |
 | Qwen3-ASR 0.6B | [Qwen card](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), [sherpa INT8 files](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2) | Download & install automatically; archive extraction happens on the phone. |
 | Omnilingual CTC 300M v2 INT8, experimental | [Meta model](https://huggingface.co/facebook/omniASR-CTC-300M), [sherpa archive](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2) | 278.8 MiB verified archive; shared C++ speech ABI and on-phone installer. Uses utterance windows; the picker exposes English, Arabic, Russian and Chinese as declared source languages. This CTC export has no force-language control. [Native validation](native-speech-omnilingual-2026-09-23.md). |

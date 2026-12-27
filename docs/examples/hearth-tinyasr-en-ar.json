@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "TinyASR · English → Arabic",
+  "speech": {
+    "model": {
+      "family": "tinyasr",
+      "catalogId": "tinyasr-en-es-it-pt"
+    },
+    "sourceLanguage": "en"
+  },
+  "translation": {
+    "modelId": "ct2-quickmt-en-ar",
+    "sourceLanguage": "en",
+    "targetLanguage": "ar",
+    "enabled": true
+  }
+}

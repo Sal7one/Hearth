@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "TinyASR · Chinese (Simplified) → English",
+  "speech": {
+    "model": {
+      "family": "tinyasr",
+      "catalogId": "tinyasr-zh"
+    },
+    "sourceLanguage": "zh-hans"
+  },
+  "translation": {
+    "modelId": "ct2-small100-int8",
+    "sourceLanguage": "zh",
+    "targetLanguage": "en",
+    "enabled": true
+  }
+}

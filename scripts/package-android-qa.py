@@ -129,15 +129,17 @@ def main():
     if not sdk:
         sdk = next(line.split("=", 1)[1] for line in (ROOT / "local.properties").read_text().splitlines()
                    if line.startswith("sdk.dir="))
-    aapt = sorted((Path(sdk) / "build-tools").glob("*/aapt2"))[-1]
+    aapt = sorted((Path(sdk) / "build-tools").glob("*/aapt2.exe" if os.name == "nt" else "*/aapt2"))[-1]
+    apksigner = aapt.with_name("apksigner.bat" if os.name == "nt" else "apksigner")
     upgrades = json.loads((evidence / "qa-upgrade-identity.json").read_text())
     for flavor in ("play", "foss"):
         apk = ROOT / f"app/build/outputs/apk/{flavor}/qa/app-{flavor}-arm64-v8a-qa.apk"
-        signers = verify_delivery(apk, aapt, aapt.with_name("apksigner"), identity)
+        signers = verify_delivery(apk, aapt, apksigner, identity)
         record = upgrades[flavor]
         if not (record["package"] == identity.package and record["versionCode"] == identity.version_code
                 and record["versionName"] == identity.version_name and record["upgradeIdentityVerified"] is True
                 and set(record["signerSha256"]) == set(signers)
+                and record["currentApkSha256"] == digest(apk)
                 and record["previousVersionCode"] < identity.version_code):
             raise SystemExit(f"{flavor}: current APK does not match the verified upgrade identity receipt")
 
