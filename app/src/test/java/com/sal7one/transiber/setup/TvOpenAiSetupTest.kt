@@ -57,7 +57,9 @@ class TvOpenAiSetupTest {
         assertEquals(60, CaptionConfigStore.config(context).first().speakerVolume)
 
         // An unreadable official key must surface its error, even if a voice key is available.
-        com.sal7one.transiber.preferences.UserPreferences.store(context, "byok_keys").edit().putString("openai_api_key_v1", "invalid-envelope").commit()
+        val speechField = checkNotNull(CloudConfigStore.keyEndpoint(context)).keyField
+        com.sal7one.transiber.preferences.UserPreferences.store(context, "byok_keys")
+            .edit().putString(speechField, "invalid-envelope").commit()
         val failure = assertThrows(IllegalStateException::class.java) { actions.tvOpenAiKey() }
         assertTrue(failure.message.orEmpty().contains("could not be decrypted"))
     }

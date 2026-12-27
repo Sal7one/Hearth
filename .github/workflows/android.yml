@@ -89,3 +89,12 @@ jobs:
         with:
           name: hearth-qa-apks
           path: app/build/outputs/apk/*/qa/*.apk
+          if-no-files-found: error
+      - name: Preserve matching sources and ABI configuration for QA signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hearth-qa-verification-inputs
+          path: |
+            build/aria2-corresponding-source.tar.gz
+            build/reports/android/abi-configuration.json
+          if-no-files-found: error
