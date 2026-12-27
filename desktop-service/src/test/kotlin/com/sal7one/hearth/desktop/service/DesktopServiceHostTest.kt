@@ -265,7 +265,11 @@ class DesktopServiceHostTest {
     }
 
     @Test fun aFolderThatRefusesSocketsFallsBackToTheTemporaryFolderAndSaysSoWhenNothingWorks() {
-        val service = ServiceDirectory(Files.createTempDirectory("hearth-svc-socket-")).also { it.create() }
+        // The default macOS temporary prefix can leave too few bytes for a random
+        // directory, "service/" and the probe. Keep testing the real OS fallback below.
+        val parent = if (System.getProperty("os.name").startsWith("Mac")) Path.of("/tmp")
+            else Path.of(System.getProperty("java.io.tmpdir"))
+        val service = ServiceDirectory(Files.createTempDirectory(parent, "svc-")).also { it.create() }
         val log = ServiceLog(service.log)
         try {
             // A real connection proves a folder; a path too long for a socket address is refused before any is made.

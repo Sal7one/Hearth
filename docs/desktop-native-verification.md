@@ -1,7 +1,28 @@
 # Desktop native verification
 
-What has actually been executed, on which host, and what still needs a machine I
-do not have. Keep this file honest: do not add a row you have not run.
+## TinyASR on Windows x64 · 27 December 2026
+
+The Windows CPU backend opened 38 pinned packs in 100 pack and language
+combinations. Four sessions used FLEURS speech and 96 used silence to verify
+initialization and reset. File and streamed finals matched on all four
+recordings in the desktop pipeline. Each produced one final line.
+
+| FLEURS clip 1994 | Standalone ABI draft updates | Desktop pipeline draft updates |
+| --- | ---: | ---: |
+| English | 10 | 15 |
+| Russian | 15 | 14 |
+| Arabic | 16 | 16 |
+| Simplified Chinese | 13 | 11–12 |
+
+The number of visible drafts can vary between runs. These counts do not measure
+latency. A separate synthetic Spanish test with eSpeak produced two final
+sentences and transcribed “aprender” as “aprenderme”. No word error rate
+or speed claim follows from these checks.
+
+Both locally built 1.1.0 Windows installer payloads passed the packaged
+launcher check after extraction. These checks did not exercise an in-place
+Windows installation or audio capture on a physical device.
+[Reproduce the model checks](models/tinyasr.md#build-and-verify).
 
 ## Verified on macOS arm64 (Apple Silicon, JDK 17, NDK 27.0.12077973)
 

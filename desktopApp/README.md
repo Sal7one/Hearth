@@ -1,5 +1,10 @@
 # Hearth desktop
 
+For Windows x64, Apple silicon and Intel Macs, see the
+[installation and first caption guide](../docs/desktop.md#try-local-captions).
+Desktop 1.1.0 adds [Telegram TinyASR](../docs/models/tinyasr.md) and the
+**Spanish captions** preset. Choose one spoken language per session.
+
 Compose Multiplatform desktop UI, sharing the `hearth-core` pipeline with separate
 desktop runtime, persistence and loopback-integration adapters. Android remains an
 independent application target.
@@ -10,11 +15,11 @@ independent application target.
 ./gradlew -PhearthDesktopOnly=true :desktopApp:packageMsi :desktopApp:packageExe  # Windows host
 ```
 
-Use JDK 17 (the pinned Gradle wrapper supports this build toolchain). Installer tasks run on their matching operating system;
-configuring Windows formats on macOS does not build or validate Windows packages.
-Packaging uses the full JDK 17 toolchain, independently of Android Studio's Gradle
+Use JDK 17 for compilation and a full JDK 21 for packaging. Run installer tasks
+on a host matching the target operating system and CPU architecture.
+The packaging JDK is selected independently of Android Studio's Gradle
 daemon runtime. Override it with `-PhearthDesktopJavaHome=/path/to/full-jdk` if needed.
-`-PhearthDesktopVersion=1.0.0` supplies the three-part installer version. Desktop
+`-PhearthDesktopVersion=1.1.0` supplies the three-part installer version. Desktop
 installer versions are independent of Android; macOS requires a nonzero major.
 Signing/notarization and Windows signing require the owner's separate identities.
 The macOS native bundle requires macOS 13.3 or later and a matching CPU architecture.

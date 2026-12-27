@@ -1,5 +1,23 @@
 # Hearth on Windows and macOS
 
+## Try local captions
+
+1. Install [Hearth Desktop 1.1.0](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0)
+   for Windows x64, Apple silicon or Intel Mac. Use either the MSI or the EXE on Windows.
+2. Choose **Presets → Spanish captions** to follow spoken Spanish. For a
+   different language, open **Models**, search for **TinyASR**, install a pack,
+   choose **Use** and select the language you expect to hear.
+3. Open **Captions**, select your microphone, **PC audio** or **Mac audio**,
+   then start. Words update as you speak. When a phrase settles, Hearth can
+   translate the finished line with the translator you select.
+
+To read Spanish while someone speaks English, select **English** for speech
+and **Spanish** as the translation target. The same 32.6 MiB speech pack
+supports both languages. Translation uses a separate model or service.
+[Pack sizes, scripts, dialects and testing](models/tinyasr.md)
+
+## Architecture
+
 The desktop application uses Kotlin Multiplatform and Compose Multiplatform.
 Android keeps its existing screens, service controllers, product flavors and JNI
 ABI. Shared translation chunking is now consumed by Android and desktop. Desktop
@@ -11,18 +29,18 @@ conditions through the Android application.
 | Area | Desktop implementation |
 | --- | --- |
 | Inputs | Mac system audio through ScreenCaptureKit, Windows PC audio through WASAPI loopback, typed text, a chosen microphone/virtual audio device, PCM WAV and native-system-supported audio/video files. |
-| Local recognition | Pinned whisper.cpp with CPU/Metal and an opt-in Windows CUDA build; Qwen3-ASR, Moonshine/Omnilingual/Phonon (sherpa-onnx), Vosk (Kaldi), TranscribePsy (parakeet/ggml) and Nemotron 3.5 (NeMo ggml) use CPU on macOS arm64 and Windows x64; Nemotron also has an NVIDIA CUDA backend on Windows, run on an RTX 5070. Live recognition uses utterance windows; it is not a token-streaming decoder. |
+| Local recognition | TinyASR streams on the CPU on all three desktop targets. Whisper supports CPU, Metal on Mac and an optional CUDA build on Windows. Apple silicon and Windows x64 also have Qwen3-ASR, Moonshine, Omnilingual, Phonon, Vosk, TranscribePsy and Nemotron 3.5. Nemotron CUDA needs a Windows build with the GPU backend. |
 | Local translation | Hearth's existing llama.cpp translation model/prompt protocol plus pinned CTranslate2 QuickMT/SMaLL-100 packages, with pinned EuroLLM/Riva catalog entries and explicit verified custom model paths. |
 | Local voice | Supertonic 3 (F1–F5/M1–M5), MOSS-TTS Nano, Ming-3.0 local (experimental, English/Chinese), OmniVoice (24 kHz), Magpie (22.05 kHz) and Chatterbox V3 (24 kHz, experimental). |
 | Cloud stages | [ElevenLabs Scribe and voices](../desktopApp/README.md#elevenlabs-speech-and-voices), OpenAI-compatible transcription, chat translation and WAV speech. Local compatible servers may omit credentials. Provider keys never enter the model downloader. |
 | System voice | Installed macOS/Windows voices, enumerated by language; no automatic voice installation or assumption that every OS has Arabic voices. |
 | Captions | A movable, always-on-top desktop caption window and an OBS Browser Source. Translation and voice remain optional independent stages. |
 | Files/results | Original/translated text export, generated-WAV playback/export and authenticated integration output downloads. |
-| Models | Search/filter, exact sizes/provenance/licenses, SHA-256-verified installs/imports, explicit Use and revalidation on launch. The catalog has **71 pinned cards** (models remain downloads; no weights are committed). |
+| Models | Search and filter 118 catalog entries across platforms, including 38 TinyASR packs. Hearth shows the entries available for your build, verifies sizes and hashes, and waits for you to choose **Use**. Model files download separately. |
 | Settings | DataStore preferences, portable JSON setups, macOS Keychain and Windows current-user DPAPI for provider secrets. |
 | Integrations | Authenticated loopback HTTP jobs, live bounded PCM input, SSE results/cancellation and read-only OBS caption access. |
 
-The native desktop ports are Whisper, Qwen3-ASR, TranscribePsy, Nemotron 3.5, Vosk, Moonshine ×10, Omnilingual, Phonon, llama.cpp and CTranslate2 translation, and local voice engines Supertonic, MOSS, Ming, OmniVoice, Magpie and Chatterbox. Ming is also exposed on Android behind an off-by-default flag.
+Ming is also available on Android behind an off-by-default flag.
 Engine sharing rules (one C ABI, one bridge, one dylib per SDK family) are in
 [docs/desktop-engine-sharing.md](desktop-engine-sharing.md).
 Android's other ASR/TTS families, camera OCR, MediaProjection capture, TV pairing
@@ -54,8 +72,9 @@ older/imported setups without a compute choice prefer an available GPU; explicit
 saved CPU/GPU choices remain intact. The resolved choice is saved before a session starts. Qwen3-ASR,
 CTranslate2 and local TTS adapters currently use CPU. Qwen3-ASR is built for macOS arm64 and Windows x64.
 
-Live speech uses the displayed four-second Standard window for every engine,
-or the explicitly selected window. A 600 ms trailing pause can finish a shorter
+TinyASR keeps an open session and uses Silero VAD to detect speech boundaries.
+Windowed engines use the four-second Standard window or the selected duration.
+A 600 ms trailing pause can finish a shorter
 utterance. Only 200 ms of leading silence is retained, with caption timestamps
 still referring to the original audio. File transcription retains its longer
 15/20-second defaults and all audio samples. Whisper live sessions use one greedy
@@ -253,17 +272,14 @@ is missing, pass `-PhearthDesktopJavaHome=/path/to/full/jdk-21` to the packaging
 The `--self-check <report-file>` entry opens no window/microphone/model; it checks
 packaged native adapters, audio/crypto services and authenticated loopback HTTP.
 
-The current desktop installer version is `1.0.8`, independent of Android's version;
-macOS installer versions require a nonzero major. Use
-`-PhearthDesktopVersion=MAJOR.MINOR.PATCH` to change it. Builds target Windows x64,
-macOS Apple Silicon and macOS Intel, but this branch's native artifacts and real
-proofs cover **macOS arm64 and Windows x64** ([what was run](desktop-native-verification.md)); Intel Macs are build-wired, not staged/proven.
-macOS minimum deployment is 13.3 (the pinned ONNX Runtime requirement). Signing and
-notarization identities are not checked into the repository; local/CI installers
-are development builds; the verified Apple Silicon app is ad hoc signed and not
-notarized. Matching
-host CI builds and tests each architecture; configuring a Windows installer on a
-Mac does not cross-build it.
+The desktop installer version is `1.1.0`. To override it, set
+`-PhearthDesktopVersion=MAJOR.MINOR.PATCH`. The major version must be positive
+for macOS. Build on the matching Windows x64, Apple silicon or Intel Mac host.
+Mac builds require macOS 13.3 or later. The Windows installers are unsigned.
+The Mac app has no Apple notarization. Compare the download against
+[SHA256SUMS](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/SHA256SUMS)
+before opening it. See [native verification](desktop-native-verification.md)
+for the difference between the packaged checks and real speech tests.
 
 macOS and Windows packages use the existing Hearth artwork through explicit
 ICNS/ICO assets in `desktopApp/packaging/icons`. Regenerate them on macOS with
