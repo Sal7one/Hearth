@@ -1,5 +1,26 @@
 # Desktop native verification
 
+## Desktop 1.1.0 installers · 27 December 2026
+
+The [release workflow](https://github.com/Sal7one/Hearth/actions/runs/52122632524)
+passed on all three platforms at commit `856bcbd3`. The published Mac images
+come from that run. The Windows installers were built locally at the same
+commit to include Nemotron CUDA. The counts below cover the desktop regression
+tests for each build. Skipped tests are excluded from the pass counts.
+
+| Target | Passed | Skipped | Failed | Packaged runtime |
+| --- | ---: | ---: | ---: | --- |
+| Windows x64 | 425 | 48 | 0 | [Launcher check](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/validation-windows-x64-self-check.properties) |
+| Apple silicon | 422 | 51 | 0 | [Launcher check](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/validation-macos-arm64-self-check.properties) |
+| Intel Mac | 419 | 54 | 0 | [Launcher check](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/validation-macos-x64-self-check.properties) |
+
+All three launchers loaded the TinyASR CPU plugin without weights. We extracted
+both Mac images and checked the bundle ID, version, macOS minimum, launcher
+architecture and plugin hash against the native manifest. Mac checks did
+not exercise speech recognition with weights or live microphone capture.
+[Build record](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/DESKTOP-BUILD-PROVENANCE.json) ·
+[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/SHA256SUMS)
+
 ## TinyASR on Windows x64 · 27 December 2026
 
 The Windows CPU backend opened 38 pinned packs in 100 pack and language
@@ -23,6 +44,14 @@ Both locally built 1.1.0 Windows installer payloads passed the packaged
 launcher check after extraction. These checks did not exercise an in-place
 Windows installation or audio capture on a physical device.
 [Reproduce the model checks](models/tinyasr.md#build-and-verify).
+
+### Nemotron on Windows 1.1.0
+
+The release installers also retain Nemotron’s separate CUDA backend. On an
+RTX 5070, the CPU, first GPU and repeated GPU transcripts matched for the
+same 10.009-second English fixture. The first GPU inference took 13,382 ms.
+The repeat took 211 ms. These are single observations with different warm-up
+conditions. TinyASR runs on the CPU. [Build and test method](desktop-cuda.md#nemotron-on-nvidia-gpus).
 
 ## Verified on macOS arm64 (Apple Silicon, JDK 17, NDK 27.0.12077973)
 

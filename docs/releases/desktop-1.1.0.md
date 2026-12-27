@@ -37,11 +37,20 @@ Read-aloud is optional. TinyASR does not assign speaker names or numbers.
 
 ## What we checked
 
+The [desktop build and test run](https://github.com/Sal7one/Hearth/actions/runs/52122632524)
+passed on Windows and both Mac architectures. All three packaged launchers
+loaded TinyASR. The Mac checks ran without speech models. The Windows
+installers were built locally from the same commit to include Nemotron CUDA.
+
 The Windows runtime opened all 100 pack and language combinations. Four tests
 used real English, Russian, Arabic and Simplified Chinese recordings. Live and
 file transcription produced matching final text for each clip. The other 96
 checked session handling with silence. These checks establish neither recognition
 accuracy across languages nor a speed advantage on your hardware.
+
+In a separate Nemotron 3.5 test on an RTX 5070, CPU and GPU produced
+the same transcript for a ten-second English clip.
+The first GPU run took longer while the driver prepared the kernels.
 
 The download includes a [build record](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/DESKTOP-BUILD-PROVENANCE.json)
 and [TinyASR plugin source with locked dependencies](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/tinyasr-corresponding-source.zip).

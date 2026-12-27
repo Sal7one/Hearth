@@ -16,12 +16,15 @@ brings live subtitles and language practice to Quest 3 and 3S. It now opens into
 Building from source? [Quest Live setup](quest/README.md#live-presets) includes a
 no-key headset preset, continuous ElevenLabs speech and short clips with OpenAI
 or Nemotron on OpenRouter. [See the native panels](docs/screenshots/README.md#hearth-quest).
-The Android and desktop downloads below predate the latest provider changes on main.
 
-**New on main** · [Telegram TinyASR](docs/models/tinyasr.md) streams local captions on
-Android phones, Windows x64 and macOS. Choose one of 38 packs and a spoken language.
-Try **TinyASR live captions** in Android setup or **Spanish captions** on desktop.
-There’s no speech API key. The downloads below predate TinyASR.
+**[Desktop 1.1.0](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0)**
+brings [Telegram TinyASR](docs/models/tinyasr.md) to Windows and Mac. Choose a
+spoken language and one of 38 packs. Local captions work offline without an API key.
+Try **Presets → Spanish captions** or [follow the setup guide](docs/desktop.md#try-local-captions).
+
+**[Android 0.31.0](docs/releases/0.31.0.md)** includes TinyASR in source.
+The APKs below stay on 0.30.6 until an update signed with the existing
+Android QA key is ready.
 
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
@@ -39,8 +42,9 @@ Cohere, Nemotron and QuickMT require ARM64.
 | Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6) |
 | **Quest 3 / 3S · Quest +** | **[Quest + APK · 0.6.0 prerelease · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-connected-debug.apk)** · local and optional cloud services |
 | Quest 3 / 3S · Offline | [Offline APK · 0.6.0 prerelease · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-offline-debug.apk) · no internet permission |
-| **Mac · Apple silicon** | **[Desktop 1.0.7 DMG](https://github.com/Sal7one/Hearth/releases/download/v0.30.4/hearth-1.0.7-macos-arm64.dmg)** |
-| **Windows · x64** | **[Desktop 1.0.8 installer](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.0.8/hearth-1.0.8-windows-x64.msi)** · [notes and checksum](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.0.8) |
+| **Windows · x64** | **[Desktop 1.1.0 MSI](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-windows-x64.msi)** · [EXE](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-windows-x64.exe) |
+| **Mac · Apple silicon** | **[Desktop 1.1.0 ARM64 DMG](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-macos-arm64.dmg)** |
+| **Mac · Intel** | **[Desktop 1.1.0 x64 DMG](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-macos-x64.dmg)** |
 | Browser companion | [Website text extension](https://github.com/Sal7one/Hearth/releases/download/v0.30.0-rc.8/hearth-browser-extension-0.1.0.zip) · [setup](integrations/browser-extension/README.md) |
 
 - **Android** 9+. Device audio capture needs Android 10+. The APKs are debug-signed QA builds for
@@ -52,11 +56,15 @@ Cohere, Nemotron and QuickMT require ARM64.
 - **Quest 3 and 3S** builds include English speech recognition and local translation.
   Both are debug-signed for sideloading and await headset testing.
   [Install on Quest](quest/README.md#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/SHA256SUMS)
-- **Mac**: Apple silicon on macOS 13.3+. Ad hoc signed, not notarized.
-- **Windows**: Windows 10 and 11 on x64. Not code-signed, so Windows asks before running it.
-  Captions what the PC plays or a microphone and
-  runs Nemotron on an NVIDIA RTX 30-series or newer GPU with only the driver installed.
-  [What was verified on Windows](docs/desktop-native-verification.md#windows-x64-built-packaged-and-proven-with-real-models-2026-11-15).
+- **Mac** requires macOS 13.3 or later. Check **About This Mac** to choose the right download. The app is not notarized.
+- **Windows** requires Windows 10 or 11 on x64. Choose one installer. Both are unsigned.
+  Hearth captions audio from your PC or microphone. Nemotron can also use
+  an NVIDIA RTX 30-series or newer GPU with only the driver installed.
+  [See what we tested](docs/desktop-native-verification.md).
+
+[Desktop release notes](docs/releases/desktop-1.1.0.md) ·
+[Desktop SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/SHA256SUMS) ·
+[TinyASR source and dependencies](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/tinyasr-corresponding-source.zip)
 
 ## Android 0.30.6
 
@@ -192,5 +200,6 @@ python3 scripts/verify-release.py
 Local models run on your device. Cloud stages send input to your chosen provider.
 [Privacy](PRIVACY.md) · [Security](SECURITY.md).
 
-First-party code: **Apache-2.0**. Models, runtimes and screenshot content have their
-own terms. See [third-party notices](THIRD_PARTY_NOTICES.md) and the gallery credits.
+Hearth application code uses **Apache-2.0**. The TinyASR speech plugin uses
+**GPL-3.0-or-later**. Models, runtimes and screenshot content have their own
+terms. See [third-party notices](THIRD_PARTY_NOTICES.md) and the gallery credits.

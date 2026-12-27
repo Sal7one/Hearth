@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## Android 0.31.0 · build 127 · awaiting QA signing
 
-- Add [Telegram TinyASR](docs/models/tinyasr.md) to Android and desktop. Pick one of 38 local speech packs, including Spanish, Chinese, Russian and Arabic. Android FOSS accepts a two-file ZIP. Hearth Bench includes two packs for English CPU comparisons.
+- Choose **TinyASR live captions** in setup. Play downloads the selected pack. FOSS imports a two-file ZIP. Try [12 setup presets](docs/setup-bundles-and-portable-workflows.md#tinyasr-presets) for Spanish, Russian, Chinese and Arabic. Hearth Bench adds two English-capable packs for CPU comparisons.
+- [Android candidate notes](docs/releases/0.31.0.md) · [Current signed Android download](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6)
+
+## Desktop 1.1.0 · 2026-12-27
+
+- Stream [Telegram TinyASR](docs/models/tinyasr.md) captions on Windows x64, Apple silicon and Intel Macs. Pick one of 38 speech packs, choose a language and follow draft text as the speaker talks. A Spanish captions preset is included.
+- Keep recognition dialects and writing systems separate from language selection for translation and reading aloud. File transcription returns finalized lines.
+- [Installers and checksums](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0) · [Release notes](docs/releases/desktop-1.1.0.md) · [Verification](docs/desktop-native-verification.md)
+
+## Android 0.30.6 · build 126 · 2026-12-21
+
+- Use sentence context to translate English and Arabic phrases that span two captions. [Release notes](docs/releases/0.30.6.md)
 
 ## Android 0.30.5 RC4 · 2026-12-14
 

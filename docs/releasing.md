@@ -151,7 +151,7 @@ local build is not store approval.
 
 ## Latest published QA build
 
-The [latest Hearth release](https://github.com/Sal7one/Hearth/releases/latest)
+The [Android 0.30.6 release](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6)
 lists individual Play and FOSS APKs for the supported CPUs, universal APKs and
 SHA256SUMS. The [installation guide](installing-qa.md) covers choosing a build,
 updating in place and checking its checksum.

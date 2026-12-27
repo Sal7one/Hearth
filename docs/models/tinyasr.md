@@ -8,6 +8,10 @@ will send text to the service you select.
 
 ## Try it
 
+[Desktop 1.1.0 downloads](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0)
+include TinyASR. Android requires version 0.31.0 or later. The public 0.30.6 APKs
+predate these [Android presets](../setup-bundles-and-portable-workflows.md#tinyasr-presets).
+
 - **Android Play** · Open basic setup, choose **Captions → TinyASR live captions**,
   select the spoken language and install the suggested pack. Use Models for the
   full list, including script and dialect choices.
@@ -56,6 +60,12 @@ are outside this adapter.
    download, an unpacked file or a different publisher revision.
 
 ## Build and verify
+
+The [desktop source ZIP](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/tinyasr-corresponding-source.zip)
+includes the Rust adapter, pinned upstream source and vendored crates. Extract
+it and follow the top-level README to compile and test without network access.
+From a full checkout, run `python scripts/package-tinyasr-source.py --output build/tinyasr-source.zip`
+after building the plugin to create the same distribution.
 
 The [shared Kotlin catalog](../../hearth-core/src/commonMain/kotlin/com/sal7one/hearth/core/models/TinyAsrCatalog.kt)
 and desktop model cards derive from [one manifest](tinyasr.json). These
