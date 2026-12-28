@@ -92,12 +92,16 @@ import kotlinx.coroutines.delay
     val service = if (live.useService) desk.translator else null
     val provider = live.provider
     val cloud = provider?.let { desk.speech[it] }
+    val installed = desk.speechLibrary?.installed.orEmpty()
+    val hasLocalSpeech = if (live.headset == HeadsetSpeech.Vosk) speech else live.headset in installed
     val missing = when {
         live.useService && service == null -> "Connect a translator in Plugins or choose SMaLL-100."
         !live.useService && !local -> if (services == null) "Install the Live APK with SMaLL-100 for offline translation."
             else "Choose a text service or install the Live APK with SMaLL-100."
         provider != null && cloud == null -> "Select $provider to connect your speech key."
-        provider == null && !live.useMeta && !speech -> "Choose Meta or install the Live APK with Vosk for offline speech."
+        provider == null && !live.useMeta && !hasLocalSpeech -> "Open Presets → On headset → Choose speech to install a model."
+        provider == null && !live.useMeta && live.headset.profile != null && desk.speechLibrary?.working != null ->
+            "Wait for the model transfer to finish or cancel it in Presets."
         else -> null
     }
     val route = when {
@@ -125,7 +129,7 @@ import kotlinx.coroutines.delay
                     val input = when {
                         provider != null -> checkNotNull(cloud).input(context)
                         live.useMeta -> LiveMic(context)
-                        else -> HearthMic(context)
+                        else -> HearthMic(context, live.headset)
                     }
                     live.start(input, desk.language, service) { LiveModel.open(context) }
                 }
@@ -135,7 +139,8 @@ import kotlinx.coroutines.delay
             .padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Bar {
                 Text("Speech", color = BlueGrey, fontSize = 20.sp, modifier = Modifier.width(132.dp))
-                Action("Hearth · Vosk", selected = provider == null && !live.useMeta, enabled = speech) {
+                Action(if (live.headset == HeadsetSpeech.Vosk) "Hearth · Vosk" else live.headset.title,
+                    selected = provider == null && !live.useMeta, enabled = hasLocalSpeech) {
                     live.provider = null
                     live.useMeta = false
                 }

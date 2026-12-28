@@ -9,4 +9,17 @@
     <string name="setup_preset_tinyasr">تسميات مباشرة مع TinyASR</string>
     <string name="speech_tinyasr_import">للاستيراد دون اتصال، ضع حزمة لغة واحدة بامتداد ‎.tzf.gz وملف ‎silero_vad.onnx.gz مباشرةً داخل أرشيف ZIP. احتفظ بالملفَّين مضغوطَين وباسميهما الأصليين.</string>
     <string name="speech_tinyasr_note">اختر لغة الكلام من الحزمة المثبّتة. يعرض TinyASR النص لحظيًا على جهازك ويستخدم Silero VAD لاكتشاف الكلام.</string>
+    <string name="speech_parakeet_label">NVIDIA Parakeet (محلي)</string>
+    <string name="speech_parakeet_note">للإنجليزية فقط. اختر 110M مع التوقيت المتأني للدقة، أو التوقيت القياسي لعرض النص أسرع.</string>
+    <string name="speech_publisher_gguf_import">لاستيراد نموذج واحد، اختر ملف ‎.gguf الأصلي بالاسم الذي حدده الناشر.</string>
+    <string name="setup_preset_parakeet_fast">عرض أسرع للنص · قياسي</string>
+    <string name="setup_preset_parakeet_fast_detail">حتى 4 ثوانٍ. يظهر النص أسرع عند استمرار الكلام. سُجّل 24 خطأ من أصل 140 كلمة في اختبار سامسونج نفسه.</string>
+    <string name="setup_preset_parakeet_accuracy">موصى به · السرعة والدقة</string>
+    <string name="setup_preset_parakeet_accuracy_detail">متأنٍّ · حتى 12 ثانية أو وقفة مدتها 0.6 ثانية. في سبعة مقاطع إنجليزية على هاتف سامسونج، بلغت سرعة التعرّف 15.08 ضعف سرعة الكلام مع 13 خطأ من أصل 140 كلمة.</string>
+    <string name="setup_preset_nano_q8">Cohere Nano Q8 · الأسماء</string>
+    <string name="setup_preset_nano_q8_detail">اختر لغة من بين 14 لغة. تعرّف Q8 على 45 اسمًا من أصل 48 في اختبار بالإنجليزية. يستهلك Q4 ذاكرة أقل.</string>
+    <string name="setup_preset_parakeet_unified">Parakeet Unified · متأنٍّ</string>
+    <string name="setup_preset_parakeet_unified_detail">حتى 12 ثانية. يحتاج إلى ذاكرة أكبر من 110M. في اختبار سامسونج نفسه سجّل Unified ‏14 خطأ من أصل 140 كلمة.</string>
+    <string name="setup_preset_show_more">المزيد من الإعدادات، منها Cohere Nano Q8</string>
+    <string name="setup_preset_show_recommended">عرض إعدادات أقل</string>
 </resources>

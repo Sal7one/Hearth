@@ -94,6 +94,7 @@ enum class CaptionEngineChoice(val label: String, val explanation: String) {
         "OpenAI-compatible Whisper API with your own key: top accuracy, " +
             "any language, needs network (play distribution only).",
     ),
+    PARAKEET("NVIDIA Parakeet (local)", "English only. Choose 110M with Patient for accuracy or Standard for faster captions."),
 }
 
 enum class CaptionTheme(val label: String) {

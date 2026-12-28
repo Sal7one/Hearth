@@ -1,0 +1,330 @@
+{
+  "group": "hex-service",
+  "suite": "fleurs",
+  "normalization": "hearth",
+  "clips": 7,
+  "reference_words": 140,
+  "audio_ms": 55960.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "Hex cohere-transcribe-2.0-nano Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 2202.856,
+      "median_round_ms": 2174.86,
+      "round_ms": [
+        2396.01,
+        2174.86,
+        2154.65
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 318.514,
+        "fleurs-en-1738": 327.749,
+        "fleurs-en-1897": 296.814,
+        "fleurs-en-1677": 235.234,
+        "fleurs-en-1747": 171.656,
+        "fleurs-en-1958": 283.57,
+        "fleurs-en-1682": 569.319
+      },
+      "realtime": 25.403385423286856,
+      "median_ms": 296.814,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 11,
+      "edits_by_run": [
+        11,
+        11,
+        11
+      ],
+      "wer_percent": 7.857142857142857,
+      "wer_percent_by_run": [
+        7.857142857142857,
+        7.857142857142857,
+        7.857142857142857
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex cohere-transcribe-2.0-nano Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 781.068,
+      "median_round_ms": 796.48,
+      "round_ms": [
+        1530.7740000000001,
+        796.48,
+        790.469
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 121.309,
+        "fleurs-en-1738": 99.416,
+        "fleurs-en-1897": 105.735,
+        "fleurs-en-1677": 99.701,
+        "fleurs-en-1747": 64.371,
+        "fleurs-en-1958": 109.758,
+        "fleurs-en-1682": 180.778
+      },
+      "realtime": 71.64549053347469,
+      "median_ms": 105.735,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 11,
+      "edits_by_run": [
+        11,
+        11,
+        11
+      ],
+      "wer_percent": 7.857142857142857,
+      "wer_percent_by_run": [
+        7.857142857142857,
+        7.857142857142857,
+        7.857142857142857
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 4685.539,
+      "median_round_ms": 5305.824,
+      "round_ms": [
+        3079.718,
+        5305.824,
+        5961.264
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 683.081,
+        "fleurs-en-1738": 585.931,
+        "fleurs-en-1897": 418.31,
+        "fleurs-en-1677": 335.826,
+        "fleurs-en-1747": 226.082,
+        "fleurs-en-1958": 560.287,
+        "fleurs-en-1682": 1876.022
+      },
+      "realtime": 11.943129701833664,
+      "median_ms": 560.287,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 20,
+      "edits_by_run": [
+        20,
+        20,
+        20
+      ],
+      "wer_percent": 14.285714285714286,
+      "wer_percent_by_run": [
+        14.285714285714286,
+        14.285714285714286,
+        14.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1303.663,
+      "median_round_ms": 1288.602,
+      "round_ms": [
+        1437.288,
+        1250.137,
+        1288.602
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 183.59,
+        "fleurs-en-1738": 192.385,
+        "fleurs-en-1897": 183.421,
+        "fleurs-en-1677": 161.692,
+        "fleurs-en-1747": 93.789,
+        "fleurs-en-1958": 184.082,
+        "fleurs-en-1682": 304.704
+      },
+      "realtime": 42.925203829517294,
+      "median_ms": 183.59,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 20,
+      "edits_by_run": [
+        20,
+        20,
+        20
+      ],
+      "wer_percent": 14.285714285714286,
+      "wer_percent_by_run": [
+        14.285714285714286,
+        14.285714285714286,
+        14.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex tdt_ctc-110m Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 819.424,
+      "median_round_ms": 821.0169999999999,
+      "round_ms": [
+        799.99,
+        821.0169999999999,
+        825.582
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 125.311,
+        "fleurs-en-1738": 121.697,
+        "fleurs-en-1897": 97.809,
+        "fleurs-en-1677": 95.033,
+        "fleurs-en-1747": 54.573,
+        "fleurs-en-1958": 109.009,
+        "fleurs-en-1682": 215.992
+      },
+      "realtime": 68.29187331589019,
+      "median_ms": 109.009,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex tdt_ctc-110m Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 485.082,
+      "median_round_ms": 483.14300000000003,
+      "round_ms": [
+        3654.7090000000003,
+        472.257,
+        483.14300000000003
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 85.049,
+        "fleurs-en-1738": 75.211,
+        "fleurs-en-1897": 67.056,
+        "fleurs-en-1677": 55.002,
+        "fleurs-en-1747": 33.946,
+        "fleurs-en-1958": 54.066,
+        "fleurs-en-1682": 114.752
+      },
+      "realtime": 115.36193880622245,
+      "median_ms": 67.056,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 3193.62,
+      "median_round_ms": 3241.836,
+      "round_ms": [
+        3269.43,
+        3241.836,
+        3102.7219999999998
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 491.352,
+        "fleurs-en-1738": 479.358,
+        "fleurs-en-1897": 414.932,
+        "fleurs-en-1677": 352.935,
+        "fleurs-en-1747": 219.857,
+        "fleurs-en-1958": 398.277,
+        "fleurs-en-1682": 836.909
+      },
+      "realtime": 17.52243535549001,
+      "median_ms": 414.932,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 12,
+      "edits_by_run": [
+        12,
+        12,
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571,
+        8.571428571428571,
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 670.63,
+      "median_round_ms": 692.5600000000001,
+      "round_ms": [
+        2401.262,
+        692.5600000000001,
+        676.641
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 96.883,
+        "fleurs-en-1738": 93.466,
+        "fleurs-en-1897": 89.759,
+        "fleurs-en-1677": 91.321,
+        "fleurs-en-1747": 51.554,
+        "fleurs-en-1958": 82.673,
+        "fleurs-en-1682": 164.974
+      },
+      "realtime": 83.4439258607578,
+      "median_ms": 91.321,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 12,
+      "edits_by_run": [
+        12,
+        12,
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571,
+        8.571428571428571,
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    }
+  ]
+}

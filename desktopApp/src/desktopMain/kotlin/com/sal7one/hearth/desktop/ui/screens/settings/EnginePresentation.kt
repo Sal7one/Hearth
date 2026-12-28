@@ -16,7 +16,7 @@ internal fun engineRuntimeLabel(engine: EngineDescriptor): String {
         "tinyasr-local" -> "TinyASR · Rust INT4"
         "qwen3-asr-local", "moonshine-local", "omnilingual-local", "phonon-local" -> "sherpa-onnx"
         "vosk-local" -> "Vosk / Kaldi"
-        "cohere-v2-local" -> "transcribe.cpp"
+        "cohere-v2-local", "parakeet-local" -> "transcribe.cpp"
         "transcribepsy-local" -> "parakeet.cpp"
         "nemotron-asr-local", "magpie-tts-local" -> "NeMo-Speech.cpp"
         "llama-translation-local" -> "llama.cpp"

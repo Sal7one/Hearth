@@ -74,7 +74,12 @@ internal fun speechState(
     val seconds = if (effectiveWindowMs % 1000 == 0) (effectiveWindowMs / 1000).toString() else (effectiveWindowMs / 1000.0).toString()
     val fixedThreadsHint = if (chosen?.engineId == "nemotron-asr-local")
         "This Nemotron runtime uses 4 GGML workers. Its current API cannot change that count." else null
-    val threads = if (fixedThreadsHint != null) 4 else chosen?.options?.get("threads")?.toIntOrNull() ?: 4
+    val requestedThreads = chosen?.options?.get("threads")?.toIntOrNull() ?: 4
+    val maxThreads = when (chosen?.engineId) {
+        "parakeet-local", "cohere-v2-local" -> 8
+        else -> requestedThreads.coerceIn(16, 32)
+    }
+    val threads = if (fixedThreadsHint != null) 4 else requestedThreads.coerceIn(1, maxThreads)
 
     val deviceOptions = buildList {
         add(SelectOption("", "System default"))
@@ -97,12 +102,24 @@ internal fun speechState(
         responsiveness = responsiveness,
         compute = compute.selected,
         computeOptions = compute.options,
+        computeHint = when {
+            compute.cpuFallback -> SpeechCopy.FALLBACK_HINT
+            Compute.VULKAN in compute.options -> SpeechCopy.VULKAN_HINT
+            else -> SpeechCopy.COMPUTE_HINT
+        },
         computeIssue = compute.issue,
         threads = threads,
+        maxThreads = maxThreads,
         fixedThreadsHint = fixedThreadsHint,
         ready = descriptor?.available == true && languages.issue == null && compute.issue == null &&
             if (descriptor.kind == EngineKind.CLOUD) connectionConfigured(descriptor, chosen) else verified,
-        placementLabel = if (descriptor?.kind == EngineKind.CLOUD) "Provider" else compute.selected.label + if (compute.issue != null) " unavailable" else "",
+        placementLabel = when {
+            descriptor?.kind == EngineKind.CLOUD -> "Provider"
+            compute.issue != null -> "${compute.selected.label} unavailable"
+            compute.cpuFallback -> "CPU fallback"
+            compute.selected == Compute.VULKAN -> "Vulkan preferred"
+            else -> compute.selected.label
+        },
         windowLabel = "$seconds s windows",
         modelDetail = modelCard?.name ?: if (descriptor?.kind == EngineKind.CLOUD) chosen?.modelId?.ifBlank { descriptor.defaultModel }.orEmpty() else SpeechCopy.NOT_CONFIGURED,
         unavailableReason = descriptor?.takeIf { !it.available }?.unavailableReason,

@@ -1,0 +1,77 @@
+[
+  {
+    "name": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+    "bytes": 334728224,
+    "sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81"
+  },
+  {
+    "name": "nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
+    "bytes": 741548352,
+    "sha256": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae"
+  },
+  {
+    "name": "ggml-tiny-q5_1.bin",
+    "bytes": 32152673,
+    "sha256": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+  },
+  {
+    "name": "silero_vad.onnx.gz",
+    "bytes": 1936861,
+    "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+  },
+  {
+    "name": "en-es-it-pt.tzf.gz",
+    "bytes": 32201841,
+    "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
+  },
+  {
+    "name": "en-ru-uk.tzf.gz",
+    "bytes": 33400935,
+    "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
+  },
+  {
+    "name": "ar.tzf.gz",
+    "bytes": 31288180,
+    "sha256": "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3"
+  },
+  {
+    "name": "zh.tzf.gz",
+    "bytes": 37248428,
+    "sha256": "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59"
+  },
+  {
+    "name": "phonon-2.5-hearth-int8.tar.bz2",
+    "bytes": 339205640,
+    "sha256": "d869c32887cb9eaa1c034216797f25a215344aaea0b3e1ef82fe8d3f086d737c"
+  },
+  {
+    "name": "LICENSE-WEIGHTS-CC-BY-4.0.txt",
+    "bytes": 18657,
+    "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+  },
+  {
+    "name": "NOTICE",
+    "bytes": 2664,
+    "sha256": "dd4993badd45eb336280a0ab5b4ecb3ed06260d189a30fcae8b9e89a587c4de8"
+  },
+  {
+    "name": "decoder.int8.onnx",
+    "bytes": 12257658,
+    "sha256": "9759e3eff1ccb5b79c694f218377a780a327ffc693a0fb21db812bd2754ceaac"
+  },
+  {
+    "name": "encoder.int8.onnx",
+    "bytes": 611893971,
+    "sha256": "2e644946846e0027c1c8973ab88675643e17720ac6fdb15320365e040519d63a"
+  },
+  {
+    "name": "joiner.int8.onnx",
+    "bytes": 5281492,
+    "sha256": "b848103db33b89be7167d218587ea59e772e40ba6ba1cd787230e7e754839633"
+  },
+  {
+    "name": "tokens.txt",
+    "bytes": 93939,
+    "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+  }
+]

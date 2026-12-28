@@ -4,6 +4,7 @@
 #include "speech/speech_session.h"
 #include "translation_bench.h"
 #include "whisper_runtime_api.h"
+#include "whisper_context_window.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -135,10 +136,13 @@ J::Object whisper(const J& job, const std::vector<std::string>& items) {
     std::vector<std::vector<float>> clips;
     for (const auto& path : items) clips.push_back(audio(path));
     const std::string language = text(job, "language");
+    const std::string verifiedSha = text(job, "modelSha256");
     auto result = measure(job, items, [&](size_t index) {
         auto p = api->whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
         p.n_threads = number(job, "threads", 4);
         p.language = language.c_str();
+        if (!params.use_gpu) p.audio_ctx = stt::whisper::englishSmallContext(
+            verifiedSha, language, static_cast<int>(clips[index].size()));
         p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
         p.no_context = true;
         if (const int code = api->whisper_full(context.get(), p, clips[index].data(), static_cast<int>(clips[index].size())))

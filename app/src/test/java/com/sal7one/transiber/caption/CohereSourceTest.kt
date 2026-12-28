@@ -11,6 +11,7 @@ class CohereSourceTest {
     private val profiles = listOf(
         SpeechProfile.COHERE_ARABIC_07_2026, SpeechProfile.COHERE_TRANSCRIBE_2,
         SpeechProfile.COHERE_TRANSCRIBE_2_NANO, SpeechProfile.COHERE_NEMOTRON_SPEAKERS,
+        SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8,
     )
     private val auto = CaptionOverlayConfig(
         mode = CaptionMode.TRANSLATE, target = TranslationTarget.ARABIC,

@@ -30,6 +30,7 @@ conditions through the Android application.
 | --- | --- |
 | Inputs | Mac system audio through ScreenCaptureKit, Windows PC audio through WASAPI loopback, typed text, a chosen microphone/virtual audio device, PCM WAV and native-system-supported audio/video files. |
 | Local recognition | TinyASR streams on the CPU on all three desktop targets. Whisper supports CPU, Metal on Mac and an optional CUDA build on Windows. Apple silicon and Windows x64 also have Qwen3-ASR, Moonshine, Omnilingual, Phonon, Vosk, TranscribePsy and Nemotron 3.5. Nemotron CUDA needs a Windows build with the GPU backend. |
+| Local GGUF speech in source builds | Parakeet TDT-CTC 110M and Unified English 0.6B run on Windows x64 and Apple silicon. Windows also supports Cohere Transcribe 2 Nano Q8 in the same plugin. Windows offers CPU and optional Vulkan. Apple silicon runs Parakeet on CPU. |
 | Local translation | Hearth's existing llama.cpp translation model/prompt protocol plus pinned CTranslate2 QuickMT/SMaLL-100 packages, with pinned EuroLLM/Riva catalog entries and explicit verified custom model paths. |
 | Local voice | Supertonic 3 (F1–F5/M1–M5), MOSS-TTS Nano, Ming-3.0 local (experimental, English/Chinese), OmniVoice (24 kHz), Magpie (22.05 kHz) and Chatterbox V3 (24 kHz, experimental). |
 | Cloud stages | [ElevenLabs Scribe and voices](../desktopApp/README.md#elevenlabs-speech-and-voices), OpenAI-compatible transcription, chat translation and WAV speech. Local compatible servers may omit credentials. Provider keys never enter the model downloader. |
@@ -72,6 +73,19 @@ older/imported setups without a compute choice prefer an available GPU; explicit
 saved CPU/GPU choices remain intact. The resolved choice is saved before a session starts. Qwen3-ASR,
 CTranslate2 and local TTS adapters currently use CPU. Qwen3-ASR is built for macOS arm64 and Windows x64.
 
+For English speech, search **Models** for **Parakeet**. Choose 110M for the smaller
+download or Unified 0.6B for the larger model. For **Cohere Transcribe 2 Nano Q8**,
+select a supported source language. These models return text for each completed
+window. Translation still uses a separate engine.
+
+On Windows, both Parakeet and Cohere Nano Q8 require an x64 CPU with **AVX2, FMA,
+F16C, BMI1 and BMI2** and an OS that enables AVX state. The launcher checks these
+features before loading either plugin and leaves other speech engines available.
+This requirement also applies to Vulkan because some operations run on the CPU.
+With a compatible driver, **Vulkan preferred** tries a discrete GPU first. If
+Vulkan fails, Hearth logs the reason, retries the unfinished audio window once
+on CPU and stays on CPU for that session. The saved preference survives.
+
 TinyASR keeps an open session and uses Silero VAD to detect speech boundaries.
 Windowed engines use the four-second Standard window or the selected duration.
 A 600 ms trailing pause can finish a shorter
@@ -102,7 +116,7 @@ Turbo/Qwen/Nemotron timings, and their remaining latency/quality limits.
 
 In **Models**, the hardware menu combines with stage, search and installed filters.
 Choose **GPU available here** for the current computer, **All GPU paths** for the
-implemented adapters, or **Apple Metal**, **NVIDIA CUDA** and **CPU only** separately.
+implemented adapters, or **Apple Metal**, **NVIDIA CUDA**, **Windows Vulkan** and **CPU only** separately.
 A path for another OS does not claim availability on this device. Hardware filters
 persist in DataStore and do not change pipeline selections. Android's full speech
 and translation libraries similarly offer Vulkan, Adreno OpenCL and CPU-only
@@ -114,8 +128,8 @@ covers these same two adapters, explicit device indices and verified app-local
 CUDA redistributables. **NVIDIA hardware execution of these two is pending the owner's
 local Windows run.** Nemotron's separate CUDA backend, which bundles no NVIDIA library,
 has been run on an RTX 5070 ([details](desktop-cuda.md#nemotron-on-nvidia-gpus)). Mac results and mocked Windows loader tests do not establish it.
-An explicit GPU request fails if initialization, model placement or inference
-fails; it cannot silently become CPU success. Bundle metadata records the actual
+Explicit CUDA requests fail if initialization, model placement or inference
+fails. Bundle metadata records the actual
 compiled native export per binary and checksum, including across partial builds.
 
 A separate [Supertonic smoke receipt](research/desktop-supertonic-smoke-2026-10-21.json)
@@ -243,6 +257,36 @@ Studio C++ tools and a Windows SDK. Intel Macs use the `osx-x86_64` SDK. Native
 builds are pinned to the same Whisper/llama/sherpa-onnx sources as Android and
 the same ONNX Runtime 1.20.1 host SDK. Preparation checks exact SDK archive hashes and the extracted content.
 It downloads build runtimes/source only, never model weights.
+
+### Rebuild Parakeet and the Windows Cohere Nano Q8 plugin
+
+The default desktop build includes the CPU plugin on Apple silicon and Windows
+x64. To refresh it in an existing build, run
+`python scripts/desktop/build-native.py --stage backend --speech-backends parakeet`
+(use `python3` on macOS). On Windows this CPU-only command removes any stale Vulkan
+companion. Other speech plugins remain staged.
+
+For Windows GPU support, set `VULKAN_SDK` to a LunarG SDK with `glslc` and
+SPIRV-Headers. Alternatively, the first two PowerShell lines below download and
+verify the build tools used by CI. They require 7-Zip and an unused destination.
+The SDK stays in the build directory. Users only need their GPU driver.
+
+```powershell
+python scripts/desktop/fetch-vulkan-sdk.py build/vulkan-sdk
+$env:VULKAN_SDK = (Resolve-Path build/vulkan-sdk).Path
+python scripts/desktop/build-native.py --stage backend --speech-backends parakeet-vulkan --jobs 3
+```
+
+The last command stages both CPU and Vulkan DLLs. A full Windows
+`--stage all` build also stages both when `VULKAN_SDK` is set. The plugins link
+the [pinned desktop revision](../common-jni/src/main/cpp/speech/parakeet/versions.h)
+of transcribe.cpp statically. Only the Vulkan companion imports `vulkan-1.dll`.
+No model files are included. After `:desktopApp:createDistributable`, run
+`python scripts/desktop/check-packaged.py --require-parakeet-vulkan` to verify both
+DLLs, the JNI bridge and bundled notices, or use `--require-parakeet` for CPU builds.
+These package checks do not run model inference.
+
+### Package and verify
 
 After the Windows JNI build, run `python scripts/desktop/stage-windows-crt.py`
 before Gradle. This required packaging step discovers a complete release Visual

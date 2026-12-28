@@ -5,7 +5,8 @@ import com.sal7one.hearth.core.models.TinyAsrCatalog
 /** Runtime identity is separate from model format: arbitrary ONNX/GGUF files are not ASR models. */
 enum class SpeechBackend(val id: String) {
     MOONSHINE("moonshine"), QWEN3_ASR("qwen3_asr"), OMNILINGUAL_CTC("omnilingual_ctc"), PHONON("phonon"), TRANSCRIBEPSY("transcribepsy"), NEMOTRON_3_5("nemotron_3_5"),
-    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm"), TINYASR("tinyasr");
+    COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm"), TINYASR("tinyasr"),
+    PARAKEET("parakeet");
 
     /** Declared adapter combinations. Call SpeechRuntime.availability to check the installed build. */
     fun supports(acceleration: SpeechAcceleration): Boolean = when (acceleration) {
@@ -80,11 +81,14 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     TINYASR_UZ("tinyasr-uz", SpeechBackend.TINYASR),
     TINYASR_VI("tinyasr-vi", SpeechBackend.TINYASR),
     TINYASR_YUE("tinyasr-yue", SpeechBackend.TINYASR),
-    TINYASR_ZH("tinyasr-zh", SpeechBackend.TINYASR);
+    TINYASR_ZH("tinyasr-zh", SpeechBackend.TINYASR),
+    PARAKEET_110M("parakeet-tdt-ctc-110m", SpeechBackend.PARAKEET),
+    PARAKEET_UNIFIED_EN("parakeet-unified-en-0.6b", SpeechBackend.PARAKEET),
+    COHERE_TRANSCRIBE_2_NANO_Q8("cohere-transcribe-2.0-nano-q8", SpeechBackend.COHERE_V2);
 
     /** Monolingual checkpoints carry their source identity even when the caller chooses Auto. */
     val fixedSourceLanguage: String? get() = when (this) {
-        MOONSHINE_TINY_EN, MOONSHINE_BASE_EN, PHONON_2 -> "en"
+        MOONSHINE_TINY_EN, MOONSHINE_BASE_EN, PHONON_2, PARAKEET_110M, PARAKEET_UNIFIED_EN -> "en"
         MOONSHINE_BASE_AR -> "ar"
         MOONSHINE_BASE_ES -> "es"
         MOONSHINE_TINY_JA, MOONSHINE_BASE_JA -> "ja"
@@ -117,7 +121,11 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     }
 
     val capabilities: SpeechCapabilities get() = when (backend) {
-        SpeechBackend.MOONSHINE -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false, setOf(requireNotNull(fixedSourceLanguage)), emptySet(), true)
+        SpeechBackend.MOONSHINE, SpeechBackend.PARAKEET -> SpeechCapabilities(
+            streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
+            partialResults = false, sourceLanguages = setOf(requireNotNull(fixedSourceLanguage)),
+            sourceLanguageHints = emptySet(), configurableThreads = true,
+        )
         SpeechBackend.QWEN3_ASR -> SpeechCapabilities(
             streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
             partialResults = false, sourceLanguages = QWEN_LANGUAGES, sourceLanguageHints = QWEN_LANGUAGES,

@@ -24,6 +24,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -93,6 +94,7 @@ class SpeechWindowTuningUiTest {
         val otherProfile = SpeechProfile.MOONSHINE_TINY_EN.id
         val otherBefore = runBlocking { SpeechTuningStore.current(context, otherProfile) }
         show()
+        compose.onNodeWithTag(tag(SpeechTuning.PATIENT)).assertDoesNotExist()
         compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).assertIsSelected().performClick()
         compose.runOnIdle { assertEquals("The selected preset must not restart recognition", 0, applied.get()) }
         assertNull(runBlocking { SpeechTuningStore.tuning(context, profile.id).first() })
@@ -113,6 +115,35 @@ class SpeechWindowTuningUiTest {
         compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).performClick()
         compose.waitUntil(10_000) { applied.get() == 3 }
         assertNull(runBlocking { SpeechTuningStore.tuning(context, profile.id).first() })
+    }
+
+    @Test fun patientAppliesOnceToTheSelectedParakeetProfileAndStandardClearsIt() {
+        val model = SpeechProfile.PARAKEET_110M
+        val saved = MutableStateFlow<SpeechTuning?>(null)
+        val settings = object : SpeechTuningSettings {
+            override fun observe(profileId: String) = saved
+            override suspend fun save(profileId: String, tuning: SpeechTuning?) {
+                assertEquals(model.id, profileId)
+                saved.value = tuning?.takeUnless { it.isStandard }
+            }
+        }
+        compose.setContent {
+            MaterialTheme { SpeechWindowTuningSection(model, { applied.incrementAndGet() }, settings = settings) }
+        }
+        val patient = compose.onNodeWithTag("speech-timing-${model.id}-preset-12000")
+        val standard = compose.onNodeWithTag("speech-timing-${model.id}-preset-4000")
+        standard.assertIsSelected()
+        patient.assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { applied.get() == 1 }
+        patient.assertIsSelected().performClick()
+        compose.runOnIdle {
+            assertEquals(1, applied.get())
+            assertEquals(SpeechTuning.PATIENT, saved.value)
+        }
+        standard.performClick()
+        compose.waitUntil(10_000) { applied.get() == 2 }
+        assertNull(saved.value)
+        standard.assertIsSelected()
     }
 
     @Test fun disabledControlsCannotChangeTheSavedPreset() {

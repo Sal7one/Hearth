@@ -32,6 +32,26 @@ class DesktopPresetsTest {
     private val voice = card("supertonic-3", "supertonic-local", PipelineStage.TTS, setOf("en", "ar"), 401)
     private val whisper = card("whisper-base-q5_1", "whisper-local", PipelineStage.STT, setOf("multilingual"), 60)
 
+    @Test fun fastAndAccuracyPresetsRequireExactModelsAndKeepManualParakeetSettings() {
+        val fast = card("parakeet-tdt-ctc-110m", "parakeet-local", PipelineStage.STT, setOf("en"), 120)
+        val unified = fast.copy(id = "parakeet-unified-en-0.6b")
+        val nano = fast.copy(id = "cohere-transcribe-2.0-nano-q8", engineId = "cohere-v2-local")
+        val catalog = listOf(fast, unified, nano)
+        val definitions = BuiltInPresets.forCatalog(catalog)
+        val state = presetsState(definitions, catalog, emptyMap(), PipelineConfig())
+        assertEquals("parakeet-fast", state.starter?.id)
+        assertEquals(catalog.map { it.id }.toSet(), state.presets.flatMap { it.downloadIds }.toSet())
+        assertTrue(state.presets.all { preset -> preset.measurements.any { it.modelId == preset.downloadIds.single() } })
+        val tuning = mapOf("acceleration" to "cpu", "windowMs" to "2000", "threads" to "2")
+        val current = PipelineConfig(speech = EngineSelection(fast.engineId, fast.id, options = tuning + ("sha256" to "old")))
+        val result = applyDesktopPreset(current, definitions.single { it.speechId == unified.id },
+            catalog.distinctBy { it.engineId }.map(::descriptor), catalog) { id ->
+            EngineSelection(unified.engineId, id, "/models/$id", options = mapOf("sha256" to "new"))
+        }
+        assertEquals("en", result.sourceLanguage)
+        assertEquals(tuning + ("sha256" to "new"), result.speech?.options)
+    }
+
     @Test fun translatedCaptionsUseThePlatformSpeechModelAndOnlyOfferAvailableDirections() {
         val nano = card("cohere-transcribe-2.0-nano", "cohere-v2-local", PipelineStage.STT, setOf("en", "ar"), 200)
         val streaming = card("nemotron-3.5-asr-0.6b", "nemotron-asr-local", PipelineStage.STT, setOf("en", "ar"), 400)

@@ -1,0 +1,90 @@
+{
+  "group": "hex-offline",
+  "suite": "fleurs",
+  "normalization": "hearth",
+  "clips": 7,
+  "reference_words": 140,
+  "audio_ms": 55960.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 Vulkan offline_ms",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1071,
+      "median_round_ms": 1084,
+      "round_ms": [
+        1378,
+        1084,
+        1018
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 160,
+        "fleurs-en-1738": 159,
+        "fleurs-en-1897": 130,
+        "fleurs-en-1677": 162,
+        "fleurs-en-1747": 80,
+        "fleurs-en-1958": 138,
+        "fleurs-en-1682": 242
+      },
+      "realtime": 52.250233426704014,
+      "median_ms": 159,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 20,
+      "edits_by_run": [
+        20,
+        20,
+        20
+      ],
+      "wer_percent": 14.285714285714286,
+      "wer_percent_by_run": [
+        14.285714285714286,
+        14.285714285714286,
+        14.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 Vulkan offline_ms",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 781,
+      "median_round_ms": 775,
+      "round_ms": [
+        822,
+        775,
+        755
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 107,
+        "fleurs-en-1738": 132,
+        "fleurs-en-1897": 101,
+        "fleurs-en-1677": 90,
+        "fleurs-en-1747": 59,
+        "fleurs-en-1958": 107,
+        "fleurs-en-1682": 185
+      },
+      "realtime": 71.651728553137,
+      "median_ms": 107,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 12,
+      "edits_by_run": [
+        12,
+        12,
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571,
+        8.571428571428571,
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    }
+  ]
+}

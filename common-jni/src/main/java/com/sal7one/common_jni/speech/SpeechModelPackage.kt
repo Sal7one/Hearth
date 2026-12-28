@@ -1,6 +1,7 @@
 package com.sal7one.common_jni.speech
 
 import com.sal7one.common_jni.model.ModelIntegrity
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import org.json.JSONObject
 import java.io.File
@@ -26,6 +27,11 @@ class SpeechModelPackage private constructor(
             val json = JSONObject(manifest.readText())
             require(json.get("schemaVersion") is Number && json.get("schemaVersion").toString() == "1") { "Unsupported speech package schema" }
             val profile = SpeechProfile.fromId(json.getString("profile"))
+            val roleJson = json.getJSONObject("roles")
+            val roles = roleJson.keys().asSequence().associateWith { safeRelative(roleJson.getString(it)) }
+            // A user manifest may rename a model. Bind the actual role to the catalog
+            // digest, then verify the file in the same SHA-256 pass as other packages.
+            val gguf = GgufSpeechCatalog.find(profile.id)
             val files = json.getJSONArray("files")
             require(files.length() in 1..1000) { "Speech package requires 1..1000 assets" }
             val declared = linkedSetOf<String>()
@@ -46,6 +52,9 @@ class SpeechModelPackage private constructor(
                 require(total <= ModelIntegrity.MAX_TREE_BYTES) { "Speech package exceeds size limit" }
                 val sha = entry.getString("sha256")
                 require(sha.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 for speech asset: $path" }
+                if (gguf != null && path == roles["model"]) {
+                    require(bytes == gguf.bytes && sha == gguf.sha256) { "Wrong GGUF for ${profile.id}: $path" }
+                }
                 if (pins != null) {
                     val pin = pins[path]
                     require(pin != null && pin.bytes == bytes && pin.sha256 == sha) { "Wrong TinyASR component for ${profile.id}: $path" }
@@ -72,8 +81,6 @@ class SpeechModelPackage private constructor(
                 }
             } }
             require(actual == declared + MANIFEST) { "Speech package contains undeclared files: ${actual - declared - MANIFEST}" }
-            val roleJson = json.getJSONObject("roles")
-            val roles = roleJson.keys().asSequence().associateWith { safeRelative(roleJson.getString(it)) }
             val expected = when (profile.backend) {
                 SpeechBackend.MOONSHINE -> setOf("model", "encoder", "decoder")
                 SpeechBackend.QWEN3_ASR -> setOf("frontend", "encoder", "decoder", "tokenizer")
@@ -87,7 +94,7 @@ class SpeechModelPackage private constructor(
                 SpeechBackend.AUDAR -> setOf("model", "encoder")
                 SpeechBackend.COHERE_V2 -> if (profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS)
                     setOf("model", "encoder") else setOf("model")
-                SpeechBackend.OWSM -> setOf("model")
+                SpeechBackend.OWSM, SpeechBackend.PARAKEET -> setOf("model")
                 SpeechBackend.NEMOTRON_3_5, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME -> setOf("model")
             }
             require(roles.keys == expected) { "${profile.id} requires roles: $expected" }
@@ -100,7 +107,7 @@ class SpeechModelPackage private constructor(
                     }
                 } else require(path in declared) { "Role $role references undeclared asset: $path" }
             }
-            if (profile.backend in setOf(SpeechBackend.NEMOTRON_3_5, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.COHERE_V2, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME, SpeechBackend.OWSM, SpeechBackend.AUDAR)) {
+            if (profile.backend in setOf(SpeechBackend.NEMOTRON_3_5, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.COHERE_V2, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME, SpeechBackend.OWSM, SpeechBackend.AUDAR, SpeechBackend.PARAKEET)) {
                 val requiredGguf = if ("encoder" in expected) listOf("model", "encoder") else listOf("model")
                 requiredGguf.forEach { role ->
                 val magic = ByteArray(4)

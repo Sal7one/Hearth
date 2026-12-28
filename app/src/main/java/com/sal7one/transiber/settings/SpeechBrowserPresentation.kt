@@ -3,6 +3,7 @@ package com.sal7one.transiber.settings
 import com.sal7one.transiber.models.SpeechArtifact
 import com.sal7one.transiber.models.SpeechArtifactKind
 import com.sal7one.transiber.models.ModelSearch
+import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.speech.SpeechStreamingKind
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 
@@ -34,6 +35,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
     "whisper" -> "Whisper"
     "moonshine" -> "Moonshine"
     "tinyasr" -> "TinyASR"
+    "parakeet" -> "NVIDIA Parakeet"
     "phonon" -> "Phonon"
     "vosk" -> "Vosk"
     "transcribepsy" -> "TranscribePsy"
@@ -43,7 +45,9 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
 /** A precision is an option of one checkpoint, not another model card. */
 internal fun speechCheckpointTitle(item: SpeechArtifact): String = when (item.family) {
     "cohere" -> "Cohere Transcribe Arabic 07-2026"
-    "cohere-v2" -> item.label.substringBefore(" · Q4_K_M")
+    "cohere-v2" -> if (item.checkpoint == SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id)
+        "Cohere Transcribe 2 Nano" else item.label.substringBefore(" · Q4_K_M").substringBefore(" · Q8_0")
+    "parakeet" -> item.label.removeSuffix(" Q8")
     "funasr-mlt" -> "Fun-ASR MLT Nano 2512"
     "voxtral-realtime" -> "Voxtral Mini Realtime 2602"
     "whisper" -> "Whisper " + item.checkpoint.removeSuffix(".en").split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }

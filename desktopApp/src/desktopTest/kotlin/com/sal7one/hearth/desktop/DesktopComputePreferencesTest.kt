@@ -40,6 +40,39 @@ class DesktopComputePreferencesTest {
         assertEquals("metal", preferDetectedCompute(engine.copy(acceleration = setOf("cpu", "metal")), fresh).options["acceleration"])
     }
 
+    @Test fun parakeetUsesDetectedVulkanAndExplainsFallbackWithoutChangingTheSavedRoute() {
+        val descriptor = engine(acceleration = setOf("cpu", "vulkan")).copy(id = "parakeet-local")
+        val model = card(descriptor).copy(id = "parakeet-tdt-ctc-110m", languages = setOf("en"))
+        val path = Path.of("models", "parakeet.gguf")
+        val route = EngineSelection(descriptor.id, model.id, path.toString(), options = mapOf("threads" to "12"))
+        val fresh = PipelineConfig(sourceLanguage = "en", speech = route)
+        val saved = fresh.withDetectedCompute(listOf(descriptor))
+        assertEquals("vulkan", saved.speech?.options?.get("acceleration"))
+        val pinned = fresh.copy(speech = route.copy(options = mapOf("acceleration" to "cpu")))
+        assertEquals(pinned, pinned.withDetectedCompute(listOf(descriptor)))
+
+        fun view(engine: EngineDescriptor) = speechState(listOf(engine), saved, listOf(model),
+            mapOf(model.id to DesktopModelStatus(true, path)), emptyList(), null)
+        assertEquals(listOf(Compute.VULKAN, Compute.CPU), view(descriptor).computeOptions)
+        val fallback = view(descriptor.copy(acceleration = setOf("cpu")))
+        assertTrue(fallback.ready)
+        assertEquals("CPU fallback", fallback.placementLabel)
+        assertEquals(Compute.VULKAN, fallback.compute)
+        assertEquals(8, fallback.threads)
+        assertEquals("12", saved.speech?.options?.get("threads"))
+        assertFalse(view(descriptor.copy(available = false)).ready)
+    }
+
+    @Test fun changingCohereWeightsKeepsTuningButNeverCarriesVulkanToTheCpuOnlyCheckpoint() {
+        val descriptor = engine(acceleration = setOf("cpu", "vulkan")).copy(id = "cohere-v2-local")
+        val q8 = EngineSelection(descriptor.id, "cohere-transcribe-2.0-nano-q8",
+            options = mapOf("acceleration" to "vulkan", "threads" to "3", "sha256" to "q8"))
+        val q4 = EngineSelection(descriptor.id, "cohere-transcribe-2.0-nano", options = mapOf("sha256" to "q4"))
+        val result = PipelineConfig(speech = q8).useVerifiedModel(PipelineStage.STT, q4).withDetectedCompute(listOf(descriptor))
+        assertEquals(mapOf("threads" to "3", "sha256" to "q4"), result.speech?.options)
+        assertEquals(listOf(Compute.CPU), computeSettings(descriptor, result.speech).options)
+    }
+
     @Test fun unavailableSavedGpuIsRetainedAndNeverDisplayedAsCpuReadiness() {
         val engine = engine()
         val route = EngineSelection(engine.id, options = mapOf("acceleration" to "cuda"))

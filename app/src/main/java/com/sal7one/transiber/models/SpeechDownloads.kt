@@ -1,6 +1,7 @@
 package com.sal7one.transiber.models
 
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 
 /** Exact publisher artifacts understood by the on-phone installer. No extension-based guessing. */
 internal data class SpeechDownload(
@@ -19,6 +20,11 @@ internal data class SpeechDownload(
 
 internal object SpeechDownloads {
     private const val sherpa = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    private fun gguf(profile: SpeechProfile): SpeechDownload {
+        val model = checkNotNull(GgufSpeechCatalog.find(profile.id))
+        return SpeechDownload(profile, model.url, model.bytes, model.sha256, null, mapOf("model" to model.filename))
+    }
+
     val all = listOf(
         SpeechDownload(SpeechProfile.OWSM_V4_BASE_102M,
             "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/661a224e9d9adbd49c01626f85e426f5f425d771/OWSM-GGUF/owsm-v4-base-102m-q8_0.gguf", 118204672L,
@@ -36,6 +42,9 @@ internal object SpeechDownloads {
             "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q4_K_M.gguf", 334728224L,
             "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81", null,
             mapOf("model" to "cohere-transcribe-2.0-nano-Q4_K_M.gguf")),
+        gguf(SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8),
+        gguf(SpeechProfile.PARAKEET_110M),
+        gguf(SpeechProfile.PARAKEET_UNIFIED_EN),
         SpeechDownload(SpeechProfile.VOXTRAL_MINI_REALTIME_2602,
             "https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf/resolve/7fd3d424fc558edca2c53808578b0541ef52a81a/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf", 2830493984L,
             "39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723", null,

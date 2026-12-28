@@ -84,16 +84,37 @@ The camera can follow one visible face but cannot decide who is talking.
 
 All presets translate final English lines with the bundled SMaLL-100 model. You can
 change the language to Chinese, Russian or Arabic or choose a different translator
-in Listen. The headset loads Vosk and SMaLL-100 in parallel and waits for both
+in Listen. The headset loads the selected local recognizer and SMaLL-100 in parallel and waits for both
 before capturing local speech. No PC is required.
 
 | Preset | Speech model | What you need |
 | --- | --- | --- |
 | On headset | Vosk Small US English 0.15 | Nothing else. Both models are bundled in Live builds. |
+| On headset → Choose speech | Parakeet 110M, Parakeet Unified English or Cohere Nano Q8 | One [verified GGUF file](../docs/models/gguf-speech.md#verified-files). Both editions accept imports. Quest + also offers a download. |
 | Live stream · Quest + | [Scribe v3 Live](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) | An [ElevenLabs key](https://elevenlabs.io/docs/overview/administration/workspaces/api-keys) with speech-to-text access. Streams microphone audio including silence. |
 | Short clips · Quest + | [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) | An [OpenAI API key](https://platform.openai.com/api-keys). Sends short audio segments. |
 | Nemotron · Quest + | [Nemotron 3.5 ASR 0.6B](https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b-20260813) | An [OpenRouter key](https://openrouter.ai/settings/keys). Hearth sends clips through OpenRouter to its provider. |
 | Meta speech | Horizon OS speech recognizer | A supported headset with on-device English recognition. |
+
+For local English speech, open **Listen → Presets → On headset → Choose speech**.
+Try **Parakeet 110M** first. Choose **Download** in Quest + or **Import GGUF**
+in either edition, then **Use model → Apply preset → Start live**. These
+models produce a finished line after a pause or at the end of a speech
+window. Switch back to **Vosk Small** to see drafts while someone speaks.
+Changing speech models keeps the subtitle language separate.
+
+For a headset without a file picker, copy the [original GGUF file](../docs/models/gguf-speech.md#verified-files)
+over USB after opening the app once. Keep its original name. For Quest +
+use `com.sal7one.hearth.quest.connected` in the destination path.
+
+```powershell
+adb push parakeet-tdt_ctc-110m-Q8_0.gguf /sdcard/Android/data/com.sal7one.hearth.quest/files/
+```
+
+Choose the matching model and **Import GGUF**. Hearth verifies the size
+and SHA-256 before activating the local copy. No provider key is required.
+The [phone and PC comparison](../docs/benchmarks/2026-12-28-hex/) covers
+the same weights. Headset performance still needs a Quest run.
 
 Enter a key only in the matching provider’s masked field. Use a dedicated key
 with a low spending limit where available. Setup checks the format locally.

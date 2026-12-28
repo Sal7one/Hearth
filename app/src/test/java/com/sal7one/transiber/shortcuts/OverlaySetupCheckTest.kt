@@ -1,5 +1,6 @@
 package com.sal7one.transiber.shortcuts
 
+import com.sal7one.transiber.createTestSymlink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -53,11 +54,13 @@ class OverlaySetupCheckTest {
         File(root, "weights.bin").delete()
         assertThrows(IllegalArgumentException::class.java) { checkSpeechAssetPresence(root) }
     }
-    @Test fun traversalAndLinksAreNotTreatedAsInstalledModels() = withModel { root ->
+    @Test fun traversalIsNotTreatedAsAnInstalledModel() = withModel { root ->
         manifest(root, "../weights.bin")
         assertThrows(IllegalArgumentException::class.java) { checkSpeechAssetPresence(root) }
+    }
+    @Test fun linksAreNotTreatedAsInstalledModels() = withModel { root ->
         File(root, "real.bin").writeBytes(byteArrayOf(1,2,3))
-        Files.createSymbolicLink(File(root, "weights.bin").toPath(), File(root,"real.bin").toPath())
+        createTestSymlink(File(root, "weights.bin"), File(root, "real.bin"))
         manifest(root)
         assertThrows(IllegalArgumentException::class.java) { checkSpeechAssetPresence(root) }
     }

@@ -30,6 +30,7 @@ internal interface RoomControls {
     fun liveLayout(enabled: Boolean) {}
     fun camera(active: Boolean, hasText: Boolean)
     fun chooseDeck()
+    fun chooseSpeech(profileId: String) {}
     fun scan(capture: Boolean) {}
     fun seat(index: Int): Boolean = false
     fun clearSeats() {}
@@ -67,6 +68,9 @@ internal class QuestDesk(
     private val rememberMusic: (Boolean) -> Unit = {},
     private val readLanterns: (language: String) -> List<String> = { emptyList() },
     private val rememberLanterns: (language: String, ids: List<String>) -> Unit = { _, _ -> },
+    val speechLibrary: SpeechLibrary? = null,
+    initialSpeech: HeadsetSpeech = HeadsetSpeech.Vosk,
+    private val rememberSpeech: (HeadsetSpeech) -> Unit = {},
 ) {
     var store by mutableStateOf<WordCards?>(null)
     var status by mutableStateOf("")
@@ -109,7 +113,11 @@ internal class QuestDesk(
     var feedback by mutableStateOf<Feedback?>(null)
     var sessionEpoch by mutableStateOf(0)
     var followFace by mutableStateOf(false)
-    val live = HandsFree(scope, room).apply { follow = initialFaceFollow }
+    val live = HandsFree(scope, room).apply { follow = initialFaceFollow; headset = initialSpeech }
+    fun chooseHeadsetSpeech(choice: HeadsetSpeech) {
+        live.headset = choice
+        rememberSpeech(choice)
+    }
     var configureSpeech by mutableStateOf(SpeechProvider.OpenAI)
     val speech = androidx.compose.runtime.mutableStateMapOf<SpeechProvider, SpeechConnection>()
     private var trackingState by mutableStateOf(FaceState.OFF)
@@ -230,6 +238,7 @@ internal class QuestDesk(
     /** A new wearer must never inherit credentials, even from an unsubmitted form. */
     fun clearConnections() {
         suspendSession()
+        speechLibrary?.cancel()
         speech.clear()
         voice.useNetwork(null)
         live.provider = null

@@ -1,4 +1,5 @@
 #include "../whisper_engine.h"
+#include "../whisper_context_window.h"
 #include "model_integrity.h"
 #include "json_utils.h"
 #include "whisper.h"
@@ -116,6 +117,27 @@ whisper_token whisper_token_lang(whisper_context*, int) { return 0; }
 int main() {
     const ModelFile model;
     {
+        using stt::whisper::englishSmallContext;
+        constexpr auto small = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
+        constexpr auto tiny = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7";
+        constexpr int rate = 16000;
+        check(englishSmallContext(tiny, "en", 4 * rate) == 0);
+        check(englishSmallContext("", "en", 4 * rate) == 0);
+        check(englishSmallContext(small, "auto", 4 * rate) == 0);
+        check(englishSmallContext(small, "es", 4 * rate) == 0);
+        check(englishSmallContext(small, "en", 2 * rate - 1) == 0);
+        check(englishSmallContext(small, "en", 2 * rate) == 320);
+        check(englishSmallContext(small, "en", 4 * rate) == 448);
+        check(englishSmallContext(small, "en", 8 * rate) == 512);
+        check(englishSmallContext(small, "en", 8 * rate + 1) == 1088);
+        check(englishSmallContext(small, "en", 16 * rate) == 1472);
+        check(englishSmallContext(small, "en", 16 * rate + 1) == 0);
+        for (int samples = 2 * rate; samples <= 16 * rate; ++samples) {
+            const int frames = englishSmallContext(small, "en", samples);
+            assert(frames * 320 >= samples && frames < 1500 && frames % 64 == 0);
+        }
+    }
+    {
         auto api = hearthWhisperCpuApi();
         check(hearthWhisperApiValid(&api));
         check(!hearthWhisperApiValid(nullptr));
@@ -167,7 +189,7 @@ int main() {
         check(engine.transcribeBatchFloat(audio.data(), audio.size(), 16000).find("recovered text") != std::string::npos);
         check(calls == 1);
         check(parameters[0].autoLanguage && !parameters[0].detectOnly);
-        check(parameters[0].audioContext == 0); // file quality keeps the full context
+        check(parameters[0].audioContext == 0); // auto detection keeps full context
         plan({0}, 0);
         stt::JsonValue parsed; std::string text;
         check(stt::JsonUtils::parse(engine.transcribeBatchFloat(audio.data(), audio.size(), 16000), parsed));

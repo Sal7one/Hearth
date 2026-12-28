@@ -28,6 +28,7 @@ import com.sal7one.hearth.desktop.copyToClipboard
 import com.sal7one.hearth.desktop.finalTranscript
 import com.sal7one.hearth.desktop.openPath
 import com.sal7one.hearth.desktop.useVerifiedModel
+import com.sal7one.hearth.desktop.withSpeechTuning
 import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.desktop.ui.screens.models.ModelsActions
@@ -252,6 +253,12 @@ internal fun HearthDesktopRoot(
     fun installedForEngine(engineId: String): EngineSelection? = models.library.catalog
         .asSequence().filter { it.engineId == engineId }.mapNotNull { models.verifiedSelection(it.id) }.firstOrNull()
 
+    fun verifiedForUse(id: String): EngineSelection? {
+        val verified = models.verifiedSelection(id) ?: return null
+        if (controller.config.value.speech?.engineId == verified.engineId) return verified
+        return verified.withSpeechTuning(rememberedEngine(verified.engineId)?.speech)
+    }
+
     fun normalize(current: com.sal7one.hearth.core.PipelineConfig) =
         com.sal7one.hearth.desktop.ui.language.normalizePipelineLanguages(current, controller.capabilities, models.library.catalog)
 
@@ -327,7 +334,7 @@ internal fun HearthDesktopRoot(
         },
         onAction = { id ->
             val card = models.library.find(id)
-            val installed = models.verifiedSelection(id)
+            val installed = verifiedForUse(id)
             if (installed != null) {
                 val stage=card.stage
                 if(stage==null) {
@@ -592,7 +599,7 @@ internal fun HearthDesktopRoot(
         onApply = { id ->
             val definition = definitions.first { it.id == id }
             controller.updateConfig { current ->
-                applyDesktopPreset(current, definition, controller.capabilities, models.library.catalog, models::verifiedSelection)
+                applyDesktopPreset(current, definition, controller.capabilities, models.library.catalog, ::verifiedForUse)
             }
         },
         onDownload = { id ->

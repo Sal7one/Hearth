@@ -15,15 +15,15 @@ val stageAria2Runtime = tasks.register<Exec>("stageAria2Runtime") {
  commandLine("python3", rootProject.file("scripts/downloads/build-aria2-android.py"), "--abis", activeHearthAbis.joinToString(","))
 }
 android {
- packaging.jniLibs.keepDebugSymbols += setOf("**/libhearth_aria2c.so", "**/libhearth_tinyasr.so")
+ packaging.jniLibs.keepDebugSymbols += setOf("**/libhearth_aria2c.so", "**/libhearth_tinyasr.so", "**/libhearth_parakeet.so")
  namespace = "com.sal7one.transiber"
  compileSdk = 36
  defaultConfig {
   applicationId = "com.sal7one.transiber"
   minSdk = 28
   targetSdk = 36
-  versionCode = 127
-  versionName = "0.31.0"
+  versionCode = 128
+  versionName = "0.32.0"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += activeHearthAbis }
  }

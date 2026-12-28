@@ -1,7 +1,10 @@
 package com.sal7one.transiber.models
 
-import com.sal7one.transiber.caption.CaptionEngineChoice
+import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.transiber.caption.CaptionEngineChoice
+import com.sal7one.transiber.caption.SpeechAbiPolicy
 
 /** Runtime compatibility and downloadable identity are separate: a quant is not a new backend. */
 internal enum class SpeechArtifactKind { PUBLISHER, COMPONENTS, WHISPER, VOSK }
@@ -49,7 +52,7 @@ internal data class SpeechArtifact(
     /** The upstream model card explains the model license, distinct from runtime licenses. */
     val licenseUrl: String get() = when {
         family == "audar" -> "https://www.audarai.com/license/audarai-open-license-v1.0/"
-        family == "funasr-mlt" -> url.substringBefore("/resolve/") + "/blob/" + sourceRevision + "/LICENSE"
+        family == "funasr-mlt" || family == "parakeet" -> url.substringBefore("/resolve/") + "/blob/" + sourceRevision + "/LICENSE"
         publisherUrl == "https://github.com/moonshine-ai/moonshine" -> "$publisherUrl/blob/main/LICENSE"
         publisherUrl.startsWith("https://github.com/") -> "$publisherUrl#license"
         else -> publisherUrl
@@ -62,6 +65,7 @@ internal data class SpeechArtifact(
             "owsm" -> CaptionEngineChoice.OWSM
             "cohere" -> CaptionEngineChoice.COHERE
             "cohere-v2" -> CaptionEngineChoice.COHERE_V2
+            "parakeet" -> CaptionEngineChoice.PARAKEET
             "funasr-mlt" -> CaptionEngineChoice.FUNASR_MLT
             "voxtral-realtime" -> CaptionEngineChoice.VOXTRAL
             "moonshine" -> CaptionEngineChoice.MOONSHINE
@@ -123,6 +127,7 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechBackend.OWSM -> "owsm"
             com.sal7one.common_jni.speech.SpeechBackend.COHERE -> "cohere"
             com.sal7one.common_jni.speech.SpeechBackend.COHERE_V2 -> "cohere-v2"
+            com.sal7one.common_jni.speech.SpeechBackend.PARAKEET -> "parakeet"
             com.sal7one.common_jni.speech.SpeechBackend.FUNASR_MLT -> "funasr-mlt"
             com.sal7one.common_jni.speech.SpeechBackend.VOXTRAL_REALTIME -> "voxtral-realtime"
             com.sal7one.common_jni.speech.SpeechBackend.MOONSHINE -> "moonshine"
@@ -133,11 +138,13 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechBackend.NEMOTRON_3_5 -> "nemotron"
             com.sal7one.common_jni.speech.SpeechBackend.TRANSCRIBEPSY -> "transcribepsy"
         }
-        val info = when (profile) {
+        val info = GgufSpeechCatalog.find(profile.id)?.let {
+            ArtifactInfo(it.quantization, it.revision, null, it.license, it.publisherUrl, it.label)
+        } ?: when (profile) {
             com.sal7one.common_jni.speech.SpeechProfile.OWSM_V4_BASE_102M -> ArtifactInfo("Q8_0", "661a224e9d9adbd49c01626f85e426f5f425d771", null, "CC-BY-4.0", "https://huggingface.co/espnet/owsm_v4_base_102M", "OWSM v4 Base 102M · Q8_0 · experimental")
             com.sal7one.common_jni.speech.SpeechProfile.COHERE_ARABIC_07_2026 -> ArtifactInfo("Q4_K_M", "11a54d6895f94cce78d0ece142b8e552e7822539", null, "Apache-2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026", "Cohere Transcribe Arabic 07-2026 \u00b7 Q4_K_M \u00b7 phone test pending")
             com.sal7one.common_jni.speech.SpeechProfile.COHERE_TRANSCRIBE_2 -> ArtifactInfo("Q4_K_M", "c5ee570b152bafdede71a08da15a10526d889209", null, "Apache-2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-2.0", "Cohere Transcribe 2 · 2B · Q4_K_M")
-            com.sal7one.common_jni.speech.SpeechProfile.COHERE_TRANSCRIBE_2_NANO -> ArtifactInfo("Q4_K_M", "e964315c3683c5c767418452ccce0819f455ac11", null, "Apache-2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano", "Cohere Transcribe 2 Nano \u00b7 Q4_K_M \u00b7 phone test pending")
+            com.sal7one.common_jni.speech.SpeechProfile.COHERE_TRANSCRIBE_2_NANO -> ArtifactInfo("Q4_K_M", "e964315c3683c5c767418452ccce0819f455ac11", null, "Apache-2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano", "Cohere Transcribe 2 Nano · Q4_K_M")
             com.sal7one.common_jni.speech.SpeechProfile.VOXTRAL_MINI_REALTIME_2602 -> ArtifactInfo("Q4_K_M", "7fd3d424fc558edca2c53808578b0541ef52a81a", null, "Apache-2.0", "https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602", "Voxtral Mini Realtime 2602 \u00b7 Q4_K_M \u00b7 phone test pending")
             com.sal7one.common_jni.speech.SpeechProfile.FUNASR_MLT_NANO_2512 -> ArtifactInfo("Q8_0", "5db7c5bcebbc70d6c372e825399c3019f6089af7", null, "FunASR Model Open Source License Agreement v1.1 (selected GGUF); upstream HF metadata currently says Apache-2.0", "https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512", "Fun-ASR MLT Nano 2512 \u00b7 Q8_0 \u00b7 phone test pending")
             com.sal7one.common_jni.speech.SpeechProfile.MOONSHINE_TINY_EN -> ArtifactInfo("INT8", "sherpa-onnx/asr-models/2026-02-27", "2026-02-27", "MIT", "https://github.com/moonshine-ai/moonshine", "Moonshine Tiny · English · INT8")
@@ -158,7 +165,8 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechProfile.NEMOTRON_3_5_ASR_0_6B -> ArtifactInfo("Q8_0", "1c8deaecc64b91f034d73e08dd8b64625eb3395d", "2026-06-04", "OpenMDW-1.1", "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b", "Nemotron 3.5 ASR 0.6B · Q8_0")
             else -> error("No published artifact metadata for ${profile.id}")
         }
-        return SpeechArtifact(profile.id, family, profile.id, info.quantization, info.label, SpeechArtifactKind.PUBLISHER,
+        val checkpoint = if (profile == SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8) SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id else profile.id
+        return SpeechArtifact(profile.id, family, checkpoint, info.quantization, info.label, SpeechArtifactKind.PUBLISHER,
             url, bytes, sha256, info.revision,
             when (profile) {
                 com.sal7one.common_jni.speech.SpeechProfile.TRANSCRIBEPSY_250M_EU_SUB -> "2026-10-14"
@@ -168,6 +176,6 @@ internal object SpeechArtifactCatalog {
             profile.capabilities.sourceLanguages, info.license, info.publisherUrl,
             installedBytes = installationBytes, archiveRoot = archiveRoot, publisher = this,
             advanced = family in setOf("cohere", "cohere-v2", "funasr-mlt", "voxtral-realtime", "owsm"),
-            supportedAbis = if (family in setOf("cohere", "cohere-v2", "funasr-mlt", "voxtral-realtime", "owsm")) setOf("arm64-v8a") else setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
+            supportedAbis = if (SpeechAbiPolicy.requiresArm64(profile)) setOf("arm64-v8a") else setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
     }
 }

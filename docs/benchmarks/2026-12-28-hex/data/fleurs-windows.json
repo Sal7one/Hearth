@@ -1,0 +1,490 @@
+{
+  "group": "windows",
+  "suite": "fleurs",
+  "normalization": "hearth",
+  "clips": 7,
+  "reference_words": 140,
+  "audio_ms": 55960.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "hearth-cohere-nano-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 3153.7287,
+      "median_round_ms": 3522.237,
+      "round_ms": [
+        3033.783,
+        3538.8158,
+        3522.237
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 478.8971,
+        "fleurs-en-1738": 455.3447,
+        "fleurs-en-1897": 402.2172,
+        "fleurs-en-1677": 355.8672,
+        "fleurs-en-1747": 250.981,
+        "fleurs-en-1958": 416.862,
+        "fleurs-en-1682": 793.5595
+      },
+      "realtime": 17.74407544948302,
+      "median_ms": 416.862,
+      "peak_rss_mib": null,
+      "median_load_ms": 286.5893,
+      "edits": 11,
+      "edits_by_run": [
+        11,
+        11,
+        11
+      ],
+      "wer_percent": 7.857142857142857,
+      "wer_percent_by_run": [
+        7.857142857142857,
+        7.857142857142857,
+        7.857142857142857
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 10932.1419,
+      "median_round_ms": 11444.9491,
+      "round_ms": [
+        11444.9491,
+        15144.2426,
+        10349.8228
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 1782.4258,
+        "fleurs-en-1738": 1572.62,
+        "fleurs-en-1897": 1469.8233,
+        "fleurs-en-1677": 1248.6258,
+        "fleurs-en-1747": 731.4335,
+        "fleurs-en-1958": 1290.6808,
+        "fleurs-en-1682": 2836.5327
+      },
+      "realtime": 5.1188504971747575,
+      "median_ms": 1469.8233,
+      "peak_rss_mib": null,
+      "median_load_ms": 203.4124,
+      "edits": 25,
+      "edits_by_run": [
+        25,
+        25,
+        25
+      ],
+      "wer_percent": 17.857142857142858,
+      "wer_percent_by_run": [
+        17.857142857142858,
+        17.857142857142858,
+        17.857142857142858
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron-cuda",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1264.9322,
+      "median_round_ms": 1261.5047,
+      "round_ms": [
+        1253.4662,
+        1266.8626,
+        1261.5047
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 198.1761,
+        "fleurs-en-1738": 190.5731,
+        "fleurs-en-1897": 163.0007,
+        "fleurs-en-1677": 140.4474,
+        "fleurs-en-1747": 80.7399,
+        "fleurs-en-1958": 148.0216,
+        "fleurs-en-1682": 343.9734
+      },
+      "realtime": 44.23952524886314,
+      "median_ms": 163.0007,
+      "peak_rss_mib": null,
+      "median_load_ms": 756.561,
+      "edits": 25,
+      "edits_by_run": [
+        25,
+        25,
+        25
+      ],
+      "wer_percent": 17.857142857142858,
+      "wer_percent_by_run": [
+        17.857142857142858,
+        17.857142857142858,
+        17.857142857142858
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron-hex",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 4791.0943,
+      "median_round_ms": 4633.7086,
+      "round_ms": [
+        4632.0554999999995,
+        4633.7086,
+        5403.1774000000005
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 727.5707,
+        "fleurs-en-1738": 705.6786,
+        "fleurs-en-1897": 640.2909,
+        "fleurs-en-1677": 542.4688,
+        "fleurs-en-1747": 373.14,
+        "fleurs-en-1958": 516.5861,
+        "fleurs-en-1682": 1285.3592
+      },
+      "realtime": 11.680003877193569,
+      "median_ms": 640.2909,
+      "peak_rss_mib": null,
+      "median_load_ms": 441.7538,
+      "edits": 20,
+      "edits_by_run": [
+        20,
+        20,
+        20
+      ],
+      "wer_percent": 14.285714285714286,
+      "wer_percent_by_run": [
+        14.285714285714286,
+        14.285714285714286,
+        14.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-parakeet-110m",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1044.3618,
+      "median_round_ms": 1107.6671999999999,
+      "round_ms": [
+        945.335,
+        1427.7256,
+        1107.6671999999999
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 145.7368,
+        "fleurs-en-1738": 132.1443,
+        "fleurs-en-1897": 123.0482,
+        "fleurs-en-1677": 106.0453,
+        "fleurs-en-1747": 80.5518,
+        "fleurs-en-1958": 137.4646,
+        "fleurs-en-1682": 319.3708
+      },
+      "realtime": 53.58296329873422,
+      "median_ms": 132.1443,
+      "peak_rss_mib": null,
+      "median_load_ms": 269.1651,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-parakeet-unified",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 4264.7801,
+      "median_round_ms": 4064.4855,
+      "round_ms": [
+        4801.1982,
+        4064.4855,
+        4022.9207
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 775.3118,
+        "fleurs-en-1738": 601.2692,
+        "fleurs-en-1897": 515.9435,
+        "fleurs-en-1677": 406.9077,
+        "fleurs-en-1747": 237.1679,
+        "fleurs-en-1958": 488.5916,
+        "fleurs-en-1682": 1239.5884
+      },
+      "realtime": 13.121426823390026,
+      "median_ms": 515.9435,
+      "peak_rss_mib": null,
+      "median_load_ms": 543.19,
+      "edits": 12,
+      "edits_by_run": [
+        12,
+        12,
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571,
+        8.571428571428571,
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-phonon-2.5",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1861.2311,
+      "median_round_ms": 1932.2241,
+      "round_ms": [
+        2166.2744000000002,
+        1766.4474,
+        1932.2241
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 276.7736,
+        "fleurs-en-1738": 267.4234,
+        "fleurs-en-1897": 251.9484,
+        "fleurs-en-1677": 217.9953,
+        "fleurs-en-1747": 133.7315,
+        "fleurs-en-1958": 229.5646,
+        "fleurs-en-1682": 483.7943
+      },
+      "realtime": 30.066121289290727,
+      "median_ms": 251.9484,
+      "peak_rss_mib": null,
+      "median_load_ms": 1623.8477,
+      "edits": 19,
+      "edits_by_run": [
+        19,
+        19,
+        19
+      ],
+      "wer_percent": 13.571428571428571,
+      "wer_percent_by_run": [
+        13.571428571428571,
+        13.571428571428571,
+        13.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-tinyasr",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 8080.339300000001,
+      "median_round_ms": 8078.4537,
+      "round_ms": [
+        8230.5205,
+        8078.4537,
+        8018.314399999999
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 972.8387,
+        "fleurs-en-1738": 926.5268,
+        "fleurs-en-1897": 801.7813,
+        "fleurs-en-1677": 626.4631,
+        "fleurs-en-1747": 312.0189,
+        "fleurs-en-1958": 906.614,
+        "fleurs-en-1682": 3534.0965
+      },
+      "realtime": 6.925451756710266,
+      "median_ms": 906.614,
+      "peak_rss_mib": null,
+      "median_load_ms": 432.6085,
+      "edits": 13,
+      "edits_by_run": [
+        13,
+        13,
+        13
+      ],
+      "wer_percent": 9.285714285714286,
+      "wer_percent_by_run": [
+        9.285714285714286,
+        9.285714285714286,
+        9.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-110m",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1010.8,
+      "median_round_ms": 1006.7,
+      "round_ms": [
+        1256.2,
+        919.9,
+        1006.7
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 166.6,
+        "fleurs-en-1738": 147.9,
+        "fleurs-en-1897": 124.3,
+        "fleurs-en-1677": 100.9,
+        "fleurs-en-1747": 59.8,
+        "fleurs-en-1958": 124.0,
+        "fleurs-en-1682": 287.3
+      },
+      "realtime": 55.362089434111596,
+      "median_ms": 124.3,
+      "peak_rss_mib": 272.03515625,
+      "median_load_ms": 55.5,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-cohere-nano-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 3489.9,
+      "median_round_ms": 3568.7,
+      "round_ms": [
+        3568.7,
+        3584.3,
+        2950.8
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 563.9,
+        "fleurs-en-1738": 501.9,
+        "fleurs-en-1897": 473.4,
+        "fleurs-en-1677": 371.6,
+        "fleurs-en-1747": 233.6,
+        "fleurs-en-1958": 414.9,
+        "fleurs-en-1682": 930.6
+      },
+      "realtime": 16.034843405255163,
+      "median_ms": 473.4,
+      "peak_rss_mib": 647.9453125,
+      "median_load_ms": 58.1,
+      "edits": 11,
+      "edits_by_run": [
+        11,
+        11,
+        11
+      ],
+      "wer_percent": 7.857142857142857,
+      "wer_percent_by_run": [
+        7.857142857142857,
+        7.857142857142857,
+        7.857142857142857
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-nemotron-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 4379.7,
+      "median_round_ms": 4349.2,
+      "round_ms": [
+        4204.2,
+        4349.2,
+        5361.2
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 631.3,
+        "fleurs-en-1738": 605.1,
+        "fleurs-en-1897": 507.0,
+        "fleurs-en-1677": 439.4,
+        "fleurs-en-1747": 277.4,
+        "fleurs-en-1958": 565.1,
+        "fleurs-en-1682": 1354.4
+      },
+      "realtime": 12.777130853711443,
+      "median_ms": 565.1,
+      "peak_rss_mib": 1199.390625,
+      "median_load_ms": 238.2,
+      "edits": 22,
+      "edits_by_run": [
+        22,
+        22,
+        22
+      ],
+      "wer_percent": 15.714285714285714,
+      "wer_percent_by_run": [
+        15.714285714285714,
+        15.714285714285714,
+        15.714285714285714
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-unified",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 4214.0,
+      "median_round_ms": 4225.2,
+      "round_ms": [
+        4225.2,
+        4050.0,
+        4921.1
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 590.8,
+        "fleurs-en-1738": 645.3,
+        "fleurs-en-1897": 517.7,
+        "fleurs-en-1677": 437.8,
+        "fleurs-en-1747": 251.3,
+        "fleurs-en-1958": 465.5,
+        "fleurs-en-1682": 1305.6
+      },
+      "realtime": 13.279544375889891,
+      "median_ms": 517.7,
+      "peak_rss_mib": 1118.4609375,
+      "median_load_ms": 206.5,
+      "edits": 12,
+      "edits_by_run": [
+        12,
+        12,
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571,
+        8.571428571428571,
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    }
+  ]
+}

@@ -70,6 +70,10 @@ object CaptionLanguages {
                     capabilities.languages)
             }
         }
+        CaptionEngineChoice.PARAKEET -> CaptionLanguageChoices(
+            SpeechProfile.PARAKEET_110M.capabilities.sourceLanguages,
+            UiMessage(UiR.string.speech_parakeet_note, CaptionEngineChoice.PARAKEET.explanation),
+            SpeechProfile.PARAKEET_110M.capabilities.languages)
         CaptionEngineChoice.PHONON -> when (model.id) {
             SpeechProfile.PHONON_2.id -> CaptionLanguageChoices(setOf("en"), UiMessage(UiR.string.model_phonon_language_note,
                 "Phonon 2 · This model recognizes English only. No automatic language detection or override is needed."),

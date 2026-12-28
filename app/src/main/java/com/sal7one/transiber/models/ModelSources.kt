@@ -38,7 +38,12 @@ internal object ModelSources {
             CaptionEngineChoice.AUDAR -> " Arabic/English short utterance finals. CPU only; decoder and the matching BF16 audio encoder are both required. Phone performance unverified."
             CaptionEngineChoice.OWSM -> " Experimental 102M Arabic/English utterance finals. CPU only; Arabic accuracy was uneven in host smoke tests. No partials or phone speed claim."
             CaptionEngineChoice.COHERE -> " Arabic/English utterance finals; choose the spoken language explicitly. CPU or explicit ARM64 Vulkan; phone speed unverified."
-            CaptionEngineChoice.COHERE_V2 -> " Choose one of 14 spoken languages. Nano uses less memory. The Nemotron 3 option adds up to eight numbered speakers."
+            CaptionEngineChoice.PARAKEET -> " English speech on ARM64. Captions appear one phrase at a time. For offline import, select the original ${artifact.fileName} file."
+            CaptionEngineChoice.COHERE_V2 -> if (artifact.components != null) {
+                " Choose one of 14 spoken languages. The Nemotron 3 option adds up to eight numbered speakers."
+            } else {
+                " Choose one of 14 spoken languages. Nano Q4_K_M is the smaller download. For offline import, select the original ${artifact.fileName} file."
+            }
             CaptionEngineChoice.FUNASR_MLT -> " Multilingual utterance finals including Arabic/English, with ITN enabled. CPU or explicit ARM64 Vulkan; phone speed unverified."
             CaptionEngineChoice.VOXTRAL -> " No recognition language hint; a chosen source labels text for translation. Auto keeps the source unknown. Bounded windowed partials in this adapter; the native partial path reprocesses accumulated audio. CPU or explicit ARM64 Vulkan; phone speed and Arabic quant parity unverified."
             CaptionEngineChoice.TRANSCRIBEPSY -> " Released October 14, 2026. Eight European languages in short utterance windows; no partials or language hints. Translation uses a separate model."
@@ -52,8 +57,13 @@ internal object ModelSources {
             CaptionEngineChoice.VOSK -> " Streaming recognition in the model's fixed language."
             else -> error("Unsupported automatic speech source: ${artifact.id}")
         }
+        val install = when (artifact.engine) {
+            CaptionEngineChoice.TINYASR -> ""
+            CaptionEngineChoice.PARAKEET, CaptionEngineChoice.COHERE_V2 -> "Play downloads and installs automatically. FOSS uses offline import."
+            else -> packaging
+        }
         return ModelSource(artifact.id, artifact.label, artifact.publisherUrl, artifact.filesUrl,
-            "${if (artifact.engine == CaptionEngineChoice.TINYASR) "" else packaging}$guidance ${artifact.license}.", artifact.url.takeIf { artifact.components == null }, artifact.bytes.takeIf { artifact.components == null })
+            "$install$guidance ${artifact.license}.", artifact.url.takeIf { artifact.components == null }, artifact.bytes.takeIf { artifact.components == null })
     }
 
     // The legacy custom-folder adapter remains English→Arabic. Automatic packages for

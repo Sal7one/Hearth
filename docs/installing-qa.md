@@ -4,8 +4,9 @@
 Build 126 updates 0.30.5 and the 0.30.6 preview (build 125) in place.
 Android may block a downgrade to an earlier build.
 
-**Looking for TinyASR?** Android 0.31.0 (build 127) is awaiting signing with
-Hearth’s existing QA key. The stable 0.30.6 APK cannot load TinyASR presets.
+**Looking for the new presets?** [Android 0.32.0](releases/0.32.0.md) (build 128)
+includes Parakeet, Cohere Nano Q8 and TinyASR. An in-place update needs
+Hearth’s existing QA key. The stable 0.30.6 APK predates these presets.
 Keep your current installation so you can update it in place.
 
 Choose **Play ARM64 APK** for most recent phones, including the Galaxy S25 Ultra and

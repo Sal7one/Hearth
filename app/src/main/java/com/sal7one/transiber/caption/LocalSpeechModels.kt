@@ -2,6 +2,7 @@ package com.sal7one.transiber.caption
 
 import com.sal7one.common_jni.model.ModelIntegrity
 import com.sal7one.common_jni.speech.*
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.models.SpeechComponentPackage
 import org.json.JSONObject
@@ -17,6 +18,7 @@ internal val CaptionEngineChoice.speechBackend: SpeechBackend? get() = when (thi
     CaptionEngineChoice.QWEN -> SpeechBackend.QWEN3_ASR
     CaptionEngineChoice.OMNILINGUAL -> SpeechBackend.OMNILINGUAL_CTC
     CaptionEngineChoice.TINYASR -> SpeechBackend.TINYASR
+    CaptionEngineChoice.PARAKEET -> SpeechBackend.PARAKEET
     CaptionEngineChoice.PHONON -> SpeechBackend.PHONON
     CaptionEngineChoice.NEMOTRON -> SpeechBackend.NEMOTRON_3_5
     CaptionEngineChoice.TRANSCRIBEPSY -> SpeechBackend.TRANSCRIBEPSY
@@ -33,6 +35,7 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.QWEN3_ASR -> CaptionEngineChoice.QWEN
     SpeechBackend.OMNILINGUAL_CTC -> CaptionEngineChoice.OMNILINGUAL
     SpeechBackend.TINYASR -> CaptionEngineChoice.TINYASR
+    SpeechBackend.PARAKEET -> CaptionEngineChoice.PARAKEET
     SpeechBackend.PHONON -> CaptionEngineChoice.PHONON
     SpeechBackend.NEMOTRON_3_5 -> CaptionEngineChoice.NEMOTRON
     SpeechBackend.TRANSCRIBEPSY -> CaptionEngineChoice.TRANSCRIBEPSY
@@ -44,6 +47,8 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.OWSM -> CaptionEngineChoice.OWSM
 }
 internal val SpeechProfile.label: String get() = when (this) {
+    SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
+    SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8 -> checkNotNull(GgufSpeechCatalog.find(id)).label
     SpeechProfile.COHERE_ARABIC_07_2026 -> "Cohere Transcribe Arabic · Q4_K_M"
     SpeechProfile.COHERE_TRANSCRIBE_2 -> "Cohere Transcribe 2 · 2B · Q4_K_M"
     SpeechProfile.COHERE_NEMOTRON_SPEAKERS -> "Cohere Nano + NVIDIA Nemotron 3 · 8 speakers"

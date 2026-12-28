@@ -1,5 +1,6 @@
 package com.sal7one.transiber.benchmark
 
+import com.sal7one.transiber.createTestSymlink
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -114,7 +115,7 @@ class BenchmarkCustomAudioStoreTest {
         val outside = File.createTempFile("benchmark-outside", ".wav")
         try {
             outside.writeText("keep me")
-            Files.createSymbolicLink(File(folder, "custom.wav").toPath(), outside.toPath())
+            createTestSymlink(File(folder, "custom.wav"), outside)
             rejects { store.load() }
             rejects { store.save(clip(), "speech.wav") }
             assertEquals("keep me", outside.readText())

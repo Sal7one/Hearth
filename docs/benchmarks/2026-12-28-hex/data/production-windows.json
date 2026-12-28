@@ -1,0 +1,549 @@
+{
+  "platform": "windows-x64",
+  "runner": "HearthBatch / DesktopBackendSpeechEngine / JNI",
+  "transcribe_revision": "e5570b1e4584eacfb075d245366dc22a940e0f6e",
+  "library_sha256": {
+    "hearth_parakeet.dll": "0d8dffc9ceb53fcbb0e5f6ff00898b1a1d5e496f43f7ee7047966dffa3ea4156",
+    "hearth_parakeet_vulkan.dll": "983380c6c8b6e133b50ed2794662e81af0c7861d896a91d41446cad31ac6f43d",
+    "hearth_desktop_backend_speech.dll": "80105d25e7c3e2393edfcb405aaa1373b3e42eb5f60914f6d570fcae90f8c1cf"
+  },
+  "threads": 4,
+  "language": "en",
+  "ggml_vk_visible_devices": null,
+  "normalization": "hearth",
+  "passes": 3,
+  "warmup": "fleurs-en-1994",
+  "results": {
+    "parakeet-110m": {
+      "weights_sha256": {
+        "parakeet-tdt_ctc-110m-Q8_0.gguf": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296"
+      },
+      "entry": "hearth_parakeet_file_backend_v1",
+      "cpu": {
+        "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a romance language it will be easier for you to learn Portuguese.",
+          "fleurs-en-1738": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also paid tribute to Luna.",
+          "fleurs-en-1958": "The city is in stark contracts to the rest of the country's cities because it's more of an Arabic flare than of an African",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life the large parchment document, it measures twenty nine free fourth inches by twenty four and half inches was rolled up for storage.",
+          "hjfk": "And so my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 14,
+          "wer_percent": 10.0,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 0,
+            "fleurs-en-1958": 4,
+            "fleurs-en-1682": 8
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 213.0413,
+          "first_clip_ms": 162.6051,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              139.708,
+              147.2258,
+              157.3506
+            ],
+            "fleurs-en-1738": [
+              127.089,
+              128.7164,
+              141.3076
+            ],
+            "fleurs-en-1897": [
+              114.881,
+              118.3077,
+              110.5524
+            ],
+            "fleurs-en-1677": [
+              108.8944,
+              89.6643,
+              96.6038
+            ],
+            "fleurs-en-1747": [
+              57.5926,
+              55.8321,
+              56.623
+            ],
+            "fleurs-en-1958": [
+              101.925,
+              105.7901,
+              105.5718
+            ],
+            "fleurs-en-1682": [
+              248.316,
+              250.0424,
+              249.7648
+            ],
+            "hjfk": [
+              172.589,
+              176.7456,
+              173.7697
+            ]
+          },
+          "fleurs_ms": 899.387,
+          "changed_transcripts": 0
+        }
+      },
+      "vulkan": {
+        "execution": "Parakeet TDT-CTC 110M / primary compute: vulkan / NVIDIA GeForce RTX 5070 / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a romance language it will be easier for you to learn Portuguese.",
+          "fleurs-en-1738": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also paid tribute to Luna.",
+          "fleurs-en-1958": "The city is in stark contracts to the rest of the country's cities because it's more of an Arabic flare than of an African",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life the large parchment document, it measures twenty nine free fourth inches by twenty four and half inches was rolled up for storage.",
+          "hjfk": "And so my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 14,
+          "wer_percent": 10.0,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 0,
+            "fleurs-en-1958": 4,
+            "fleurs-en-1682": 8
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 772.7454,
+          "first_clip_ms": 68.1457,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              37.836,
+              42.6463,
+              40.8467
+            ],
+            "fleurs-en-1738": [
+              37.3232,
+              39.7242,
+              37.5695
+            ],
+            "fleurs-en-1897": [
+              36.239,
+              37.8638,
+              38.7847
+            ],
+            "fleurs-en-1677": [
+              32.4963,
+              32.6042,
+              36.342
+            ],
+            "fleurs-en-1747": [
+              983.0215,
+              24.1559,
+              22.4938
+            ],
+            "fleurs-en-1958": [
+              41.2532,
+              35.2638,
+              41.5495
+            ],
+            "fleurs-en-1682": [
+              2077.7802,
+              68.2853,
+              69.8168
+            ],
+            "hjfk": [
+              63.9358,
+              47.3985,
+              46.1221
+            ]
+          },
+          "fleurs_ms": 284.11,
+          "changed_transcripts": 0
+        }
+      },
+      "identical_transcripts": true
+    },
+    "parakeet-unified": {
+      "weights_sha256": {
+        "parakeet-unified-en-0.6b-Q8_0.gguf": "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795"
+      },
+      "entry": "hearth_parakeet_file_backend_v1",
+      "cpu": {
+        "execution": "Parakeet Unified English 0.6B / primary compute: cpu / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese",
+          "fleurs-en-1738": "It also attacked anything that entered the water, even a giant dinosaur such as T. Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also pay tribute to Luna",
+          "fleurs-en-1958": "The city is in stark contrast to the rest of the country's cities because it's more of an Arabic flair than of an African.",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life the large parchment document, it measures twenty nine three fourth inches by twenty four half inches was rolled up for storage.",
+          "hjfk": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 12,
+          "wer_percent": 8.571428571428571,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 1,
+            "fleurs-en-1958": 2,
+            "fleurs-en-1682": 7
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 364.4164,
+          "first_clip_ms": 1034.8057,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              568.1619,
+              693.2137,
+              572.027
+            ],
+            "fleurs-en-1738": [
+              543.6596,
+              563.6268,
+              531.7978
+            ],
+            "fleurs-en-1897": [
+              519.6373,
+              455.2569,
+              466.1151
+            ],
+            "fleurs-en-1677": [
+              406.3293,
+              399.2319,
+              372.6333
+            ],
+            "fleurs-en-1747": [
+              265.3444,
+              252.6177,
+              234.2861
+            ],
+            "fleurs-en-1958": [
+              467.63,
+              456.9693,
+              446.7757
+            ],
+            "fleurs-en-1682": [
+              1033.6612,
+              1033.2442,
+              1078.9508
+            ],
+            "hjfk": [
+              768.796,
+              701.4784,
+              799.8999
+            ]
+          },
+          "fleurs_ms": 3724.282,
+          "changed_transcripts": 0
+        }
+      },
+      "vulkan": {
+        "execution": "Parakeet Unified English 0.6B / primary compute: vulkan / NVIDIA GeForce RTX 5070 / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese",
+          "fleurs-en-1738": "It also attacked anything that entered the water, even a giant dinosaur such as T. Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also pay tribute to Luna",
+          "fleurs-en-1958": "The city is in stark contrast to the rest of the country's cities because it's more of an Arabic flair than of an African.",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life the large parchment document, it measures twenty nine three fourth inches by twenty four half inches was rolled up for storage.",
+          "hjfk": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 12,
+          "wer_percent": 8.571428571428571,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 1,
+            "fleurs-en-1958": 2,
+            "fleurs-en-1682": 7
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 959.7221,
+          "first_clip_ms": 87.2251,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              68.5438,
+              66.9032,
+              67.3594
+            ],
+            "fleurs-en-1738": [
+              69.8481,
+              66.7126,
+              72.3108
+            ],
+            "fleurs-en-1897": [
+              59.9321,
+              61.2648,
+              62.6287
+            ],
+            "fleurs-en-1677": [
+              55.0384,
+              58.1383,
+              55.0819
+            ],
+            "fleurs-en-1747": [
+              33.945,
+              41.3756,
+              35.0432
+            ],
+            "fleurs-en-1958": [
+              59.1855,
+              63.1104,
+              70.228
+            ],
+            "fleurs-en-1682": [
+              1737.7935,
+              103.1948,
+              111.124
+            ],
+            "hjfk": [
+              77.6986,
+              75.3538,
+              79.0216
+            ]
+          },
+          "fleurs_ms": 462.832,
+          "changed_transcripts": 0
+        }
+      },
+      "identical_transcripts": true
+    },
+    "cohere-nano-q8": {
+      "weights_sha256": {
+        "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89"
+      },
+      "entry": "hearth_cohere_v2_file_backend_v1",
+      "cpu": {
+        "execution": "Cohere Transcribe 2 Nano / primary compute: cpu / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "fleurs-en-1738": "It also attacked anything that entered the water; even a giant dinosaur such as T-Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also pay tribute to Luna.",
+          "fleurs-en-1958": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document, it measures 29 3 fourth inches by 24 and a half inches, was rolled up for storage.",
+          "hjfk": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 11,
+          "wer_percent": 7.857142857142857,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 1,
+            "fleurs-en-1958": 1,
+            "fleurs-en-1682": 7
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 200.3947,
+          "first_clip_ms": 436.0462,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              377.176,
+              373.5599,
+              405.0081
+            ],
+            "fleurs-en-1738": [
+              368.348,
+              332.9302,
+              368.3268
+            ],
+            "fleurs-en-1897": [
+              306.7147,
+              300.1612,
+              303.6167
+            ],
+            "fleurs-en-1677": [
+              254.5488,
+              316.9854,
+              247.6538
+            ],
+            "fleurs-en-1747": [
+              164.7058,
+              166.2555,
+              222.8576
+            ],
+            "fleurs-en-1958": [
+              315.0497,
+              318.0119,
+              328.1077
+            ],
+            "fleurs-en-1682": [
+              699.8629,
+              670.5179,
+              684.4105
+            ],
+            "hjfk": [
+              420.715,
+              495.5681,
+              487.4038
+            ]
+          },
+          "fleurs_ms": 2472.346,
+          "changed_transcripts": 0
+        }
+      },
+      "vulkan": {
+        "execution": "Cohere Transcribe 2 Nano / primary compute: vulkan / NVIDIA GeForce RTX 5070 / utterance finals",
+        "transcripts": {
+          "fleurs-en-1994": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "fleurs-en-1738": "It also attacked anything that entered the water; even a giant dinosaur such as T-Rex would be no match for it.",
+          "fleurs-en-1897": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "fleurs-en-1677": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "fleurs-en-1747": "Fellow wrestlers also pay tribute to Luna.",
+          "fleurs-en-1958": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "fleurs-en-1682": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document, it measures 29 3 fourth inches by 24 and a half inches, was rolled up for storage.",
+          "hjfk": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+        },
+        "fleurs": {
+          "reference_words": 140,
+          "edits": 11,
+          "wer_percent": 7.857142857142857,
+          "edits_by_clip": {
+            "fleurs-en-1994": 0,
+            "fleurs-en-1738": 0,
+            "fleurs-en-1897": 0,
+            "fleurs-en-1677": 2,
+            "fleurs-en-1747": 1,
+            "fleurs-en-1958": 1,
+            "fleurs-en-1682": 7
+          },
+          "hex_normalized_differences": []
+        },
+        "jfk": {
+          "reference_words": 22,
+          "edits": 0,
+          "wer_percent": 0.0,
+          "edits_by_clip": {
+            "hjfk": 0
+          },
+          "hex_normalized_differences": []
+        },
+        "timing": {
+          "open_ms": 631.5546,
+          "first_clip_ms": 115.7434,
+          "clip_ms": {
+            "fleurs-en-1994": [
+              78.2237,
+              97.7624,
+              90.587
+            ],
+            "fleurs-en-1738": [
+              964.3739,
+              94.4204,
+              85.8196
+            ],
+            "fleurs-en-1897": [
+              88.2485,
+              81.572,
+              83.0916
+            ],
+            "fleurs-en-1677": [
+              77.3755,
+              72.7478,
+              75.4539
+            ],
+            "fleurs-en-1747": [
+              51.3272,
+              48.9426,
+              48.8699
+            ],
+            "fleurs-en-1958": [
+              79.2239,
+              82.8706,
+              82.6327
+            ],
+            "fleurs-en-1682": [
+              148.4921,
+              142.7169,
+              143.4614
+            ],
+            "hjfk": [
+              103.158,
+              110.0912,
+              115.992
+            ]
+          },
+          "fleurs_ms": 618.59,
+          "changed_transcripts": 0
+        }
+      },
+      "identical_transcripts": true
+    }
+  }
+}

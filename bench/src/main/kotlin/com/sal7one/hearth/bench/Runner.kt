@@ -90,6 +90,7 @@ class Runner(private val context: Context, private val store: ModelStore, privat
                     .put("tokenizer", paths["tokenizer"]?.path ?: tokenDirs.singleOrNull().orEmpty())
             }
             Kind.WHISPER -> job.put("kind", "whisper").put("language", model.language)
+                .put("modelSha256", model.files.single().sha256)
                 .put("library", if (suffix.isEmpty()) "" else model.library + suffix + ".so")
                 // The matrix build reuses the dot-product plugin source, and so its entry point.
                 .put("symbol", if (variant.gpu) "hearth_whisper_vulkan_api_v1" else "hearth_whisper_dotprod_api_v1")

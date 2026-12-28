@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sal7one.common_jni.speech.SpeechProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -19,12 +20,21 @@ internal data class SpeechTuning(val maxUtteranceMs: Int, val silenceMs: Int) {
     fun matches(other: SpeechTuning) = maxUtteranceMs == other.maxUtteranceMs && silenceMs == other.silenceMs
     val isStandard get() = matches(STANDARD)
     val preset: SpeechTuning? get() = PRESETS.firstOrNull { matches(it) }
+    fun presetFor(profile: SpeechProfile): SpeechTuning? =
+        preset ?: PATIENT.takeIf { offersPatient(profile) && matches(it) }
 
     companion object {
         val STANDARD = SpeechTuning(4000, 600)
+        val PATIENT = SpeechTuning(12_000, 600)
         val RESPONSIVE = SpeechTuning(2000, 400)
         val EAGER = SpeechTuning(1200, 320)
         val PRESETS = listOf(STANDARD, RESPONSIVE, EAGER)
+
+        fun offersPatient(profile: SpeechProfile): Boolean = when (profile) {
+            SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8 -> true
+            else -> false
+        }
 
         /** Same bounds as SpeechOptions.validate; rejects anything the runtime would refuse. */
         fun isValid(maxUtteranceMs: Int, silenceMs: Int): Boolean =

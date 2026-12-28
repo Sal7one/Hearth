@@ -1,6 +1,7 @@
 package com.sal7one.transiber.benchmark
 
 import com.sal7one.common_jni.translation.TranslationCatalog
+import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.translation.MarianPackage
 import com.sal7one.transiber.translation.MarianCascade
@@ -18,13 +19,17 @@ internal data class BenchmarkPresetPlan(
 )
 
 internal object BenchmarkPresets {
-    fun forPair(source: String, target: String): List<BenchmarkPresetPlan> =
+    fun forPair(source: String, target: String, supportsArm64Speech: Boolean = false): List<BenchmarkPresetPlan> =
         BenchmarkPreset.entries.map { preset ->
-            BenchmarkPresetPlan(preset, speech(preset, source), translation(preset, source, target))
+            BenchmarkPresetPlan(preset, speech(preset, source, supportsArm64Speech), translation(preset, source, target))
         }
 
-    private fun speech(preset: BenchmarkPreset, source: String): SuggestedModel? {
-        val ids = when (preset) {
+    private fun speech(preset: BenchmarkPreset, source: String, supportsArm64Speech: Boolean): SuggestedModel? {
+        val ids = if (source == "en" && supportsArm64Speech) listOf(when (preset) {
+            BenchmarkPreset.SPEED -> SpeechProfile.PARAKEET_110M.id
+            BenchmarkPreset.BALANCED -> SpeechProfile.TINYASR_EN_ES_IT_PT.id
+            BenchmarkPreset.QUALITY -> SpeechProfile.PARAKEET_UNIFIED_EN.id
+        }) else when (preset) {
             BenchmarkPreset.SPEED -> when (source) {
                 "en" -> listOf("moonshine-tiny-en-v2", "nemotron-3.5-asr-0.6b")
                 else -> listOf("phonon-2.5", "omnilingual-ctc-300m-v2-int8", "nemotron-3.5-asr-0.6b")

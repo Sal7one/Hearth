@@ -1,0 +1,550 @@
+{
+  "group": "android",
+  "suite": "fleurs",
+  "normalization": "hearth",
+  "clips": 7,
+  "reference_words": 140,
+  "audio_ms": 55960.0,
+  "results": [
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-110",
+      "runs": 6,
+      "warmup_clips": 0,
+      "total_ms": 3205.85,
+      "median_round_ms": 3208.8999999999996,
+      "round_ms": [
+        2914.6,
+        3150.8,
+        3178.5,
+        3239.2999999999997,
+        3287.9,
+        3279.9
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 480.4,
+        "fleurs-en-1738": 462.15,
+        "fleurs-en-1897": 404.1,
+        "fleurs-en-1677": 350.0,
+        "fleurs-en-1747": 208.75,
+        "fleurs-en-1958": 384.6,
+        "fleurs-en-1682": 915.85
+      },
+      "realtime": 17.455589001356895,
+      "median_ms": 404.1,
+      "peak_rss_mib": 308.98046875,
+      "median_load_ms": 48.400000000000006,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-nano4",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 7288.5,
+      "median_round_ms": 7288.5,
+      "round_ms": [
+        7288.5
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 1095.0,
+        "fleurs-en-1738": 1096.8,
+        "fleurs-en-1897": 949.3,
+        "fleurs-en-1677": 819.6,
+        "fleurs-en-1747": 477.8,
+        "fleurs-en-1958": 923.2,
+        "fleurs-en-1682": 1926.8
+      },
+      "realtime": 7.677848665706249,
+      "median_ms": 949.3,
+      "peak_rss_mib": 355.125,
+      "median_load_ms": 51.5,
+      "edits": 19,
+      "edits_by_run": [
+        19
+      ],
+      "wer_percent": 13.571428571428571,
+      "wer_percent_by_run": [
+        13.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-nano8",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 5966.3,
+      "median_round_ms": 5966.3,
+      "round_ms": [
+        5966.3
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 909.7,
+        "fleurs-en-1738": 902.9,
+        "fleurs-en-1897": 772.6,
+        "fleurs-en-1677": 666.3,
+        "fleurs-en-1747": 400.4,
+        "fleurs-en-1958": 770.3,
+        "fleurs-en-1682": 1544.1
+      },
+      "realtime": 9.37934733419372,
+      "median_ms": 772.6,
+      "peak_rss_mib": 539.42578125,
+      "median_load_ms": 52.0,
+      "edits": 19,
+      "edits_by_run": [
+        19
+      ],
+      "wer_percent": 13.571428571428571,
+      "wer_percent_by_run": [
+        13.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-nemo",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 19895.8,
+      "median_round_ms": 19895.8,
+      "round_ms": [
+        19895.8
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 3114.0,
+        "fleurs-en-1738": 3038.4,
+        "fleurs-en-1897": 2490.2,
+        "fleurs-en-1677": 2155.3,
+        "fleurs-en-1747": 1242.8,
+        "fleurs-en-1958": 2335.4,
+        "fleurs-en-1682": 5519.7
+      },
+      "realtime": 2.812653926959459,
+      "median_ms": 2490.2,
+      "peak_rss_mib": 936.53515625,
+      "median_load_ms": 56.0,
+      "edits": 31,
+      "edits_by_run": [
+        31
+      ],
+      "wer_percent": 22.142857142857142,
+      "wer_percent_by_run": [
+        22.142857142857142
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-nemo-hex",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 18224.899999999998,
+      "median_round_ms": 18224.899999999998,
+      "round_ms": [
+        18224.899999999998
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 2988.7,
+        "fleurs-en-1738": 2712.4,
+        "fleurs-en-1897": 2277.2,
+        "fleurs-en-1677": 1912.9,
+        "fleurs-en-1747": 1160.6,
+        "fleurs-en-1958": 2154.2,
+        "fleurs-en-1682": 5018.9
+      },
+      "realtime": 3.0705243924520853,
+      "median_ms": 2277.2,
+      "peak_rss_mib": 1228.6640625,
+      "median_load_ms": 298.4,
+      "edits": 20,
+      "edits_by_run": [
+        20
+      ],
+      "wer_percent": 14.285714285714286,
+      "wer_percent_by_run": [
+        14.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-phonon",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 3712.7,
+      "median_round_ms": 3712.7,
+      "round_ms": [
+        3712.7
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 555.8,
+        "fleurs-en-1738": 546.0,
+        "fleurs-en-1897": 447.8,
+        "fleurs-en-1677": 401.8,
+        "fleurs-en-1747": 235.4,
+        "fleurs-en-1958": 451.1,
+        "fleurs-en-1682": 1074.8
+      },
+      "realtime": 15.072588682091201,
+      "median_ms": 451.1,
+      "peak_rss_mib": 746.7734375,
+      "median_load_ms": 2255.7,
+      "edits": 23,
+      "edits_by_run": [
+        23
+      ],
+      "wer_percent": 16.428571428571427,
+      "wer_percent_by_run": [
+        16.428571428571427
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-small",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 117036.7,
+      "median_round_ms": 117036.7,
+      "round_ms": [
+        117036.7
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 16658.6,
+        "fleurs-en-1738": 16780.5,
+        "fleurs-en-1897": 16711.7,
+        "fleurs-en-1677": 16607.8,
+        "fleurs-en-1747": 16464.4,
+        "fleurs-en-1958": 16794.0,
+        "fleurs-en-1682": 17019.7
+      },
+      "realtime": 0.47814061743025904,
+      "median_ms": 16711.7,
+      "peak_rss_mib": 351.51171875,
+      "median_load_ms": 244.2,
+      "edits": 15,
+      "edits_by_run": [
+        15
+      ],
+      "wer_percent": 10.714285714285714,
+      "wer_percent_by_run": [
+        10.714285714285714
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-tiny",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 13167.7,
+      "median_round_ms": 13167.7,
+      "round_ms": [
+        13167.7
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 1854.0,
+        "fleurs-en-1738": 1876.5,
+        "fleurs-en-1897": 1868.0,
+        "fleurs-en-1677": 1871.4,
+        "fleurs-en-1747": 1829.6,
+        "fleurs-en-1958": 1906.0,
+        "fleurs-en-1682": 1962.2
+      },
+      "realtime": 4.249793054215998,
+      "median_ms": 1871.4,
+      "peak_rss_mib": 109.1015625,
+      "median_load_ms": 70.3,
+      "edits": 22,
+      "edits_by_run": [
+        22
+      ],
+      "wer_percent": 15.714285714285714,
+      "wer_percent_by_run": [
+        15.714285714285714
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-tinyasr",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 12804.3,
+      "median_round_ms": 12804.3,
+      "round_ms": [
+        12804.3
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 1519.6,
+        "fleurs-en-1738": 1446.6,
+        "fleurs-en-1897": 1242.1,
+        "fleurs-en-1677": 974.1,
+        "fleurs-en-1747": 484.6,
+        "fleurs-en-1958": 1437.1,
+        "fleurs-en-1682": 5700.2
+      },
+      "realtime": 4.370406816460096,
+      "median_ms": 1437.1,
+      "peak_rss_mib": 112.9921875,
+      "median_load_ms": 409.0,
+      "edits": 13,
+      "edits_by_run": [
+        13
+      ],
+      "wer_percent": 9.285714285714286,
+      "wer_percent_by_run": [
+        9.285714285714286
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hearth-unified",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 16431.7,
+      "median_round_ms": 16431.7,
+      "round_ms": [
+        16431.7
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 2503.5,
+        "fleurs-en-1738": 2412.9,
+        "fleurs-en-1897": 2084.4,
+        "fleurs-en-1677": 1759.6,
+        "fleurs-en-1747": 1052.5,
+        "fleurs-en-1958": 1970.4,
+        "fleurs-en-1682": 4648.4
+      },
+      "realtime": 3.405612322522928,
+      "median_ms": 2084.4,
+      "peak_rss_mib": 1148.7578125,
+      "median_load_ms": 245.1,
+      "edits": 12,
+      "edits_by_run": [
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hex-110",
+      "runs": 6,
+      "warmup_clips": 0,
+      "total_ms": 3249.55,
+      "median_round_ms": 3249.55,
+      "round_ms": [
+        3199.7000000000003,
+        3245.1,
+        3254.0,
+        3222.1,
+        3270.6,
+        3290.1
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 492.15,
+        "fleurs-en-1738": 471.20000000000005,
+        "fleurs-en-1897": 409.55,
+        "fleurs-en-1677": 350.5,
+        "fleurs-en-1747": 212.35,
+        "fleurs-en-1958": 390.29999999999995,
+        "fleurs-en-1682": 923.5
+      },
+      "realtime": 17.220845963287225,
+      "median_ms": 409.55,
+      "peak_rss_mib": 306.953125,
+      "median_load_ms": 51.0,
+      "edits": 14,
+      "edits_by_run": [
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "wer_percent": 10.0,
+      "wer_percent_by_run": [
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hex-nemo",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 17874.5,
+      "median_round_ms": 17874.5,
+      "round_ms": [
+        17874.5
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 2702.1,
+        "fleurs-en-1738": 2654.5,
+        "fleurs-en-1897": 2275.3,
+        "fleurs-en-1677": 1904.6,
+        "fleurs-en-1747": 1158.0,
+        "fleurs-en-1958": 2151.5,
+        "fleurs-en-1682": 5028.5
+      },
+      "realtime": 3.1307169431312762,
+      "median_ms": 2275.3,
+      "peak_rss_mib": 1228.62109375,
+      "median_load_ms": 296.8,
+      "edits": 22,
+      "edits_by_run": [
+        22
+      ],
+      "wer_percent": 15.714285714285714,
+      "wer_percent_by_run": [
+        15.714285714285714
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hex-small",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 44179.9,
+      "median_round_ms": 44179.9,
+      "round_ms": [
+        44179.9
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 7265.0,
+        "fleurs-en-1738": 7286.8,
+        "fleurs-en-1897": 3514.3,
+        "fleurs-en-1677": 3499.6,
+        "fleurs-en-1747": 2584.0,
+        "fleurs-en-1958": 3782.5,
+        "fleurs-en-1682": 16247.7
+      },
+      "realtime": 1.2666393540954144,
+      "median_ms": 3782.5,
+      "peak_rss_mib": 459.09375,
+      "median_load_ms": 373.2,
+      "edits": 15,
+      "edits_by_run": [
+        15
+      ],
+      "wer_percent": 10.714285714285714,
+      "wer_percent_by_run": [
+        10.714285714285714
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hex-tiny",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 4627.5,
+      "median_round_ms": 4627.5,
+      "round_ms": [
+        4627.5
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 789.5,
+        "fleurs-en-1738": 799.8,
+        "fleurs-en-1897": 838.4,
+        "fleurs-en-1677": 412.9,
+        "fleurs-en-1747": 266.6,
+        "fleurs-en-1958": 384.8,
+        "fleurs-en-1682": 1135.5
+      },
+      "realtime": 12.092922744462452,
+      "median_ms": 789.5,
+      "peak_rss_mib": 160.37890625,
+      "median_load_ms": 68.8,
+      "edits": 124,
+      "edits_by_run": [
+        124
+      ],
+      "wer_percent": 88.57142857142857,
+      "wer_percent_by_run": [
+        88.57142857142857
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Samsung SM-S908E",
+      "engine": "hex-unified",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 16459.5,
+      "median_round_ms": 16459.5,
+      "round_ms": [
+        16459.5
+      ],
+      "clip_median_ms": {
+        "fleurs-en-1994": 2507.6,
+        "fleurs-en-1738": 2418.7,
+        "fleurs-en-1897": 2090.5,
+        "fleurs-en-1677": 1761.8,
+        "fleurs-en-1747": 1056.7,
+        "fleurs-en-1958": 1970.2,
+        "fleurs-en-1682": 4654.0
+      },
+      "realtime": 3.3998602630699595,
+      "median_ms": 2090.5,
+      "peak_rss_mib": 1147.40625,
+      "median_load_ms": 246.2,
+      "edits": 12,
+      "edits_by_run": [
+        12
+      ],
+      "wer_percent": 8.571428571428571,
+      "wer_percent_by_run": [
+        8.571428571428571
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    }
+  ]
+}

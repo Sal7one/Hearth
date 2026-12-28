@@ -1,5 +1,7 @@
 package com.sal7one.hearth.bench
 
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
+import com.sal7one.transiber.models.SpeechDownloads
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +22,12 @@ class BenchTest {
         val sources = File("../app/src/main/java/com/sal7one/transiber/models").listFiles()!!.filter { it.name.endsWith("Downloads.kt") || it.name == "SpeechComponents.kt" }
             .joinToString("\n") { it.readText() } + File("../docs/models/tinyasr.json").readText()
         Models.all.filter { it.kind != Kind.TRANSLATION }.flatMap { it.files }.forEach {
+            val source = GgufSpeechCatalog.all.singleOrNull { entry -> entry.sha256 == it.sha256 }
+            if (source != null) {
+                val app = checkNotNull(SpeechDownloads.find(source.id))
+                assertEquals(ModelFile("model", app.fileName, app.url, app.bytes, app.sha256), it)
+                return@forEach
+            }
             if (it.role == "archive") {
                 assertTrue(it.name, it.sha256 in sources && "${it.bytes}" in sources)
                 assertTrue(it.url, it.url.startsWith("https://"))
@@ -47,6 +55,22 @@ class BenchTest {
             assertTrue(tiny.plan(newPhone).all { it.variant == Variant.BASELINE })
             assertEquals(listOf(4, 2), tiny.planFor(RunMode.QUICK, newPhone, 8).map { it.threads })
         }
+    }
+
+    @Test fun parakeetSweepsOnlyThreadsAndCohereQuantizationsHaveDistinctPins() {
+        for (id in listOf("parakeet-tdt-ctc-110m", "parakeet-unified-en-0.6b")) {
+            val entry = model(id)
+            assertEquals("parakeet", entry.profile?.backend?.id)
+            assertEquals("libhearth_parakeet", entry.library)
+            assertEquals(listOf(4, 2, 3, 6, 8).map { Config(Variant.BASELINE, it) }, entry.plan(newPhone, 8))
+            assertEquals(listOf(4, 2), entry.planFor(RunMode.QUICK, newPhone, 8).map { it.threads })
+        }
+        val four = model("cohere-transcribe-2.0-nano")
+        val eight = model("cohere-transcribe-2.0-nano-q8")
+        assertEquals(four.library, eight.library)
+        assertEquals(four.profile?.backend, eight.profile?.backend)
+        assertTrue(four.files.single().sha256 != eight.files.single().sha256)
+        assertTrue(four.bytes < eight.bytes)
     }
 
     @Test fun aPhoneOnlyRunsBuildsItsProcessorSupports() {

@@ -23,6 +23,10 @@ processing across seven clips on a Samsung SM-S908E.
 [Download all settings as CSV](../docs/benchmarks/2026-12-26-samsung-speech.csv) ·
 [Screenshot details](../docs/screenshots/README.md#hearth-bench-21)
 
+[Compare the new Android engines](../docs/benchmarks/2026-12-28-hex/data/production-android.md)
+on the same seven clips. The native runner measures how utterance length changes
+Parakeet's final text and how a shorter encoder window affects Whisper Small.
+
 ## A first run
 
 1. In **Models**, start with Cohere Transcribe 2 Nano (335 MB), or Moonshine Tiny EN (30 MB) for a small download. Bench verifies every package before use. Leave extra space for the expanded files. Once installed, local tests work offline.
@@ -31,25 +35,26 @@ processing across seven clips on a Samsung SM-S908E.
 
 | Mode | What runs |
 | --- | --- |
-| Quick | Standard and one CPU alternative when available. The ONNX engines compare four threads with two. Vosk has one configuration. |
+| Quick | Standard and one CPU alternative when available. Parakeet, TinyASR and ONNX engines compare four threads with two. Vosk has one configuration. |
 | CPU | All supported CPU builds and thread counts for the engine. |
 | Full | The CPU sweep plus experimental Vulkan or OpenCL where available. Driver failures can interrupt a test. |
 
 ## Engine coverage
 
-The 18 speech checkpoints below exercise 15 Android speech paths, counting the two
+The 22 speech checkpoints below exercise 16 Android speech paths, counting the two
 Cohere backends separately. [Choosing speech engines](../docs/benchmarks/2026-12-26-speech-engines.md)
 covers language fit and streaming candidates.
 
 | Runtime | Models in Bench | What varies |
 | --- | --- | --- |
-| transcribe.cpp | Cohere Transcribe 2 Nano, Cohere Transcribe Arabic, Fun-ASR MLT Nano, Voxtral Mini Realtime | Each uses its own backend entry point. Compare CPU builds, thread counts and optional Vulkan. |
+| Parakeet | TDT-CTC 110M Q8, Unified English 0.6B Q8 | CPU thread counts using the same English recognizer as Hearth. |
+| transcribe.cpp | Cohere Transcribe 2 Nano Q4 and Q8, Cohere Transcribe Arabic, Fun-ASR MLT Nano, Voxtral Mini Realtime | Compare CPU builds, thread counts and optional Vulkan. The two Nano downloads share a backend and save separate results. |
 | NeMo GGML | Nemotron 3.5 ASR 0.6B | CPU builds. The engine controls threads. |
 | Dedicated native backends | TranscribePsy 250M, Audar V1 Flash, OWSM v4 Base | CPU builds and threads. TranscribePsy also has GPU paths. |
 | Sherpa / ONNX Runtime | Phonon 2, Phonon 2.5, Moonshine Tiny EN, Qwen3-ASR 0.6B, Omnilingual CTC 300M v2 | Threads. The runtime selects CPU kernels internally. |
 | Vosk | Small US English 0.15 | One CPU result through Hearth’s batch recognizer. |
 | TinyASR | INT4 English / Spanish / Italian / Portuguese and English / Russian / Ukrainian | CPU threads with the publisher’s Silero VAD and the streaming decoder. Both use English for this suite. |
-| whisper.cpp | Tiny Q5_1, Large v3 Turbo Q5_0 | CPU builds, thread counts and optional Vulkan. |
+| whisper.cpp | Tiny Q5_1, Small Q5_1, Large v3 Turbo Q5_0 | CPU builds, thread counts and optional Vulkan. |
 
 Bench also includes five translation checkpoints. Pick speech IDs explicitly to run
 only recognition. All speech tests here use English, including the bilingual Arabic
@@ -85,6 +90,14 @@ and launch a small test with automatic download of the selected model.
 python bench/build_libraries.py
 ./gradlew -PhearthBench=true -PhearthAbis=arm64-v8a :bench:assembleRelease
 python bench/run_on_phone.py --mode quick cohere-transcribe-2.0-nano
+```
+
+For a direct comparison on the same clips, run each checkpoint separately.
+Compare the processing time and word error rate across models. The speed-up
+column compares settings within the same model.
+
+```sh
+python bench/run_on_phone.py --mode quick --each parakeet-tdt-ctc-110m parakeet-unified-en-0.6b cohere-transcribe-2.0-nano cohere-transcribe-2.0-nano-q8 whisper-small-q5_1
 ```
 
 For an offline run, supply a model file or folder with `--models`. Repeat the flag for more paths.

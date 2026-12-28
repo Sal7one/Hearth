@@ -124,13 +124,13 @@ fun CaptionScreen(
     val chosenEngineReady = when (config.effectiveEngine) {
         CaptionEngineChoice.WHISPER -> registered.any { it.engineType == ModelEngineType.WHISPER && it.isValid && (config.modelId.isBlank() || it.id == config.modelId) }
         CaptionEngineChoice.VOSK -> registered.any { it.engineType == ModelEngineType.VOSK && it.isValid && (config.modelId.isBlank() || it.id == config.modelId) }
-        CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.TINYASR, CaptionEngineChoice.OWSM -> localSpeechModels.any {
-            it.profile.backend == config.effectiveEngine.speechBackend && (config.modelId.isBlank() || it.id == config.modelId)
-        }
         // NETWORK PATH (BYOK, play distribution only — see byok/ByokPolicy):
         // no local model needed, just the distribution + the user's key.
         CaptionEngineChoice.CLOUD ->
             ByokPolicy.cloudEngineAvailable() && (cloudKeyStored || !com.sal7one.transiber.byok.cloudSpeechKeyRequired(cloudMode,com.sal7one.transiber.byok.CloudConfigStore.provider(context)))
+        else -> localSpeechModels.any {
+            it.profile.backend == config.effectiveEngine.speechBackend && (config.modelId.isBlank() || it.id == config.modelId)
+        }
     }
     val route = captionTranslationRoute(config, cloudMode)
     val liveCloudTranslation = route == CaptionTranslationRoute.LIVE_TARGET
@@ -300,20 +300,13 @@ fun CaptionScreen(
                 LocalSpeechSetup(config, update, includeTranslation = false,
                     onTuningApplied = { update { it.copy(speechSelectionRevision = it.speechSelectionRevision + 1) } }) { localSpeechModels = it }
             }
-            val engineModels = if (config.effectiveEngine == CaptionEngineChoice.CLOUD || config.effectiveEngine.speechBackend != null) {
-                // Cloud engine: no local speech models involved — never show
-                // the local model picker for it (it would write a modelId
-                // the cloud engine ignores).
-                emptyList()
-            } else {
-                registered.filter { model ->
-                    model.isValid && model.engineType == when (config.effectiveEngine) {
-                        CaptionEngineChoice.WHISPER -> ModelEngineType.WHISPER
-                        CaptionEngineChoice.VOSK -> ModelEngineType.VOSK
-                        CaptionEngineChoice.CLOUD, CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.TINYASR, CaptionEngineChoice.OWSM -> ModelEngineType.WHISPER // unreachable
-                    }
-                }
+            val legacyEngine = when (config.effectiveEngine) {
+                CaptionEngineChoice.WHISPER -> ModelEngineType.WHISPER
+                CaptionEngineChoice.VOSK -> ModelEngineType.VOSK
+                else -> null
             }
+            val engineModels = if (legacyEngine == null) emptyList()
+                else registered.filter { it.isValid && it.engineType == legacyEngine }
             if (config.effectiveEngine == CaptionEngineChoice.CLOUD &&
                 ByokPolicy.cloudEngineAvailable()
             ) {
@@ -426,19 +419,18 @@ fun CaptionScreen(
                     when (config.effectiveEngine) {
                         CaptionEngineChoice.WHISPER -> uiText(UiR.string.ui_1_s_whisper_model_s_imported_9e09e, whisperModels)
                         CaptionEngineChoice.VOSK -> uiText(UiR.string.ui_1_s_vosk_model_s_imported_1d5f4, voskModels)
-                        CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.TINYASR, CaptionEngineChoice.OWSM -> uiText(UiR.string.ui_verified_local_speech_package_imported_af455)
                         CaptionEngineChoice.CLOUD -> uiText(UiR.string.ui_cloud_captions_ready_api_key_stored_492e1)
+                        else -> uiText(UiR.string.ui_verified_local_speech_package_imported_af455)
                     }
                 } else {
                     when (config.effectiveEngine) {
-                        CaptionEngineChoice.MOONSHINE, CaptionEngineChoice.QWEN, CaptionEngineChoice.OMNILINGUAL, CaptionEngineChoice.PHONON, CaptionEngineChoice.NEMOTRON, CaptionEngineChoice.TRANSCRIBEPSY, CaptionEngineChoice.COHERE, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.FUNASR_MLT, CaptionEngineChoice.VOXTRAL, CaptionEngineChoice.AUDAR, CaptionEngineChoice.TINYASR, CaptionEngineChoice.OWSM -> uiText(UiR.string.ui_use_import_model_zip_in_the_model_setup_above_ce1a6)
                         CaptionEngineChoice.CLOUD ->
                             uiText(UiR.string.ui_paste_your_api_key_in_the_cloud_engine_your_api_key_box_above_480e0)
                         else ->
                             uiText(UiR.string.ui_open_models_speech_to_get_files_or_import_an_installed_model_76586)
                     }
                 },
-                actionLabel = if (chosenEngineReady || config.effectiveEngine.speechBackend != null) null else uiText(UiR.string.ui_browse_models_3221a),
+                actionLabel = if (chosenEngineReady) null else uiText(UiR.string.ui_browse_models_3221a),
                 onAction = onBrowseModels,
             )
         }

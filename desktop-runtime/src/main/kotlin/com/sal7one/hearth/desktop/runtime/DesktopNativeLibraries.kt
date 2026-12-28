@@ -26,9 +26,15 @@ internal object DesktopNativeLibraries {
         return "$os-$arch"
     }
     @Synchronized fun configure(directory: Path) { dataDirectory = directory }
+    private external fun requireParakeetCpu()
     @Synchronized fun readiness(name: String): String? = try { load(name); null } catch (error: Exception) { error.message ?: error.toString() } catch (error: LinkageError) { error.message ?: error.toString() }
     @Synchronized fun load(name: String) {
         if (name in loaded) return
+        if (platform == "windows-x64" && (name == DesktopParakeet.LIBRARY || name == DesktopParakeet.VULKAN_LIBRARY)) {
+            // Run the baseline bridge's CPU check before Windows maps either optimized plugin.
+            load("hearth_desktop_backend_speech")
+            requireParakeetCpu()
+        }
         val filename = System.mapLibraryName(name)
         val configured = System.getProperty("hearth.native.dir")?.let(Path::of)
         val candidates = listOfNotNull(configured, configured?.resolve(platform), dataDirectory.resolve("native/$platform"))

@@ -91,6 +91,8 @@ internal fun pipelineLanguages(
         config.targetLanguage == "auto" -> "Choose an output language; detection is only available for speech input."
         config.sourceLanguage !in sourceCodes -> when {
             config.sourceLanguage == "auto" && typedText -> "Choose the language of your text before translating."
+            !typedText && config.speech?.engineId == "parakeet-local" && sourceCodes.isEmpty() ->
+                "Parakeet listens to English. Choose a translator that accepts English or change the speech model."
             config.sourceLanguage == "auto" && multilingualPhonon -> "Choose the spoken language for translation; Phonon 2.5 does not report its detected language."
             config.sourceLanguage == "auto" && config.speech?.engineId == "tinyasr-local" ->
                 "Choose one spoken language from the selected TinyASR pack."
@@ -117,7 +119,7 @@ internal fun normalizePipelineLanguages(config: PipelineConfig, capabilities: Li
     val sources = route.codes("sources", card)
     val targets = route.codes("targets", card)
     return config.copy(
-        sourceLanguage = if (config.speech?.engineId == "tinyasr-local") {
+        sourceLanguage = if (config.speech?.engineId in setOf("tinyasr-local", "parakeet-local")) {
             // Only repair a forced language. Never guess which member of a multilingual pack to use.
             pipelineLanguages(config, capabilities, catalog).sources.singleOrNull()?.code ?: config.sourceLanguage
         } else sources.singleOrNull() ?: config.sourceLanguage,

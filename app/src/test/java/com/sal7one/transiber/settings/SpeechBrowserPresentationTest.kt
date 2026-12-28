@@ -14,10 +14,27 @@ class SpeechBrowserPresentationTest {
         }
         assertTrue(groups.getValue("voxtral-realtime").all { speechDecodeMode(it) == SpeechDecodeMode.WINDOWED_PARTIALS && it.supportedAbis == setOf("arm64-v8a") })
         assertTrue(groups.getValue("whisper").all { speechDecodeMode(it) == SpeechDecodeMode.WINDOWED_PARTIALS })
-        listOf("moonshine", "qwen3-asr", "omnilingual", "phonon", "transcribepsy", "cohere", "funasr-mlt").forEach { family ->
+        listOf("moonshine", "qwen3-asr", "omnilingual", "phonon", "transcribepsy", "cohere", "funasr-mlt", "parakeet").forEach { family ->
             assertTrue(groups.getValue(family).all { speechDecodeMode(it) == SpeechDecodeMode.UTTERANCE_FINALS })
         }
     }
+    @Test fun parakeetShowsTwoEnglishModelsAndCohereNanoKeepsItsCurrentPrecision() {
+        val catalog = SpeechArtifactCatalog.all
+        val parakeet = speechCheckpointGroups(catalog, "parakeet", "en", "NVIDIA", false, emptySet())
+        assertEquals(2, parakeet.size)
+        assertTrue(parakeet.all { it.single().languages == setOf("en") })
+        assertTrue(speechCheckpointGroups(catalog, "parakeet", "es", "", false, emptySet()).isEmpty())
+        val nano = speechCheckpointGroups(catalog, "cohere-v2", "es", "nano", false, emptySet())
+            .single { it.size == 2 }
+        assertEquals(setOf("Cohere Transcribe 2 Nano"), nano.map(::speechCheckpointTitle).toSet())
+        val q4 = nano.single { it.quant == "Q4_K_M" }
+        val q8 = nano.single { it.quant == "Q8_0" }
+        assertEquals(q4, preferredSpeechVariant(nano, emptySet(), ""))
+        assertEquals(q4, preferredSpeechVariant(nano, setOf(q4.id, q8.id), q4.id))
+        assertEquals(q8, preferredSpeechVariant(nano, setOf(q4.id, q8.id), q8.id))
+        assertEquals(q8, preferredSpeechVariant(nano, setOf(q4.id), q4.id, "Q8"))
+    }
+
     @Test fun tinyAsrChinesePackAppearsForTheLanguageAndBothWritingSystems() {
         listOf("zh", "zh-hans", "zh-hant").forEach { language ->
             val groups = speechCheckpointGroups(SpeechArtifactCatalog.all, "tinyasr", language, "", false, emptySet())

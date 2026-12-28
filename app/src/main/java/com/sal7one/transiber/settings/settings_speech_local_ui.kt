@@ -52,6 +52,7 @@ internal fun SettingsSpeechLocalUi(config: CaptionOverlayConfig,
     SettingsHeading(uiText(UiR.string.library_model_options), uiText(UiR.string.model_browser_manage_hint))
     val engines = listOf(
         CaptionEngineChoice.TINYASR to "TinyASR",
+        CaptionEngineChoice.PARAKEET to "NVIDIA Parakeet",
         CaptionEngineChoice.AUDAR to "Audar Flash",
         CaptionEngineChoice.OWSM to "OWSM v4 Base",
         CaptionEngineChoice.COHERE to "Cohere Arabic",

@@ -17,6 +17,7 @@ internal object DesktopCohere {
     const val ENGINE_ID = "cohere-v2-local"
     const val LIBRARY = "hearth_transcribe_cpp"
     const val NANO = "cohere-transcribe-2.0-nano"
+    const val NANO_Q8 = "cohere-transcribe-2.0-nano-q8"
     const val FULL = "cohere-transcribe-2.0"
     const val SPEAKERS = "cohere-nano-nemotron-3-speakers"
     val languages = "en fr de it es pt el nl pl zh ja ko vi ar".split(' ').toSet()
@@ -43,6 +44,7 @@ internal object DesktopCohere {
         require(!Files.isSymbolicLink(path)) { "Invalid Cohere model path" }
         when (selection.modelId) {
             NANO -> nano.verify(path) to null
+            NANO_Q8 -> DesktopParakeet.verifiedModel(selection) to null
             FULL -> full.verify(path) to null
             SPEAKERS -> {
                 val asr = nano.verify(path.resolve(nano.name))
@@ -74,13 +76,17 @@ internal object DesktopCohere {
         frames: Flow<PcmFrame>, emit: suspend (SpeechSegment) -> Unit,
     ) {
         require(language in languages) { "Select a supported spoken language for Cohere Transcribe 2" }
-        require(threads in 1..8) { "Cohere Transcribe 2 supports 1–8 threads" }
+        if (selection.modelId == NANO_Q8 && DesktopParakeet.acceleration(selection) == "vulkan") {
+            System.err.println("Hearth Cohere Nano Q8 switched to CPU. Vulkan speech requires Windows.")
+        }
+        val effectiveThreads = if (selection.modelId == NANO_Q8) minOf(threads, 8) else threads
+        require(effectiveThreads in 1..8) { "Cohere Transcribe 2 supports 1–8 threads" }
         val maximum = desktopSpeechWindowMs(selection, live)
         require(maximum <= 15000 && maximum % 20 == 0) { "Use a 1–15 second window in 20 ms steps" }
         val (model, speakers) = verify(selection)
         streamDesktopSpeech(frames, emit, open = {
             DesktopBackendSpeechEngine.open(
-                LIBRARY, "cohere_v2", model, language, threads,
+                LIBRARY, "cohere_v2", model, language, effectiveThreads,
                 entrySymbol = if (live) "hearth_cohere_v2_backend_v1" else "hearth_cohere_v2_file_backend_v1",
                 encoder = speakers, maximumMs = maximum, thresholdDb = if (live) -45f else -70f,
             )

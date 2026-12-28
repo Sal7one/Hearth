@@ -1,6 +1,7 @@
 package com.sal7one.hearth.bench
 
 import com.sal7one.transiber.models.SpeechDownloads
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.speech.SpeechAcceleration
 import com.sal7one.common_jni.speech.SpeechProfile
@@ -41,12 +42,13 @@ data class BenchModel(
     val bytes get() = files.sumOf { it.bytes }
     val archive get() = files.singleOrNull { it.role == "archive" }
     val onnx get() = library == "libhearth_qwen"
+    val cpuThreadsOnly get() = onnx || library == "libhearth_tinyasr" || library == "libhearth_parakeet"
 
     /** The first entry is what Hearth does today, and every speed-up is relative to it. */
     fun plan(cpu: Set<String>, cores: Int = Runtime.getRuntime().availableProcessors()): List<Config> {
-        // These engines choose kernels internally. There is no second .so to benchmark.
+        // A single CPU library still allows comparisons across thread counts.
         if (kind == Kind.VOSK) return listOf(Config(Variant.BASELINE, null))
-        if (onnx || library == "libhearth_tinyasr") return listOf(threads, 2, 3, 6, 8).distinct()
+        if (cpuThreadsOnly) return listOf(threads, 2, 3, 6, 8).distinct()
             .filter { it == threads || it != null && it <= cores }.map { Config(Variant.BASELINE, it) }
         val runs = { variant: Variant -> cpu.containsAll(variant.features) }
         val cpuBuilds = listOf(Variant.BASELINE, Variant.DOTPROD, Variant.DOTPROD_REPACK, Variant.I8MM, Variant.I8MM_REPACK)
@@ -123,10 +125,21 @@ object Models {
             "libhearth_tinyasr", profile = profile, threads = 4)
     }
 
+    private fun gguf(profile: SpeechProfile, library: String): BenchModel {
+        val model = checkNotNull(GgufSpeechCatalog.find(profile.id))
+        require("en" in model.languages)
+        val part = ModelFile("model", model.filename, model.url, model.bytes, model.sha256)
+        return BenchModel(model.id, model.label, Kind.SPEECH, listOf(part), library, profile = profile, threads = 4)
+    }
+
     private val speech = listOf(
+        gguf(SpeechProfile.PARAKEET_110M, "libhearth_parakeet"),
+        gguf(SpeechProfile.PARAKEET_UNIFIED_EN, "libhearth_parakeet"),
+        gguf(SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8, "libhearth_transcribe_cpp"),
         tinyAsr(SpeechProfile.TINYASR_EN_ES_IT_PT),
         tinyAsr(SpeechProfile.TINYASR_EN_RU_UK),
         whisper("tiny-q5_1", "Whisper tiny Q5_1", 32152673, "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"),
+        whisper("small-q5_1", "Whisper Small Q5_1", 190085487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
         whisper("large-v3-turbo-q5_0", "Whisper large-v3-turbo Q5_0", 574041195, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
         speech(SpeechProfile.NEMOTRON_3_5_ASR_0_6B, "Nemotron 3.5 ASR 0.6B Q8", "libhearth_nemotron",
             "nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",

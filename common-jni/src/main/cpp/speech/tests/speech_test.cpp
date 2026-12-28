@@ -63,6 +63,19 @@ int main() {
         check(!spec.accepts(&candidate));
     }
     check(backendSpec("cohere_v2", "vulkan").speakerLabelLimit == 8);
+    check(!backendSpec("parakeet", "cpu").hasDotProductBuild());
+    fails([] { backendSpec("parakeet", "vulkan"); }, "Unsupported speech backend acceleration");
+    const std::string parakeet = R"({"backend":"parakeet","model":"parakeet.gguf","frontend":"","encoder":"","decoder":"","tokenizer":"","language":"en","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";
+    SpeechConfig parakeetConfig(parakeet);
+    check(std::string(parakeetConfig.value.model) == "parakeet.gguf");
+    for (const char* invalid : {"", "auto", "es"}) {
+        auto bad = parakeet;
+        bad.replace(bad.find("\"en\"") + 1, 2, invalid);
+        fails([&] { SpeechConfig c(bad); }, "requires English");
+    }
+    auto missingParakeet = parakeet;
+    missingParakeet.erase(missingParakeet.find("parakeet.gguf"), 13);
+    fails([&] { SpeechConfig c(missingParakeet); }, "GGUF model");
     check(!backendSpec("tinyasr", "cpu").hasDotProductBuild());
     fails([] { backendSpec("tinyasr", "vulkan"); }, "Unsupported speech backend acceleration");
     const std::string tiny = R"({"backend":"tinyasr","model":"zh.tzf.gz","frontend":"silero_vad.onnx.gz","encoder":"","decoder":"","tokenizer":"","language":"zh-hans","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";

@@ -50,6 +50,9 @@ SpeechConfig::SpeechConfig(const std::string& json) {
         if (paths[5].empty() || paths[5] == "auto" || paths[5].size() > 32 ||
             paths[5].find_first_not_of("abcdefghijklmnopqrstuvwxyz-") != std::string::npos)
             throw std::invalid_argument("TinyASR requires one explicit language");
+    } else if (backend == "parakeet") {
+        if (paths[0].empty()) throw std::invalid_argument("Parakeet requires a GGUF model path");
+        if (paths[5] != "en") throw std::invalid_argument("Parakeet requires English (en)");
     } else if (backend == "moonshine") {
         if (paths[0].empty() || paths[2].empty() || paths[3].empty())
             throw std::invalid_argument("Moonshine requires tokens, encoder and merged decoder paths");

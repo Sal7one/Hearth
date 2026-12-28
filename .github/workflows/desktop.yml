@@ -7,6 +7,8 @@ on:
       - 'desktop*/**'
       - 'hearth-core/**'
       - 'scripts/desktop/**'
+      - 'scripts/speech/build-parakeet.py'
+      - 'common-jni/src/main/assets/licenses/parakeet/**'
       - 'scripts/tinyasr/**'
       - 'docs/models/tinyasr.json'
       - 'hearth-tts/src/**'
@@ -20,6 +22,8 @@ on:
       - 'desktop*/**'
       - 'hearth-core/**'
       - 'scripts/desktop/**'
+      - 'scripts/speech/build-parakeet.py'
+      - 'common-jni/src/main/assets/licenses/parakeet/**'
       - 'scripts/tinyasr/**'
       - 'docs/models/tinyasr.json'
       - 'hearth-tts/src/**'
@@ -107,6 +111,9 @@ jobs:
           python -m unittest discover -s scripts/desktop -p 'test_*.py'
       - name: Prepare pinned model-free native dependencies
         run: python scripts/desktop/prepare-dependencies.py --github-env
+      - name: Prepare build-only Vulkan SDK for the optional speech plugin
+        if: runner.os == 'Windows'
+        run: python scripts/desktop/fetch-vulkan-sdk.py build/vulkan-sdk --github-env
       - name: Build isolated JNI runtimes
         run: python scripts/desktop/build-native.py --llama-root "$env:HEARTH_LLAMA_ROOT" --ort-root "$env:HEARTH_ORT_ROOT" --jobs 3
         if: runner.os == 'Windows'
@@ -147,7 +154,7 @@ jobs:
           print("Packaged runtime modules verified:", ", ".join(sorted(modules)))
           PY
       - name: Execute packaged launcher self-check
-        run: python scripts/desktop/check-packaged.py
+        run: python scripts/desktop/check-packaged.py ${{ matrix.os == 'windows-latest' && '--require-parakeet-vulkan' || matrix.os == 'macos-15' && '--require-parakeet' || '' }}
       - name: Package macOS disk image
         if: runner.os == 'macOS'
         run: ./gradlew -PhearthDesktopOnly=true :desktopApp:packageDmg --console=plain

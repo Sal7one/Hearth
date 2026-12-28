@@ -1,0 +1,66 @@
+{
+  "group": "hex-offline",
+  "suite": "jfk",
+  "normalization": "hex-android",
+  "clips": 1,
+  "reference_words": 22,
+  "audio_ms": 11000.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 Vulkan offline_ms",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 246,
+      "median_round_ms": 246,
+      "round_ms": [
+        246
+      ],
+      "clip_median_ms": {
+        "hjfk": 246
+      },
+      "realtime": 44.71544715447155,
+      "median_ms": 246,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 Vulkan offline_ms",
+      "runs": 1,
+      "warmup_clips": 0,
+      "total_ms": 127,
+      "median_round_ms": 127,
+      "round_ms": [
+        127
+      ],
+      "clip_median_ms": {
+        "hjfk": 127
+      },
+      "realtime": 86.61417322834646,
+      "median_ms": 127,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": null
+    }
+  ]
+}

@@ -165,6 +165,48 @@ def tinyasr_models(models):
             artifacts=[{k: f[k] for k in ('filename', 'bytes', 'sha256', 'url')} for f in files]))
 
 
+def gguf_speech_models(models):
+    """Build the single-file Q8 cards from the same pins used at runtime."""
+    catalog = ROOT / 'hearth-core/src/commonMain/kotlin/com/sal7one/hearth/core/models/GgufSpeechCatalog.kt'
+    text = catalog.read_text(encoding='utf-8')
+    notes = {
+        'parakeet-tdt-ctc-110m': 'English only. The smaller Parakeet model for short phrases.',
+        'parakeet-unified-en-0.6b': 'English only. The larger Parakeet model for local transcription.',
+        'cohere-transcribe-2.0-nano-q8': 'Select one of 14 spoken languages. This Q8 download is separate from the smaller Q4 model.',
+    }
+    nano = next(card for card in models if card['id'] == 'cohere-transcribe-2.0-nano')
+    seen = set()
+    for call in kotlin_calls(text, 'GgufSpeechModel'):
+        if not re.match(r'\s*id\s*=', call):
+            continue  # Skip the data class declaration.
+        fields = {name.strip(): value.strip() for name, value in
+                  (arg.split('=', 1) for arg in split_kotlin_args(call))}
+        model_id = kotlin_string(fields['id'])
+        if model_id not in notes or model_id in seen:
+            raise ValueError(f'Unexpected or duplicate GGUF speech model {model_id}')
+        seen.add(model_id)
+        url = kotlin_string(fields['url'])
+        digest = kotlin_string(fields['sha256'])
+        size = int(fields['bytes'].removesuffix('L'))
+        if not (re.fullmatch(r'https://huggingface\.co/[^/]+/[^/]+/resolve/[a-f0-9]{40}/[\w.-]+\.gguf', url)
+                and re.fullmatch(r'[a-f0-9]{64}', digest) and size > 0):
+            raise ValueError(f'Invalid GGUF speech download for {model_id}')
+        parakeet = model_id.startswith('parakeet-')
+        languages = re.findall(r'"([^"]+)"', fields['languages'])
+        expected = ['en'] if parakeet else nano['languages']
+        if sorted(languages) != sorted(expected):
+            raise ValueError(f'GGUF speech languages differ from the runtime for {model_id}')
+        models.append(dict(id=model_id, name=kotlin_string(fields['label']),
+            family='Parakeet' if parakeet else nano['family'], stage='STT',
+            engineId='parakeet-local' if parakeet else nano['engineId'], languages=languages,
+            source=kotlin_string(fields['publisherUrl']), license=kotlin_string(fields['license']),
+            note=notes[model_id] + ' Returns text at the end of each speech window.',
+            options={}, platforms=PORTED_PLATFORMS, artifacts=[
+                dict(filename=url.rsplit('/', 1)[-1], bytes=size, sha256=digest, url=url)]))
+    if seen != notes.keys():
+        raise ValueError(f'Missing GGUF speech models: {sorted(notes.keys() - seen)}')
+
+
 def cohere_models(models):
     """Match Android downloads to the GGUF files the Apple silicon runtime accepts."""
     android = ROOT / 'app/src/main/java/com/sal7one/transiber/models'
@@ -453,6 +495,7 @@ def generate():
         archive=dict(format='tar.bz2', root=phonon25['archive']['root'],
             expandedBytes=phonon25['installedBytes'], files=phonon25['files'])))
     cohere_models(models)
+    gguf_speech_models(models)
     transcribepsy = next(a for a in audit['artifacts'] if a['id'] == 'transcribepsy-250m-eu-sub-q8')
     models.append(dict(id='transcribepsy-250m-eu-sub-q8', name='TranscribePsy 250M · EU (q8)', family='TranscribePsy',
         stage='STT', engineId='transcribepsy-local',
@@ -473,7 +516,7 @@ def generate():
     vosk_models(models)
     ming_models(models)
     tinyasr_models(models)
-    assert len(models) == 118, len(models)
+    assert len(models) == len({model['id'] for model in models}) == 121, len(models)
     return json.dumps({'schemaVersion':1,'provenance':'Generated from existing Android pins, the audited Qwen3-ASR release archive, reviewed CT2 catalog pins and reviewed desktop engine pins; run scripts/desktop/generate-catalog.py --check','models':models},ensure_ascii=False,indent=2)+'\n'
 
 

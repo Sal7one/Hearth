@@ -4,14 +4,14 @@ import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PipelineConfig
 import com.sal7one.hearth.core.PipelineStage
-import com.sal7one.hearth.core.models.ModelPerformanceCatalog
-import com.sal7one.hearth.core.models.PerformancePlatform
 import com.sal7one.hearth.desktop.ModelTransfer
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
+import com.sal7one.hearth.desktop.withSpeechTuning
 import com.sal7one.hearth.desktop.ui.language.languageLabel
 import com.sal7one.hearth.desktop.ui.language.pipelineLanguages
+import com.sal7one.hearth.desktop.ui.screens.models.desktopMeasurements
 
 internal fun presetsState(
     definitions: List<PresetDefinition>,
@@ -76,7 +76,7 @@ internal fun presetsState(
             featured = preset.featured,
             unavailableReason = presetCards.firstNotNullOfOrNull(::unavailable),
             measurements = presetCards.flatMap { card ->
-                ModelPerformanceCatalog.forModel(card.id, PerformancePlatform.MACOS).filter { reading ->
+                desktopMeasurements(card.id).filter { reading ->
                     when (card.stage) {
                         PipelineStage.STT -> source == "auto" || reading.language == source
                         PipelineStage.TRANSLATION -> reading.language == "$source→$target"
@@ -107,8 +107,12 @@ internal fun applyDesktopPreset(
         }) {
             "Finish preparing ${card.name} before using this preset."
         }
-        val previous = current.selection(stage)?.takeIf { it.engineId == card.engineId && it.modelId == id }
-        selection.copy(options = previous?.options.orEmpty() + selection.options)
+        val previous = current.selection(stage)?.takeIf { it.engineId == card.engineId }
+        when {
+            previous?.modelId == id -> selection.copy(options = previous.options + selection.options)
+            stage == PipelineStage.STT -> selection.withSpeechTuning(previous)
+            else -> selection
+        }
     }
     val result = current.copy(
         speech = routes[PipelineStage.STT],

@@ -31,6 +31,19 @@ class DesktopModelHardwareFilterTest {
         assertTrue(desktopModelGpuPaths(tts.copy(engineId = "whisper-local")).isEmpty())
     }
 
+    @Test fun vulkanSearchAndAvailabilityFollowTheActualSpeechModel() {
+        val fast = card("parakeet-tdt-ctc-110m", "parakeet-local", PipelineStage.STT)
+        val nano = card("cohere-transcribe-2.0-nano-q8", "cohere-v2-local", PipelineStage.STT)
+        val q4 = nano.copy(id = "cohere-transcribe-2.0-nano")
+        val models = listOf(nano, q4, fast)
+        val engines = listOf(engine(fast, setOf("cpu")), engine(nano, setOf("cpu", "vulkan")))
+        fun filtered(hardware: ModelHardwareFilter) = modelsState(models, emptyMap(), PipelineConfig(), emptyList(),
+            ModelsFilter(query = "Vulkan", hardware = hardware), 0, engines = engines)
+        assertEquals(setOf(fast.id, nano.id), filtered(ModelHardwareFilter.VULKAN).ids())
+        assertEquals(setOf(nano.id), filtered(ModelHardwareFilter.AVAILABLE).ids())
+        assertEquals(ModelHardwareFilter.VULKAN, ModelHardwareFilter.fromKey("vulkan"))
+    }
+
     @Test fun hardwareComposesWithStageSearchAndVerifiedInstallation() {
         val installed = mapOf(whisper.id to DesktopModelStatus(true, Path.of("/models/whisper")))
         assertEquals(setOf("whisper"), shown(ModelsFilter(query = "cuda", stage = PipelineStage.STT,

@@ -41,6 +41,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     private var unmounted = false
     private val present get() = resumed && !vrPaused && !unmounted
     private var pinRequest: String? = null
+    private var speechRequest: HeadsetSpeech? = null
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val heatListener = PowerManager.OnThermalStatusChangedListener { level ->
         // Cool down properly before drawing a whole world again, or it would open and close at the edge.
@@ -70,6 +71,10 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
             rememberLines = { prefs.edit().putString("caption.lines", it.name).apply() },
             initialFaceFollow = prefs.getBoolean("live.follow", true),
             rememberFaceFollow = { prefs.edit().putBoolean("live.follow", it).apply() },
+            speechLibrary = SpeechLibrary(scope, noBackupFilesDir),
+            initialSpeech = HeadsetSpeech.entries.find { it.profile?.id == prefs.getString("live.headset", null) }
+                ?: HeadsetSpeech.Vosk,
+            rememberSpeech = { prefs.edit().putString("live.headset", it.profile?.id).apply() },
             initialDream = prefs.getBoolean("dream.open", true),
             rememberDream = { prefs.edit().putBoolean("dream.open", it).apply() },
             initialMusic = prefs.getBoolean("dream.music", true),
@@ -89,6 +94,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         systemManager.findSystem<LocomotionSystem>().enableLocomotion(false)
         scene.enablePassthrough(true)
         power.addThermalStatusListener(mainExecutor, heatListener)
+        scope.launch { desk.speechLibrary?.refresh() }
         scope.launch {
             while (true) {
                 if (resumed && desk.page == Page.Room && desk.overlay == null && !desk.showPeople) {
@@ -251,9 +257,54 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
     @Deprecated("Spatial activity uses the platform result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SPEECH) {
+            val choice = speechRequest ?: return
+            speechRequest = null
+            if (resultCode != RESULT_OK) return
+            val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
+            desk.speechLibrary?.change(choice, SpeechDownload { _, receive ->
+                checkNotNull(contentResolver.openInputStream(uri)) { "Cannot open the selected model." }.use(receive)
+            })
+            return
+        }
         if (requestCode != REQUEST_FILE || resultCode != RESULT_OK) return
         val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
         desk.previewDeck { contentResolver.openInputStream(uri) }
+    }
+
+    override fun chooseSpeech(profileId: String) {
+        val choice = HeadsetSpeech.entries.find { it.profile?.id == profileId } ?: return
+        if (speechRequest != null) return
+        speechRequest = choice
+        scope.launch {
+            // Some Horizon OS installations have no document picker. Look only in our own
+            // external files directory and only for the pinned name the wearer just selected.
+            val file = withContext(Dispatchers.IO) {
+                getExternalFilesDir(null)?.resolve(choice.pack.filename)?.takeIf {
+                    java.nio.file.Files.isRegularFile(it.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                }
+            }
+            if (speechRequest != choice) return@launch
+            if (file == null) openSpeechPicker()
+            else {
+                speechRequest = null
+                desk.speechLibrary?.change(choice, SpeechDownload { _, receive ->
+                    java.nio.file.Files.newInputStream(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS).use(receive)
+                })
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openSpeechPicker() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            startActivityForResult(intent, REQUEST_SPEECH)
+        } catch (_: ActivityNotFoundException) {
+            speechRequest = null
+            desk.status = "No picker. Copy the listed file to Android/data/$packageName/files/ over USB, then import again."
+        }
     }
 
     override fun pin() {
@@ -310,6 +361,7 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
 
     override fun onHMDUnmounted() {
         unmounted = true
+        speechRequest = null
         desk.clearConnections()
         dream?.rest()
         clearSeats()
@@ -368,5 +420,6 @@ class HearthQuestActivity : AppSystemActivity(), RoomControls {
         const val REQUEST_FILE = 307
         const val REQUEST_SCAN = 308
         const val REQUEST_LIVE = 309
+        const val REQUEST_SPEECH = 310
     }
 }

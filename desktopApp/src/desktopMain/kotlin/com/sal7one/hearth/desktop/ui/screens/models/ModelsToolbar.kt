@@ -68,7 +68,7 @@ internal fun ModelsToolbar(
             FilterPill("Voice", filter.stage == PipelineStage.TTS) { onStage(PipelineStage.TTS) }
             FilterPill("Reading", filter.readingOnly) { onReading() }
             FilterPill("Installed", filter.onlyInstalled) { onToggleInstalled() }
-            FilterPill("Measured on Mac", filter.measuredOnly) { onToggleMeasured() }
+            FilterPill("Desktop benchmarks", filter.measuredOnly) { onToggleMeasured() }
             SettingsSelect(
                 value = filter.hardware.key,
                 options = ModelHardwareFilter.entries.map { SelectOption(it.key, it.label) },

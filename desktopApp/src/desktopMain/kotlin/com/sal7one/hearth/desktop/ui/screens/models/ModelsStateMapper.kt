@@ -5,6 +5,7 @@ import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.core.models.ModelPerformanceCatalog
+import com.sal7one.hearth.core.models.ModelMeasurement
 import com.sal7one.hearth.core.models.PerformancePlatform
 import com.sal7one.hearth.desktop.ModelTransfer
 import com.sal7one.hearth.desktop.data.DesktopModelCard
@@ -12,6 +13,14 @@ import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
 import com.sal7one.hearth.desktop.ui.language.languageLabel as sourceLabel
 import java.util.Locale
+
+/** Keep reference results available across hosts. Each row names its actual test machine. */
+private val measurementPlatforms = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+    listOf(PerformancePlatform.WINDOWS, PerformancePlatform.MACOS)
+else listOf(PerformancePlatform.MACOS, PerformancePlatform.WINDOWS)
+
+internal fun desktopMeasurements(modelId: String): List<ModelMeasurement> =
+    measurementPlatforms.flatMap { ModelPerformanceCatalog.forModel(modelId, it) }
 
 /**
  * Builds the library view from the real catalog and installation map. Nothing is
@@ -118,7 +127,7 @@ private fun modelRow(card: DesktopModelCard, status: DesktopModelStatus?, config
         inUse = inUse,
         issue = status?.issue,
         downloadSizeLabel = card.bytes.takeIf { it != card.installedBytes }?.let(::formatBytes),
-        measurements = ModelPerformanceCatalog.forModel(card.id, PerformancePlatform.MACOS),
+        measurements = desktopMeasurements(card.id),
     )
 }
 

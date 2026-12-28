@@ -82,6 +82,7 @@ internal fun SpeechWindowTuningSection(
         catch (failure: Exception) { error = failure.message ?: failure.toString() }
     }
     val current = stored ?: SpeechTuning.STANDARD
+    val canCustomize = advanced || current.presetFor(profile) == null
     var editingCustom by remember(profile.id, store) { mutableStateOf(false) }
     var windowMs by remember(profile.id, current) { mutableStateOf(current.maxUtteranceMs) }
     var silenceMs by remember(profile.id, current) { mutableStateOf(current.silenceMs) }
@@ -107,11 +108,12 @@ internal fun SpeechWindowTuningSection(
         Text(uiText(UiR.string.ui_caption_delivery_for_1_s_47c31, profile.label), style = MaterialTheme.typography.titleSmall)
         Text(uiText(UiR.string.ui_caption_delivery_note_5a1e0), style = MaterialTheme.typography.bodySmall)
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                SpeechTuning.STANDARD to UiR.string.ui_tuning_standard_2c94d,
-                SpeechTuning.RESPONSIVE to UiR.string.ui_tuning_responsive_7b36e,
-                SpeechTuning.EAGER to UiR.string.ui_tuning_eager_9f58c,
-            ).forEach { (preset, label) ->
+            buildList {
+                add(SpeechTuning.STANDARD to UiR.string.ui_tuning_standard_2c94d)
+                if (SpeechTuning.offersPatient(profile)) add(SpeechTuning.PATIENT to UiR.string.ui_tuning_patient)
+                add(SpeechTuning.RESPONSIVE to UiR.string.ui_tuning_responsive_7b36e)
+                add(SpeechTuning.EAGER to UiR.string.ui_tuning_eager_9f58c)
+            }.forEach { (preset, label) ->
                 FilterChip(
                     selected = current.matches(preset),
                     enabled = editable,
@@ -130,13 +132,13 @@ internal fun SpeechWindowTuningSection(
             Text(uiText(UiR.string.ui_tuning_silence_slider_31d5b, String.format(java.util.Locale.ROOT, "%.1f", current.silenceMs / 1000f)),
                 style = MaterialTheme.typography.labelMedium)
         }
-        if (advanced || current.preset == null) {
+        if (canCustomize) {
             TextButton(enabled = editable, onClick = { editingCustom = !editingCustom },
                 modifier = Modifier.testTag("speech-timing-${profile.id}-custom")) {
                 Text(uiText(UiR.string.ui_tuning_custom_4b71a))
             }
         }
-        if (editingCustom && (advanced || current.preset == null)) {
+        if (editingCustom && canCustomize) {
             Slider(
                 value = windowMs.toFloat(), enabled = editable,
                 onValueChange = { windowMs = (it.toInt() / 20) * 20 },

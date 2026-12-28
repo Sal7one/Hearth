@@ -17,9 +17,12 @@ internal fun CaptionOverlayConfig.requiredSpokenLanguage(
     forEngine: CaptionEngineChoice = engine,
     profileId: String = modelId,
 ): String? {
-    val languages = if (forEngine == CaptionEngineChoice.TINYASR) {
-        TinyAsrCatalog.find(profileId)?.languages?.toSet() ?: return null
-    } else explicitSources[forEngine] ?: return null
+    val languages = when (forEngine) {
+        CaptionEngineChoice.TINYASR -> TinyAsrCatalog.find(profileId)?.languages?.toSet()
+        // Both English-only checkpoints take the same source, even before resolving an install ID.
+        CaptionEngineChoice.PARAKEET -> SpeechProfile.PARAKEET_110M.capabilities.sourceLanguages
+        else -> explicitSources[forEngine]
+    } ?: return null
     val saved = streamLanguage.trim().lowercase(java.util.Locale.ROOT).replace('_', '-')
     if (saved in languages) return saved
     SpeechLanguage.normalize(streamLanguage).takeIf { it in languages }?.let { return it }
@@ -41,6 +44,7 @@ internal fun CaptionOverlayConfig.requiredSpokenLanguage(
 }
 
 internal fun CaptionOverlayConfig.selectSpokenLanguage(code: String): CaptionOverlayConfig {
+    if (engine == CaptionEngineChoice.PARAKEET) return copy(streamLanguage = "en")
     // An open picker can outlive a model switch. Ignore its stale Auto callback.
     if (engine == CaptionEngineChoice.TINYASR && (code == "auto" || code == "model")) return this
     if (explicitSources[engine]?.contains(code) == false) return this

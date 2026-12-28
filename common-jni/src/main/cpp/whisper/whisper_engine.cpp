@@ -28,6 +28,7 @@
 // Only include whisper headers if enabled via CMake
 #if defined(WHISPER_AVAILABLE) && WHISPER_AVAILABLE
 #include "whisper.h"
+#include "whisper_context_window.h"
 #include "whisper_runtime.h"
 #endif
 
@@ -800,13 +801,15 @@ namespace stt {
                 // processes audio_ctx frames of it. Sizing audio_ctx to the
                 // window being transcribed skips the zero-padding frames and
                 // cuts the dominant encoder pass by up to ~6x for the short
-                // windows live captions use. Batch transcription keeps the
-                // full 30 s context (audio_ctx = 0).
+                // windows live captions use.
                 // audio_ctx is AFTER Whisper's stride-2 convolution: one
                 // encoder step covers 320 samples (20ms), not one 160-sample
                 // mel frame. The old count/160 encoded twice the needed span.
                 const int windowFrames = (count + 320 - 1) / 320;
                 p.audio_ctx = std::min(1500, std::max(224, windowFrames + 16));
+            } else if (config.whisperAcceleration == "cpu" && !p.translate) {
+                // Pass the requested language, never an auto-detection cache.
+                p.audio_ctx = whisper::englishSmallContext(config.modelSha256, config.language, count);
             }
             int res = api->whisper_full(ctx, p, audioData, count);
 

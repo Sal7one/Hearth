@@ -15,7 +15,18 @@ streaming Nemotron and [TinyASR](models/tinyasr.md) from Android 0.31.0.
 Translation-only setup leaves speech alone. Local presets are unavailable on
 Android TV.
 
-For spoken English ↔ Arabic on ARM64 Android or Apple silicon, start with
+For English on ARM64 Android, **Recommended · Speed and accuracy** pairs
+Parakeet 110M with Patient timing. **Faster captions · Standard** uses the
+same 135 MB file. A 600 ms pause ends a line in either mode. During
+continuous speech the limit is 12 seconds for Patient and four seconds
+for Standard. Applying the preset saves that model's timing. A portable
+setup file leaves your timing preferences intact.
+
+For English speech and Spanish subtitles, choose translation, select those
+languages and review the separate speech and translation downloads. **More
+presets** includes Unified English and Cohere Nano Q8. [Compare the models](models/gguf-speech.md).
+
+For spoken English ↔ Arabic on ARM64 Android or Apple silicon, you can use
 **Balanced captions**. Cohere Transcribe 2 Nano recognizes speech, then QuickMT
 translates each finished caption. **Up to 8 speakers** adds NVIDIA Nemotron 3
 diarization on Android ARM64. It adds delay, so choose it when you need

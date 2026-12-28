@@ -14,6 +14,28 @@ internal object BuiltInPresets {
 
     private fun definitions(speech: String) = listOf(
         PresetDefinition(
+            id = "parakeet-fast",
+            title = "English · Fast",
+            description = "Try Parakeet 110M for quick local transcription. It was the faster of the two Parakeet models in our English test.",
+            speechId = "parakeet-tdt-ctc-110m",
+            sourceLanguage = "en",
+            featured = true,
+        ),
+        PresetDefinition(
+            id = "cohere-nano-q8",
+            title = "English · Accuracy",
+            description = "Try Cohere Nano Q8 for names and terms. It made fewer word errors than either Parakeet model on our seven Windows test clips.",
+            speechId = "cohere-transcribe-2.0-nano-q8",
+            sourceLanguage = "en",
+        ),
+        PresetDefinition(
+            id = "parakeet-unified",
+            title = "English · Parakeet Unified",
+            description = "The larger English model took longer and made two fewer word errors than 110M on our seven test clips.",
+            speechId = "parakeet-unified-en-0.6b",
+            sourceLanguage = "en",
+        ),
+        PresetDefinition(
             id = "english-captions",
             title = "English captions",
             description = "A small download for English videos, calls and podcasts.",

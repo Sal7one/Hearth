@@ -4,6 +4,7 @@ import com.sal7one.hearth.core.EngineDescriptor
 import com.sal7one.hearth.core.EngineSelection
 import com.sal7one.hearth.core.PipelineConfig
 import com.sal7one.hearth.core.PipelineStage
+import com.sal7one.hearth.desktop.data.hasDesktopVulkanPath
 import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import com.sal7one.hearth.desktop.ui.screens.settings.preferDetectedCompute
 
@@ -24,9 +25,24 @@ internal fun PipelineConfig.select(stage: PipelineStage, selection: EngineSelect
     PipelineStage.TTS -> copy(voice = selection, voiceId = if (voice?.engineId == selection?.engineId) voiceId else "")
 }
 
+/** Model hashes and profiles belong to a checkpoint. Only user tuning travels between downloads. */
+internal fun EngineSelection.withSpeechTuning(previous: EngineSelection?): EngineSelection {
+    if (previous == null || previous.engineId != engineId) return this
+    val tuning = previous.options.filter { (key, value) ->
+        when (key) {
+            "threads", "windowMs", "gpuDevice" -> true
+            "acceleration" -> value != "vulkan" || hasDesktopVulkanPath(engineId, modelId)
+            else -> false
+        }
+    }
+    return copy(options = tuning + options)
+}
+
 /** Applying a verified model keeps the options the user already set for that engine. */
 internal fun PipelineConfig.useVerifiedModel(stage: PipelineStage, verified: EngineSelection): PipelineConfig {
     val previous = selection(stage)?.takeIf { it.engineId == verified.engineId }
+    if (stage == PipelineStage.STT && previous?.modelId != verified.modelId)
+        return select(stage, verified.withSpeechTuning(previous))
     return select(stage, verified.copy(options = previous?.options.orEmpty() + verified.options))
 }
 

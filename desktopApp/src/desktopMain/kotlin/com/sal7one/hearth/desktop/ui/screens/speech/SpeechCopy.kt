@@ -27,7 +27,9 @@ internal object SpeechCopy {
     const val ADVANCED = "Advanced"
     const val ADVANCED_DETAIL = "Only if the defaults are not right for your machine."
     const val COMPUTE = "Compute"
-    const val COMPUTE_HINT = "A GPU request that fails is an error, not a fallback."
+    const val COMPUTE_HINT = "Choose where to run speech recognition."
+    const val VULKAN_HINT = "Vulkan uses the Windows GPU. If it fails, Hearth retries on CPU for the rest of this session."
+    const val FALLBACK_HINT = "Vulkan is unavailable here. Hearth will use the CPU and keep your Vulkan preference."
     const val THREADS = "Threads"
     const val THREADS_HINT = "CPU worker threads; GPU backends may still use CPU work."
 
@@ -36,7 +38,7 @@ internal object SpeechCopy {
     const val NOT_CONFIGURED = "Not configured"
     const val HOW_IT_LISTENS = "How it listens"
     const val HOW_IT_LISTENS_DETAIL =
-        "Hearth recognises utterance windows, not a token stream. A line is published when the window closes, then translation follows."
+        "A pause or the end of a window closes the line. Translation follows the finished text."
     const val ENGLISH_ONLY_WARNING =
         "An English-only model (.en) cannot produce Arabic. Hearth will say so instead of returning empty text."
 

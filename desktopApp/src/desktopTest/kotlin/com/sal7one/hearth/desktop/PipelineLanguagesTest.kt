@@ -46,6 +46,19 @@ class PipelineLanguagesTest {
         assertEquals("Egyptian Arabic", state.sources.single { it.code == "ar-eg" }.label)
     }
 
+    @Test fun parakeetExplicitUseOffersEnglishAndFlagsConflictingTranslators() {
+        val fast = card("parakeet-tdt-ctc-110m", "parakeet-local", PipelineStage.STT, setOf("en"))
+        val route = PipelineConfig(speech = EngineSelection(fast.engineId, fast.id), sourceLanguage = "auto")
+        val available = engines + EngineDescriptor(fast.engineId, "Parakeet", PipelineStage.STT, EngineKind.LOCAL, setOf("en"))
+        val models = catalog + fast
+        assertEquals(listOf("en"), pipelineLanguages(route, available, models).sources.map { it.code })
+        assertEquals("auto", route.sourceLanguage)
+        assertEquals(route.copy(sourceLanguage = "en"), normalizePipelineLanguages(route, available, models))
+        val conflict = route.copy(translation = EngineSelection("marian-local", reverse.id), sourceLanguage = "ar", targetLanguage = "en")
+        assertEquals(conflict, normalizePipelineLanguages(conflict, available, models))
+        assertContains(assertNotNull(pipelineLanguages(conflict, available, models).issue), "Parakeet")
+    }
+
     @Test fun quickMtNeverOffersAutoOrTheOppositeDirectionAndRepairsOnlyOnExplicitUse() {
         val speech = EngineSelection("whisper-local", "whisper", "/verified/whisper", options = mapOf("threads" to "3"))
         val initial = PipelineConfig(speech = speech, translation = EngineSelection("marian-local", forward.id, "/verified/quick"),

@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearth and Hex | Speech measurements</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101619;color:#f1f6f4;font:16px/1.5 system-ui,sans-serif}main{margin:auto;max-width:1150px;padding:36px 4vw 84px}header{border-bottom:1px solid #364448;padding-bottom:18px;display:flex;align-items:center;justify-content:space-between;color:#94e8ca;font-size:13px;font-weight:700;letter-spacing:.12em}h1{font-size:clamp(38px,5.6vw,76px);letter-spacing:-.055em;line-height:1.1;margin:36px 0 15px}h1 span{color:#86e7c2}p,summary,pre{color:#bac9ce;max-width:88ch}small{font-size:13px;color:#a7bdc1}nav{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 15px}button,select{font:inherit;color:inherit;border-radius:7px;cursor:pointer;border:1px solid #46585f;background:#1b272b;padding:9px 14px}button[aria-pressed=true]{background:#94e8ca;color:#0b2621;border-color:#94e8ca;font-weight:650}select{max-width:100%}.box{overflow:auto;margin-top:16px;border:1px solid #37474a;border-radius:10px}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{padding:11px 15px;text-align:right;border-bottom:1px solid #2c383e}tr:last-child td{border:0}th{background:#1c292d;color:#b9cada;font-size:13px}th:first-child,td:first-child{text-align:left}tbody tr:hover{background:#203238}td:nth-child(2){min-width:170px;position:relative}i{position:absolute;bottom:5px;left:14px;height:3px;border-radius:4px;background:#82dfbb}i.hex{background:#85afff}h2{margin:32px 0 10px;letter-spacing:-.03em}.ref{border-left:3px solid #94e8ca;padding:3px 16px;color:#ecfaf5}.utter{white-space:normal;min-width:260px;text-align:left}pre{white-space:pre-wrap;font-size:12px}details{margin-top:34px}a{color:#94e8ca}summary{cursor:pointer}@media(max-width:640px){body{font-size:14px}main{padding-top:20px}th,td{padding:10px}header{font-size:10px}}
+</style><main>
+<header>HEARTH &nbsp; / &nbsp; SPEECH BENCH <span>28 DEC 2026</span></header>
+<h1>Hearth <span>and</span> Hex</h1>
+<p>We ran the same English recordings through both projects. Compare decode time, word errors and individual transcripts. Choose the test set and the timing method below.</p>
+<nav id="suites"></nav>
+<select id="mode" aria-label="Timing method"></select>
+<p id="explain"></p><small id="stats"></small>
+<div class="box" id="ranking"></div>
+<h2>Compare transcripts</h2>
+<select id="clip" aria-label="Recording"></select>
+<p class="ref" id="reference"></p>
+<div class="box" id="outputs"></div>
+<small>Each transcript comes from the first measured pass. The timing beside it is the median for that recording.</small>
+<details><summary>Methods, scope and attribution</summary>
+<p>Samsung SM-S908E, Android 16. Windows x64 with Ryzen 7 7800X3D and RTX 5070. Hex source 02da46d, official Windows release 3.9.1 and Hearth dd2cbda6 plus the benchmark plugin. Parakeet in Hearth is experimental. No keyboard input, microphone, translation or rendered subtitle latency was measured.</p>
+<p>The matched native tests request four CPU threads. Hearth's native Nemotron manages its own workers. Model loading and the first warmup are excluded from decode times. Each total sums individual clip medians. Speed is audio duration divided by total time. Word error rate is the first measured pass's total edits divided by reference words. A single pass is a spot check. Small differences can change with run order and temperature.</p>
+<p>The 66 synthetic Hex vocabulary fixtures were decoded without a hint list. Hex’s Android diagnostic uses 11 seconds of JFK speech. Its separate 40-prompt macOS-generated set has no distributed audio in the checkout. The seven FLEURS files use Hearth Bench’s amplitude adjustment. See the raw data for per-pass timings.</p>
+<pre>@@LICENSE@@</pre></details></main>
+<script>
+const [cards,clips]=@@DATA@@;
+const $=id=>document.getElementById(id), el=(tag,s)=>{const e=document.createElement(tag);if(s!==undefined)e.textContent=s;return e};
+const modes={
+'android':['Samsung · native decode','Hex’s Android benchmark and Hearth’s native speech session on the same phone. The 110M comparison reverses order across two blocks. Unified and Hex Nemotron are desktop weights tested experimentally on Android.'],
+'windows':['Windows · native decode','The CPU comparison runs Hex’s native benchmark with the Windows runtime and the same models through Hearth JNI. CUDA is marked separately. Hearth supplies language hints for Cohere and Nemotron. Hex’s native benchmark leaves those hints unset.'],
+'hex-service':['Windows · Hex 3.9.1 service','The official portable app received local WAV requests. Timing includes loopback, audio handling and inference. CPU uses Hex defaults. Vulkan uses the RTX 5070.'],
+'hex-offline':['Windows · Hex GPU decode','The official Windows stream-bench command reports the time for full-clip Vulkan inference after warmup.'],
+'hex-finish':['Windows · Hex stream finish','One real-time playback. Finish time excludes the 200 ms held-back capture tail. Unified fell back to full decoding. Nemotron completed the stream.']};
+const names={'110':'Parakeet 110M','110m':'Parakeet 110M','parakeet-110m':'Parakeet 110M','parakeet-unified':'Parakeet Unified','unified':'Parakeet Unified','nano4':'Cohere Nano Q4','nano8':'Cohere Nano Q8','cohere-nano-q8':'Cohere Nano Q8','nemo':'Nemotron 3.5','nemotron':'Nemotron 3.5','nemotron-cuda':'Nemotron CUDA','nemotron-hex':'Nemotron · Hex GGUF','nemo-hex':'Nemotron · Hex GGUF','nemotron-q8':'Nemotron · Hex GGUF','small':'Whisper Small','tiny':'Whisper Tiny','tinyasr':'TinyASR','phonon':'Phonon 2.5'};
+function name(k){if(k.startsWith('Hex ')) return k.replace(' Q8_0','').replace(' warmed-local-http','').replace(' offline_ms','').replace(' release_ms','').replace('tdt_ctc-110m','Parakeet 110M').replace('nemotron-3.5-asr-streaming-0.6b','Nemotron').replace('unified-en-0.6b','Unified').replace('cohere-transcribe-2.0-nano','Cohere Nano');let id=k.replace(/^(hearth-|hex-native-|hex-)/,'');return (k.startsWith('hex')?'Hex':'Hearth')+' · '+(names[id]||id)}
+function table(box,titles,rows){let t=el('table'),tr=t.createTHead().insertRow();for(const title of titles)tr.append(el('th',title));let b=t.createTBody();for(const cells of rows){let tr=b.insertRow();for(const v of cells)tr.append(v instanceof HTMLElement?v:el('td',v))}$(box).replaceChildren(t)}
+let suite='fleurs',card,sorted;
+function inspect(){const clip=clips[suite].find(c=>c.id===$('clip').value);$('reference').textContent=clip.reference;
+table('outputs',['Engine','Median','Transcript'],sorted.map(e=>{let row=card.rows.find(r=>r[0]===e.engine&&r[1]===clip.id&&r[2]===1),td=el('td',row[4]||'∅');td.className='utter';return [name(e.engine),e.clip_median_ms[clip.id].toFixed(1)+' ms',td]}))}
+function render(){const m=$('mode').value;card=cards[suite+'-'+m];sorted=[...card.results].sort((a,b)=>a.total_ms-b.total_ms);$('explain').textContent=modes[m][1];$('stats').textContent=[card.clips+' recordings',(card.audio_ms/1000).toFixed(2)+' s audio',card.reference_words+' words','Lower WER is better'].join('    /    ');
+table('ranking',['Engine','Speed','Time','Word edits','WER','Passes'],sorted.map(e=>{const td=el('td',e.realtime?e.realtime.toFixed(2)+'×':'—'),bar=el('i');bar.className=/^hex/i.test(e.engine)?'hex':'';bar.style.width=(e.realtime?82*e.realtime/sorted[0].realtime:0)+'%';td.append(bar);return[name(e.engine),td,e.total_ms.toFixed(1)+' ms',e.edits,e.wer_percent.toFixed(2)+'%',e.runs]}));inspect()}
+function choose(k){const old=$('mode').value;suite=k;for(let b of $('suites').children)b.setAttribute('aria-pressed',b.dataset.s===k);$('mode').replaceChildren();for(const [key,v] of Object.entries(modes))if(cards[k+'-'+key])$('mode').add(new Option(v[0],key));if(cards[k+'-'+old])$('mode').value=old;$('clip').replaceChildren(...clips[k].map(c=>new Option(c.id+' · '+c.duration_ms/1000+' s',c.id)));render()}
+for(const [k,n] of Object.entries({fleurs:'Hearth · 7 recordings',jfk:'Hex · JFK diagnostic',vocabulary:'Hex · 66 vocabulary clips'})){const b=el('button',n);b.dataset.s=k;b.onclick=()=>choose(k);$('suites').append(b)}
+$('mode').onchange=render;$('clip').onchange=inspect;choose(suite);
+</script></html>

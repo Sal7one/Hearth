@@ -90,7 +90,8 @@ internal class HandsFree(
     var follow by mutableStateOf(true)
     var useMeta by mutableStateOf(false)
     var provider by mutableStateOf<SpeechProvider?>(null)
-    val sourceLabel get() = provider?.name ?: if (useMeta) "Meta" else "Hearth"
+    var headset by mutableStateOf(HeadsetSpeech.Vosk)
+    val sourceLabel get() = provider?.name ?: if (useMeta) "Meta" else headset.title
     var useService by mutableStateOf(false)
     var active by mutableStateOf(false)
         private set
@@ -139,7 +140,7 @@ internal class HandsFree(
                 val stages = engineRegistry(allowCloud = service != null) {
                     translate(engine.descriptor, engine)
                 }
-                val normalize = service == null && input is LocalLiveInput
+                val normalize = service == null && input is LocalLiveInput && headset == HeadsetSpeech.Vosk
                 val conversation = LiveConversation(this, target, clock) { text ->
                     stages.translate(if (normalize) forTranslation(text) else text, selection, "en", target)
                 }

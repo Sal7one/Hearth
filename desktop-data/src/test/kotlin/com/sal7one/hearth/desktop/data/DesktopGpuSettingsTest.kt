@@ -27,6 +27,23 @@ class DesktopGpuSettingsTest {
         } finally { store.closeAndJoin(); directory.toFile().deleteRecursively() }
     }
 
+    @Test fun vulkanIsPortableOnlyForSupportedSpeechAdapters() {
+        val option = mapOf("acceleration" to "vulkan", "windowMs" to "2000")
+        for ((engine, model) in listOf(
+            "parakeet-local" to "parakeet-tdt-ctc-110m",
+            "parakeet-local" to "parakeet-unified-en-0.6b",
+            "cohere-v2-local" to "cohere-transcribe-2.0-nano-q8",
+        )) {
+            val route = EngineSelection(engine, model, options = option)
+            val config = PipelineConfig(speech = route)
+            assertEquals(config, SetupCodec.decode(SetupCodec.encode(config), portable = true))
+            assertFailsWith<IllegalArgumentException> { SetupCodec.encode(PipelineConfig(translation = route)) }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SetupCodec.encode(PipelineConfig(speech = EngineSelection("cohere-v2-local", "cohere-transcribe-2.0-nano", options = option)))
+        }
+    }
+
     @Test fun invalidComputeAndDeviceValuesFailBeforePersistenceOrImport() {
         for (device in listOf("-1", "1.0", "", "gpu0", "2147483648")) {
             assertFailsWith<IllegalArgumentException> {

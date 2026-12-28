@@ -21,11 +21,39 @@ class NativeBundleMetadataTests(unittest.TestCase):
                   mock.patch.object(module, 'snapshot', return_value={}),
                   mock.patch.object(module.subprocess, 'run'),
                   mock.patch.object(module, 'speech_backend_install') as cpp,
+                  mock.patch.object(module, 'parakeet_install') as parakeet,
                   mock.patch.object(module, 'tinyasr_install', side_effect=StopIteration) as tinyasr):
                 with self.assertRaises(StopIteration):
                     module.main()
                 cpp.assert_not_called()
+                parakeet.assert_not_called()
                 tinyasr.assert_called_once_with(folder, False)
+
+    def test_parakeet_vulkan_includes_cpu_plugin_and_keeps_existing_cuda(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            args = ['build-native.py', '--stage', 'backend', '--speech-backends', 'parakeet-vulkan',
+                    '--build-dir', temp, '--output', temp]
+            with (mock.patch.object(module.platform, 'system', return_value='Windows'),
+                  mock.patch.object(module.platform, 'machine', return_value='AMD64'),
+                  mock.patch.object(module.sys, 'argv', args),
+                  mock.patch.object(module, 'snapshot', return_value={}),
+                  mock.patch.object(module.subprocess, 'run'),
+                  mock.patch.object(module.windows_stages, 'speech_backends') as other,
+                  mock.patch.object(module, 'parakeet_install', side_effect=StopIteration) as install):
+                with self.assertRaises(StopIteration):
+                    module.main()
+                other.assert_not_called()
+                install.assert_called_once_with(folder, True, True, 2)
+            with mock.patch.object(module.subprocess, 'run') as run:
+                revision = module.parakeet_install(folder, True, True, 2)
+                self.assertRegex(revision, r'^[0-9a-f]{40}$')
+                self.assertEqual([call.args[0][4] for call in run.call_args_list], ['windows-cpu', 'windows-vulkan'])
+
+    def test_apple_silicon_builds_parakeet_cpu_alone(self):
+        with mock.patch.object(module.subprocess, 'run') as run:
+            module.parakeet_install(Path('out'), False, False, 2)
+            self.assertEqual([call.args[0][4] for call in run.call_args_list], ['macos-cpu'])
 
     def test_qwen_auto_language_is_retained_before_scaffold_is_removed(self):
         anchor = '        cleaned_ids.assign(std::next(asr_text_it), generated_ids.end());'

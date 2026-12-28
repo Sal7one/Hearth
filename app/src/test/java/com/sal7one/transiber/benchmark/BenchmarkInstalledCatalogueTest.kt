@@ -2,6 +2,7 @@ package com.sal7one.transiber.benchmark
 
 import com.sal7one.common_jni.speech.SpeechModelPackage
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.transiber.createTestSymlink
 import com.sal7one.transiber.models.PublisherSpeechReceipts
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.models.SpeechComponent
@@ -65,7 +66,7 @@ class BenchmarkInstalledCatalogueTest {
         val file = File(candidate.file, "encoder.ort")
         val other = File(root, "outside.ort").apply { writeBytes(file.readBytes()) }
         file.delete()
-        Files.createSymbolicLink(file.toPath(), other.toPath())
+        createTestSymlink(file, other)
         assertTrue(BenchmarkInstalledCatalogue.map(listOf(candidate), root, listOf(artifact)).isEmpty())
     }
 

@@ -1,5 +1,6 @@
 package com.sal7one.transiber.setup
 
+import com.sal7one.transiber.createTestSymlink
 import org.junit.Assert.*
 import org.junit.Test
 import java.nio.file.Files
@@ -23,15 +24,23 @@ class SetupModelVerifierTest {
             assertThrows(Exception::class.java) { verifier.inspect(file, expected) }
         } finally { file.delete() }
     }
-    @Test fun deletedModelsAndNewTreeLinksInvalidateAPreviewReceipt() {
+    @Test fun deletedModelsInvalidateAPreviewReceipt() {
+        val file = Files.createTempFile("setup-verify", ".bin").toFile()
+        try {
+            file.writeText("model")
+            val verifier = SetupModelVerifier()
+            verifier.inspect(file)
+            assertTrue(file.delete())
+            assertThrows(Exception::class.java) { verifier.inspect(file) }
+        } finally { file.delete() }
+    }
+    @Test fun newTreeLinksInvalidateAPreviewReceipt() {
         val root = Files.createTempDirectory("setup-tree").toFile()
         try {
             val file = root.resolve("model.bin").apply { writeText("model") }
             val verifier = SetupModelVerifier(); verifier.inspect(root)
-            Files.createSymbolicLink(root.resolve("link").toPath(), file.toPath())
+            createTestSymlink(root.resolve("link"), file)
             assertThrows(Exception::class.java) { verifier.inspect(root) }
-            root.resolve("link").delete(); file.delete()
-            assertThrows(Exception::class.java) { verifier.inspect(file) }
         } finally { root.deleteRecursively() }
     }
 }

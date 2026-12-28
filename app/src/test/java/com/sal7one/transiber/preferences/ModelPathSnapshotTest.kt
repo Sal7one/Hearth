@@ -1,11 +1,11 @@
 package com.sal7one.transiber.preferences
 
+import com.sal7one.transiber.createTestSymlink
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.nio.file.Files
 
 class ModelPathSnapshotTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -13,7 +13,7 @@ class ModelPathSnapshotTest {
         // Android exposes /data/user/0 while installers publish canonical /data/data paths.
         val actual = temporary.newFolder("data-data").canonicalFile
         val alias = File(temporary.root,"data-user-0")
-        Files.createSymbolicLink(alias.toPath(),actual.toPath())
+        createTestSymlink(alias, actual)
         val installed = File(actual,"models/whisper.bin").apply {parentFile!!.mkdirs();writeText("pinned model")}
         val canonical = ModelPathSnapshots.capture(alias,installed,installed.length())
         val lexical = ModelPathSnapshots.capture(alias,File(alias,"models/whisper.bin"),installed.length())
@@ -21,7 +21,7 @@ class ModelPathSnapshotTest {
         assertTrue(ModelPathSnapshots.check(alias,lexical).available)
         // An extra link inside that root is still forbidden, even when it points to a valid model.
         val nested = File(actual,"models/alias.bin")
-        Files.createSymbolicLink(nested.toPath(),installed.toPath())
+        createTestSymlink(nested, installed)
         assertThrows(IllegalArgumentException::class.java) {ModelPathSnapshots.capture(alias,nested)}
     }
     @Test fun availabilityChecksMissingSizeAndModificationsWithoutHashing() {
@@ -51,16 +51,19 @@ class ModelPathSnapshotTest {
         nested.delete()
         assertFalse(ModelPathSnapshots.check(root, binding).available)
     }
-    @Test fun bindingsRejectOutsidePathsLinksAndManifestTraversal() {
+    @Test fun bindingsRejectOutsidePathsAndManifestTraversal() {
         val root = temporary.newFolder("private")
         val outside = temporary.newFile("external-model")
         assertThrows(IllegalArgumentException::class.java) { ModelPathSnapshots.capture(root, outside) }
         val model = File(root, "models").apply { mkdirs() }
-        val link = File(model, "linked.bin")
-        Files.createSymbolicLink(link.toPath(), outside.toPath())
-        assertThrows(IllegalArgumentException::class.java) { ModelPathSnapshots.capture(root, model) }
         assertFalse(ModelPathSnapshots.check(root, BoundModelPath(model.path, true, 1,
             listOf(BoundModelFile("../../external-model", 1, 0)))).available)
+    }
+    @Test fun bindingsRejectLinksToExternalFiles() {
+        val root = temporary.newFolder("private")
+        val model = File(root, "models").apply { mkdirs() }
+        createTestSymlink(File(model, "linked.bin"), temporary.newFile("external-model"))
+        assertThrows(IllegalArgumentException::class.java) { ModelPathSnapshots.capture(root, model) }
     }
     @Test fun selectedMissingPathsRemainRepairableAndSizeMismatchCannotBeBlessedAtLaunch() {
         val root = temporary.newFolder("private")

@@ -7,6 +7,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechTuningTest {
+    @Test fun patientExtendsOnlyTheThreeNewCheckpointsAndKeepsTheStandardSilenceCutoff() {
+        val patient = SpeechTuning(12_000, 600)
+        assertEquals(patient, SpeechTuning.PATIENT)
+        assertEquals(SpeechTuning.STANDARD.silenceMs, patient.silenceMs)
+        assertTrue(SpeechTuning.isValid(patient.maxUtteranceMs, patient.silenceMs))
+        assertFalse(patient.isStandard)
+        val supported = setOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8)
+        val written = prefs()
+        for (profile in SpeechProfile.entries) {
+            assertEquals(profile.id, profile in supported, SpeechTuning.offersPatient(profile))
+            assertEquals(profile.id, patient.takeIf { profile in supported }, patient.presetFor(profile))
+            assertNull(SpeechTuning(12_000, 620).presetFor(profile))
+            SpeechTuning.writeInto(written, profile.id, patient)
+            assertEquals(patient, SpeechTuning.fromPreferences(written, profile.id))
+        }
+        for (profile in supported) {
+            SpeechTuning.writeInto(written, profile.id, SpeechTuning.STANDARD)
+            assertNull(SpeechTuning.fromPreferences(written, profile.id))
+        }
+        assertEquals(patient, SpeechTuning.fromPreferences(written, SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id))
+    }
+
     private fun prefs(vararg pairs: Pair<String, Int>): MutablePreferences =
         mutablePreferencesOf(*pairs.map { androidx.datastore.preferences.core.intPreferencesKey(it.first) to it.second }.toTypedArray())
 

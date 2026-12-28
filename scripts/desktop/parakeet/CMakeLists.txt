@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.22)
+project(hearth_parakeet LANGUAGES CXX)
+option(HEARTH_PARAKEET_VULKAN "Build a separate Windows Vulkan plugin" OFF)
+
+if(NOT APPLE AND NOT (WIN32 AND MSVC))
+    message(FATAL_ERROR "Parakeet desktop requires Windows MSVC or macOS")
+endif()
+if(HEARTH_PARAKEET_VULKAN AND NOT WIN32)
+    message(FATAL_ERROR "The Vulkan plugin is Windows-only")
+endif()
+
+# Separate plugins keep Vulkan's driver dependency out of the CPU path.
+set(plugin hearth_parakeet)
+if(HEARTH_PARAKEET_VULKAN)
+    set(plugin hearth_parakeet_vulkan)
+endif()
+add_library(${plugin} SHARED "${HEARTH_ROOT}/common-jni/src/main/cpp/speech/parakeet/parakeet_backend.cpp")
+target_compile_features(${plugin} PRIVATE cxx_std_17)
+target_compile_definitions(${plugin} PRIVATE TRANSCRIBE_STATIC)
+target_include_directories(${plugin} PRIVATE "${TRANSCRIBE_SOURCE}/include")
+set_target_properties(${plugin} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
+# Link only the matching static runtime. No shared ggml across speech engines.
+function(archive dir stem)
+    target_link_libraries(${plugin} PRIVATE
+        "${TRANSCRIBE_BUILD}/${dir}/${CMAKE_STATIC_LIBRARY_PREFIX}${stem}${CMAKE_STATIC_LIBRARY_SUFFIX}")
+endfunction()
+archive(src transcribe)
+archive(ggml/src ggml)
+archive(ggml/src ggml-cpu)
+if(HEARTH_PARAKEET_VULKAN)
+    find_package(Vulkan REQUIRED)
+    archive(ggml/src/ggml-vulkan ggml-vulkan)
+    target_link_libraries(${plugin} PRIVATE Vulkan::Vulkan)
+    target_compile_definitions(${plugin} PRIVATE HEARTH_PARAKEET_VULKAN=1)
+endif()
+archive(ggml/src ggml-base)
+if(MSVC)
+    target_compile_options(${plugin} PRIVATE /utf-8)
+    target_compile_definitions(${plugin} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+    target_link_libraries(${plugin} PRIVATE "-framework Accelerate")
+    target_link_options(${plugin} PRIVATE
+        "LINKER:-exported_symbol,_hearth_speech_backend_v1"
+        "LINKER:-exported_symbol,_hearth_parakeet_file_backend_v1")
+endif()

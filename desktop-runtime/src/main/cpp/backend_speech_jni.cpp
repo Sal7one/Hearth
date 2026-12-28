@@ -3,6 +3,7 @@
 #include "lease_registry.h"
 #include "backend_abi.h"
 #include "tinyasr/versions.h"
+#include "parakeet/versions.h"
 
 #include <algorithm>
 #include <atomic>
@@ -17,12 +18,37 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <intrin.h>
+#if defined(__AVX__) || defined(__AVX2__)
+#error The speech loader must stay baseline x64 to probe optimized plugins safely.
+#endif
 #else
 #include <dlfcn.h>
 #endif
 
 namespace {
 #ifdef _WIN32
+// Both Windows Parakeet plugins link ggml-cpu built with MSVC /arch:AVX2.
+// Vulkan still uses CPU operations. Check XMM/YMM state before loading either DLL.
+bool parakeetCpuSupported() {
+    int regs[4]{};
+    __cpuid(regs, 0);
+    if (regs[0] < 7) return false;
+    __cpuidex(regs, 1, 0);
+    constexpr unsigned avx = (1u << 12) | (1u << 27) | (1u << 28) | (1u << 29); // FMA, OSXSAVE, AVX, F16C
+    if ((regs[2] & avx) != avx || (_xgetbv(0) & 6) != 6) return false;
+    __cpuidex(regs, 7, 0);
+    constexpr unsigned ext = (1u << 3) | (1u << 5) | (1u << 8); // BMI1, AVX2, BMI2
+    return (regs[1] & ext) == ext;
+}
+
+void requireParakeetCpu() {
+    static const bool supported = parakeetCpuSupported();
+    if (!supported) throw std::runtime_error(
+        "Parakeet and Cohere Nano on Windows require AVX2, FMA, F16C, BMI1 and BMI2 with AVX enabled by the OS. "
+        "Choose another speech engine.");
+}
+
 // The verified absolute UTF-8 path is loaded as given; its dependencies resolve beside it.
 void* openLibrary(const std::string& path, std::string& error) {
     const int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), static_cast<int>(path.size()), nullptr, 0);
@@ -76,7 +102,16 @@ struct Backend {
             const std::string& acceleration) {
         try {
         if (threads < 1 || threads > 32) throw std::invalid_argument("Speech threads must be 1–32");
-        if (!validAcceleration(acceleration)) throw std::invalid_argument("Speech acceleration must be cpu, cuda or cuda:<device>");
+        // Windows shares the Parakeet plugin with Cohere Nano Q8. Mac's
+        // Cohere plugin is independently pinned and also owns speaker labels.
+#ifdef _WIN32
+        const bool parakeetLibrary = expectedId == "parakeet" || expectedId == "cohere_v2";
+        if (parakeetLibrary) requireParakeetCpu();
+#else
+        const bool parakeetLibrary = expectedId == "parakeet";
+#endif
+        if (parakeetLibrary ? (acceleration != "cpu" && acceleration != "vulkan") : !validAcceleration(acceleration))
+            throw std::invalid_argument("Unsupported speech backend acceleration");
         if (language.size() > 32) throw std::invalid_argument("Speech language is too long");
         if (entrySymbol.empty() || entrySymbol.size() > 128) throw std::invalid_argument("Speech backend entry symbol is invalid");
         std::string loadError;
@@ -93,6 +128,8 @@ struct Backend {
         }
         if (expectedId == "tinyasr" && (!api->revision || std::strcmp(api->revision, HEARTH_TINYASR_REVISION) != 0))
             throw std::runtime_error("TinyASR runtime revision mismatch. Rebuild the desktop speech bundle.");
+        if (parakeetLibrary && (!api->revision || std::strcmp(api->revision, HEARTH_PARAKEET_DESKTOP_REVISION) != 0))
+            throw std::runtime_error("Parakeet runtime revision mismatch. Rebuild the desktop speech bundle.");
         if (!api->create || !api->destroy || !api->push || !api->next || !api->finish || !api->reset || !api->last_error || !api->execution_info) {
             throw std::runtime_error("Speech backend is missing required ABI operations");
         }
@@ -191,6 +228,14 @@ stt::concurrency::LeaseRegistry<Backend> backends;
 
 extern "C" JNIEXPORT jint JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_protocolVersion(JNIEnv*, jobject) { return 1; }
 
+#ifdef _WIN32
+extern "C" JNIEXPORT void JNICALL Java_com_sal7one_hearth_desktop_runtime_DesktopNativeLibraries_requireParakeetCpu(
+    JNIEnv* env, jobject) {
+    try { requireParakeetCpu(); }
+    catch (const std::exception& e) { desktopFail(env, e.what()); }
+}
+#endif
+
 namespace {
 // `acceleration` is null for the CPU entry point, which older callers and every CPU backend use.
 jlong createBackend(JNIEnv* env, jbyteArray library, jbyteArray backendId, jbyteArray entrySymbol, jbyteArray model,
@@ -227,6 +272,25 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_sal7one_common_1jni_desktop_DesktopB
     if (!acceleration) { desktopFail(env, "Speech acceleration is required"); return 0; }
     return createBackend(env, library, backendId, entrySymbol, model, encoder, decoder, tokenizer, convFrontend, language,
         threads, rightContext, maximumMs, silenceMs, thresholdDb, acceleration);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_parakeetVulkanReady(
+    JNIEnv* env, jobject, jbyteArray library) {
+    try {
+#ifdef _WIN32
+        requireParakeetCpu();
+#endif
+        const std::string path = desktopUtf8(env, library, 4096);
+        std::string error;
+        void* handle = openLibrary(path, error);
+        if (!handle) throw std::runtime_error("Could not load Vulkan speech backend: " + error);
+        struct Closer { void* library; ~Closer() { closeLibrary(library); } } closer{handle};
+        using Probe = int (*)();
+        const auto probe = reinterpret_cast<Probe>(findSymbol(handle, "hearth_parakeet_vulkan_ready"));
+        if (!probe) throw std::runtime_error("Missing Parakeet Vulkan readiness probe");
+        return probe() == 1 ? JNI_TRUE : JNI_FALSE;
+    } catch (const std::exception& e) { desktopFail(env, e.what()); return JNI_FALSE; }
+    catch (...) { desktopFail(env, "Unknown Parakeet Vulkan probe failure"); return JNI_FALSE; }
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_gpuDevices(

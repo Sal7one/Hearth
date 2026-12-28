@@ -185,6 +185,10 @@ def require_exports(dylib, prefix, expected):
 
 def snapshot():
     paths = [ROOT / "scripts/desktop/build-native.py", ROOT / "scripts/desktop/windows_stages.py"]
+    paths.extend([ROOT / "scripts/speech/build-parakeet.py", ROOT / "scripts/desktop/parakeet/CMakeLists.txt",
+                  ROOT / "common-jni/src/main/cpp/speech/parakeet/versions.h",
+                  ROOT / "common-jni/src/main/cpp/speech/parakeet/parakeet_backend.cpp"])
+    paths.extend((ROOT / "common-jni/src/main/assets/licenses/parakeet").glob("*-LICENSE.txt"))
     paths.extend([ROOT / "scripts/tinyasr/build.py", ROOT / "docs/models/tinyasr.json",
                   ROOT / "common-jni/src/main/cpp/speech/tinyasr/versions.h"])
     runtime = ROOT / "scripts/tinyasr/runtime"
@@ -477,6 +481,19 @@ def tinyasr_install(output, windows):
     return json.loads((ROOT / "docs/models/tinyasr.json").read_text(encoding="utf-8"))["runtimeRevision"]
 
 
+def parakeet_install(output, windows, vulkan, jobs):
+    """Always stage CPU. Only the companion DLL may import the Vulkan loader."""
+    targets = ["windows-cpu" if windows else "macos-cpu"]
+    if vulkan:
+        targets.append("windows-vulkan")
+    for target in targets:
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts/speech/build-parakeet.py"),
+                        "--target", target, "--root", str(ROOT / "build/speech-parakeet"),
+                        "--jobs", str(jobs), "--output", str(output)], check=True)
+    versions = (ROOT / "common-jni/src/main/cpp/speech/parakeet/versions.h").read_text(encoding="utf-8")
+    return re.search(r'^#define HEARTH_PARAKEET_DESKTOP_REVISION "([a-f0-9]{40})"$', versions, re.M)[1]
+
+
 def speech_backend_install(names, output, jobs):
     """Build the pinned speech backends with the host recipe and stage their dylibs."""
     environment = os.environ.copy()
@@ -736,7 +753,7 @@ def magpie_install(output, nemo_root, build_dir, jobs, windows=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=["all", "whisper", "translation", "supertonic", "ocr", "onnx", "ct2", "moss", "omnivoice", "magpie", "chatterbox", "backend", "vosk", "ming"], default="all")
-    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: tinyasr, transcribepsy, nemotron, transcribe_cpp (macOS arm64), nemotron-cuda (Windows x64). "
+    parser.add_argument("--speech-backends", help="Comma-separated speech backends to stage: tinyasr, parakeet, transcribepsy, nemotron, transcribe_cpp (macOS arm64), nemotron-cuda, parakeet-vulkan (Windows x64, requires VULKAN_SDK and also builds CPU). "
                         "Default: every backend this host can build; nemotron-cuda only when fetch-cuda-toolkit.py has fetched its build tools")
     parser.add_argument("--llama-root", type=Path, default=ROOT / "build/translation-runtime/llama.cpp")
     parser.add_argument("--sherpa-root", type=Path, default=ROOT / "build/desktop-dependencies/sherpa-onnx")
@@ -771,7 +788,7 @@ def main():
     intel_mac = target == "macos-x64"
     supported = {
         "macos-arm64": EXTENDED_STAGES,
-        "macos-x64": ["backend"],  # TinyASR uses the portable CPU backend.
+        "macos-x64": ["backend"],  # The Intel Mac catalog includes TinyASR only in this stage.
         "windows-x64": WINDOWS_EXTENDED_STAGES,
     }.get(target, [])
     if args.stage == "all":
@@ -783,10 +800,14 @@ def main():
         if name in EXTENDED_STAGES and name not in supported and not (windows and name in WINDOWS_ON_REQUEST_STAGES):
             parser.error(f"The {name} stage is built for macOS arm64{' and Windows x64' if name in WINDOWS_EXTENDED_STAGES + WINDOWS_ON_REQUEST_STAGES else ''} only; host is {target}")
     if args.speech_backends is None:
-        speech_backends = ["tinyasr"] if intel_mac else ["transcribepsy", "nemotron", "tinyasr"]
+        speech_backends = ["tinyasr"]
+        if not intel_mac:
+            speech_backends.extend(["transcribepsy", "nemotron", "parakeet"])
         if target == "macos-arm64":
             speech_backends.append("transcribe_cpp")
         if windows and "backend" in stages:
+            if os.environ.get("VULKAN_SDK"):
+                speech_backends.append("parakeet-vulkan")
             # The GPU backend needs the pinned CUDA build tools; without them the CPU backends are the whole build.
             try:
                 windows_stages.cuda_tools.verify()
@@ -795,7 +816,10 @@ def main():
                 print(f"Nemotron CUDA backend not built: {reason}. To build it: python scripts/desktop/fetch-cuda-toolkit.py --accept-nvidia-eula", file=sys.stderr)
     else:
         speech_backends = [value.strip() for value in args.speech_backends.split(",") if value.strip()]
-    allowed = ("tinyasr",) if intel_mac else ("transcribepsy", "nemotron", "tinyasr", "nemotron-cuda" if windows else "transcribe_cpp")
+    allowed = ["tinyasr"]
+    if not intel_mac:
+        allowed.extend(["transcribepsy", "nemotron", "parakeet"])
+        allowed.extend(["nemotron-cuda", "parakeet-vulkan"] if windows else ["transcribe_cpp"])
     if any(value not in allowed for value in speech_backends):
         parser.error("--speech-backends accepts " + ", ".join(allowed) + " on this host")
     if args.nemotron_cuda_native:
@@ -892,10 +916,10 @@ def main():
     backend_revisions = None
     nemotron_cuda = None
     vosk_upstreams = None
-    cpp_backends = [name for name in speech_backends if name != "tinyasr"]
+    cpp_backends = [name for name in speech_backends if name not in ("tinyasr", "parakeet", "parakeet-vulkan")]
     if "backend" in stages:
         if not cpp_backends:
-            # A TinyASR-only rebuild must leave installed C++ backends and their notices intact.
+            # Standalone plugin rebuilds leave other installed backends and notices intact.
             backend_revisions = {}
         elif windows:
             backend_revisions, nemotron_cuda = windows_stages.speech_backends(cpp_backends, output, args.jobs,
@@ -907,6 +931,12 @@ def main():
             backend_revisions = speech_backend_install(cpp_backends, output, args.jobs)
         if "tinyasr" in speech_backends:
             backend_revisions["tinyasrRevision"] = tinyasr_install(output, windows)
+        if "parakeet" in speech_backends or "parakeet-vulkan" in speech_backends:
+            backend_revisions["parakeetRevision"] = parakeet_install(
+                output, windows, "parakeet-vulkan" in speech_backends, args.jobs)
+            if windows and "parakeet-vulkan" not in speech_backends:
+                # A CPU-only refresh must not ship a stale companion with a different runtime.
+                (output / "hearth_parakeet_vulkan.dll").unlink(missing_ok=True)
     ming_revisions = None
     if "ming" in stages:
         ming_revisions = ming_install(output, windows)
@@ -986,13 +1016,14 @@ def main():
             installed_backend = output / "hearth_desktop_backend_speech.dll"
             if not installed_backend.is_file():
                 raise RuntimeError("The desktop speech backend bridge was not staged")
-            windows_stages.require_exports(installed_backend, "Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 10)
+            windows_stages.require_exports(installed_backend, "Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 11)
+            windows_stages.require_symbols(installed_backend, ["Java_com_sal7one_hearth_desktop_runtime_DesktopNativeLibraries_requireParakeetCpu"])
             windows_stages.require_system_imports(installed_backend)
         elif stage == "backend":
             installed_backend = output / "libhearth_desktop_backend_speech.dylib"
             if not installed_backend.is_file():
                 raise RuntimeError("The desktop speech backend bridge was not staged")
-            require_exports(installed_backend, "_Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 10)
+            require_exports(installed_backend, "_Java_com_sal7one_common_1jni_desktop_DesktopBackendSpeechNative_", 11)
         if stage == "vosk" and windows:
             installed_vosk = output / "hearth_vosk.dll"
             if not installed_vosk.is_file():

@@ -1,0 +1,418 @@
+{
+  "group": "windows",
+  "suite": "jfk",
+  "normalization": "hex-android",
+  "clips": 1,
+  "reference_words": 22,
+  "audio_ms": 11000.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "hearth-cohere-nano-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 501.9808,
+      "median_round_ms": 501.9808,
+      "round_ms": [
+        496.8953,
+        501.9808,
+        567.9455
+      ],
+      "clip_median_ms": {
+        "hjfk": 501.9808
+      },
+      "realtime": 21.913188711600124,
+      "median_ms": 501.9808,
+      "peak_rss_mib": null,
+      "median_load_ms": 260.1439,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 2155.1642,
+      "median_round_ms": 2155.1642,
+      "round_ms": [
+        2331.6895,
+        2155.1642,
+        2132.4423
+      ],
+      "clip_median_ms": {
+        "hjfk": 2155.1642
+      },
+      "realtime": 5.104019452438937,
+      "median_ms": 2155.1642,
+      "peak_rss_mib": null,
+      "median_load_ms": 202.5739,
+      "edits": 2,
+      "edits_by_run": [
+        2,
+        2,
+        2
+      ],
+      "wer_percent": 9.090909090909092,
+      "wer_percent_by_run": [
+        9.090909090909092,
+        9.090909090909092,
+        9.090909090909092
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron-cuda",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 261.2945,
+      "median_round_ms": 261.2945,
+      "round_ms": [
+        261.2945,
+        253.3836,
+        262.9616
+      ],
+      "clip_median_ms": {
+        "hjfk": 261.2945
+      },
+      "realtime": 42.09809238235018,
+      "median_ms": 261.2945,
+      "peak_rss_mib": null,
+      "median_load_ms": 416.4445,
+      "edits": 2,
+      "edits_by_run": [
+        2,
+        2,
+        2
+      ],
+      "wer_percent": 9.090909090909092,
+      "wer_percent_by_run": [
+        9.090909090909092,
+        9.090909090909092,
+        9.090909090909092
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-nemotron-hex",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1120.1025,
+      "median_round_ms": 1120.1025,
+      "round_ms": [
+        980.0133,
+        1120.1025,
+        1228.9517
+      ],
+      "clip_median_ms": {
+        "hjfk": 1120.1025
+      },
+      "realtime": 9.820529817583658,
+      "median_ms": 1120.1025,
+      "peak_rss_mib": null,
+      "median_load_ms": 482.8409,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-parakeet-110m",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 171.6549,
+      "median_round_ms": 171.6549,
+      "round_ms": [
+        184.3414,
+        169.8095,
+        171.6549
+      ],
+      "clip_median_ms": {
+        "hjfk": 171.6549
+      },
+      "realtime": 64.08206232388356,
+      "median_ms": 171.6549,
+      "peak_rss_mib": null,
+      "median_load_ms": 253.4952,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-parakeet-unified",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 809.0255,
+      "median_round_ms": 809.0255,
+      "round_ms": [
+        788.9286,
+        809.0255,
+        1163.0912
+      ],
+      "clip_median_ms": {
+        "hjfk": 809.0255
+      },
+      "realtime": 13.5966048041749,
+      "median_ms": 809.0255,
+      "peak_rss_mib": null,
+      "median_load_ms": 398.3002,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-phonon-2.5",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 390.9168,
+      "median_round_ms": 390.9168,
+      "round_ms": [
+        415.7948,
+        390.9168,
+        375.77
+      ],
+      "clip_median_ms": {
+        "hjfk": 390.9168
+      },
+      "realtime": 28.138979956860386,
+      "median_ms": 390.9168,
+      "peak_rss_mib": null,
+      "median_load_ms": 2262.5615,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hearth-tinyasr",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 1339.7878,
+      "median_round_ms": 1339.7878,
+      "round_ms": [
+        1472.7002,
+        1339.7878,
+        1336.402
+      ],
+      "clip_median_ms": {
+        "hjfk": 1339.7878
+      },
+      "realtime": 8.210255385218465,
+      "median_ms": 1339.7878,
+      "peak_rss_mib": null,
+      "median_load_ms": 418.5817,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-110m",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 217.4,
+      "median_round_ms": 217.4,
+      "round_ms": [
+        214.0,
+        217.4,
+        219.9
+      ],
+      "clip_median_ms": {
+        "hjfk": 217.4
+      },
+      "realtime": 50.59797608095676,
+      "median_ms": 217.4,
+      "peak_rss_mib": 258.55859375,
+      "median_load_ms": 61.4,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-cohere-nano-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 612.8,
+      "median_round_ms": 612.8,
+      "round_ms": [
+        616.8,
+        599.1,
+        612.8
+      ],
+      "clip_median_ms": {
+        "hjfk": 612.8
+      },
+      "realtime": 17.950391644908617,
+      "median_ms": 612.8,
+      "peak_rss_mib": 611.140625,
+      "median_load_ms": 66.3,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-nemotron-q8",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 822.0,
+      "median_round_ms": 822.0,
+      "round_ms": [
+        1001.8,
+        822.0,
+        815.6
+      ],
+      "clip_median_ms": {
+        "hjfk": 822.0
+      },
+      "realtime": 13.38199513381995,
+      "median_ms": 822.0,
+      "peak_rss_mib": 1177.203125,
+      "median_load_ms": 288.4,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "hex-native-unified",
+      "runs": 3,
+      "warmup_clips": 1,
+      "total_ms": 877.5,
+      "median_round_ms": 877.5,
+      "round_ms": [
+        868.7,
+        877.5,
+        940.0
+      ],
+      "clip_median_ms": {
+        "hjfk": 877.5
+      },
+      "realtime": 12.535612535612536,
+      "median_ms": 877.5,
+      "peak_rss_mib": 1097.1484375,
+      "median_load_ms": 253.6,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    }
+  ]
+}

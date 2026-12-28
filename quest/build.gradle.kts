@@ -5,6 +5,8 @@ plugins {
     id("com.meta.spatial.plugin") version "0.15.0"
 }
 
+kotlin { jvmToolchain(17) }
+
 android {
     namespace = "com.sal7one.hearth.quest"
     compileSdk = 36
@@ -32,9 +34,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging.resources.excludes += setOf("META-INF/LICENSE", "/META-INF/{AL2.0,LGPL2.1}")
-    // Use Hearth's Vosk and CT2 engines, plus libcommon_jni's dynamic dependencies.
+    // Keep Vosk, CT2 and the CPU adapters for Parakeet + Cohere Transcribe 2.
+    packaging.jniLibs.keepDebugSymbols += setOf(
+        "**/libhearth_parakeet.so", "**/libhearth_transcribe_cpp.so", "**/libhearth_transcribe_cpp_dotprod.so",
+    )
     packaging.jniLibs.excludes += setOf(
-        "**/libhearth_*.so", "**/libtransiber_translation*.so",
+        "**/libhearth_tinyasr*.so",
+        "**/libhearth_audar*.so", "**/libhearth_nemotron*.so", "**/libhearth_owsm*.so",
+        "**/libhearth_qwen*.so", "**/libhearth_transcribepsy*.so", "**/libhearth_whisper*.so",
+        "**/libhearth_*_vulkan.so", "**/libhearth_*_opencl.so", "**/libtransiber_translation*.so",
     )
     androidResources.noCompress += listOf("bin")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("demo"))

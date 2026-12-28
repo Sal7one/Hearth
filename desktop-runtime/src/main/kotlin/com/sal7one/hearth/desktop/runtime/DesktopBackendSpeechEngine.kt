@@ -3,6 +3,13 @@ package com.sal7one.hearth.desktop.runtime
 import com.sal7one.common_jni.desktop.DesktopBackendSpeechNative
 import java.nio.file.Path
 
+/** A single owner feeds complete utterances. Cancellation may originate on a different thread. */
+internal interface DesktopWindowedDecoder : AutoCloseable {
+    val executionInfo: String
+    fun transcribe(pcm: FloatArray): String
+    fun cancel()
+}
+
 /**
  * One pinned speech backend dylib (TranscribePsy, Nemotron, ...) through the shared
  * HearthSpeechBackend ABI. The backend library is loaded and hash-verified by
@@ -10,9 +17,9 @@ import java.nio.file.Path
  */
 internal class DesktopBackendSpeechEngine private constructor(
     private var handle: Long,
-    val executionInfo: String,
-) : AutoCloseable {
-    fun transcribe(pcm: FloatArray): String {
+    override val executionInfo: String,
+) : DesktopWindowedDecoder {
+    override fun transcribe(pcm: FloatArray): String {
         require(pcm.isNotEmpty()) { "Speech requires non-empty 16 kHz audio" }
         val active = synchronized(this) { handle }
         check(active != 0L) { "Speech backend session is closed" }
@@ -31,7 +38,7 @@ internal class DesktopBackendSpeechEngine private constructor(
         return DesktopBackendSpeechNative.language(active).toString(Charsets.UTF_8)
     }
 
-    fun cancel() {
+    override fun cancel() {
         val active = synchronized(this) { handle }
         if (active != 0L) DesktopBackendSpeechNative.cancel(active)
     }
@@ -43,7 +50,7 @@ internal class DesktopBackendSpeechEngine private constructor(
 
     companion object {
         const val PROTOCOL_VERSION = 1
-        private val ACCELERATION = Regex("cpu|cuda(?::[0-9]{1,3})?")
+        private val ACCELERATION = Regex("cpu|cuda(?::[0-9]{1,3})?|vulkan")
 
         /** The GPUs a verified backend library can run on. It loads no model, and fails with the driver's own reason. */
         fun gpuDevices(backendLibrary: String, backend: String): List<DesktopGpuDevice> {
@@ -70,7 +77,10 @@ internal class DesktopBackendSpeechEngine private constructor(
             acceleration: String = "cpu",
         ): DesktopBackendSpeechEngine {
             require(threads in 1..32) { "Speech threads must be 1–32" }
-            require(acceleration.matches(ACCELERATION)) { "Speech acceleration must be cpu, cuda or cuda:<device>" }
+            require(acceleration.matches(ACCELERATION)) { "Speech acceleration must be cpu, cuda, cuda:<device> or vulkan" }
+            require((acceleration == "vulkan") == (backendLibrary == DesktopParakeet.VULKAN_LIBRARY)) {
+                "Vulkan requires the dedicated Parakeet Vulkan library"
+            }
             check(DesktopBackendSpeechNative.protocolVersion() == PROTOCOL_VERSION) { "Desktop speech backend protocol mismatch; rebuild the native bundle" }
             val library = DesktopNativeLibraries.libraryPath(backendLibrary).toString().toByteArray()
             val encoderPath = encoder?.toString().orEmpty().toByteArray()

@@ -31,6 +31,10 @@ tasks.processResources {
     from("../common-jni/src/main/assets/ocr") { include("latin.json", "arabic.json", "cjk.json", "cyrillic.json", "provenance.json"); into("ocr") }
     from("../common-jni/src/main/assets/licenses/ocr") { into("licenses/ocr") }
     from("../common-jni/src/main/assets/licenses/tinyasr") { into("licenses/tinyasr") }
+    from("../common-jni/src/main/assets/licenses/parakeet") {
+        include("transcribe.cpp-LICENSE.txt", "ggml-LICENSE.txt", "miniz-LICENSE.txt", "silero-vad-LICENSE.txt")
+        into("licenses/parakeet")
+    }
     from("../common-jni/src/main/assets/licenses/android/Apache-2.0.txt") { into("licenses/ocr") }
     from(layout.projectDirectory.dir("native-libs")) {
         into("native")

@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BenchmarkPresetsTest {
+    @Test fun englishArm64OffersFastStreamingBalancedAndAccuracyWithoutChangingOtherLanguages() {
+        val choices = BenchmarkPresets.forPair("en", "es", supportsArm64Speech = true)
+        assertEquals(listOf("parakeet-tdt-ctc-110m", "tinyasr-en-es-it-pt", "parakeet-unified-en-0.6b"),
+            choices.map { it.speech?.id })
+        assertTrue(BenchmarkPresets.forPair("en", "es", false).none { it.speech?.id?.startsWith("parakeet") == true })
+        for (language in listOf("es", "zh", "ru", "ar"))
+            assertEquals(BenchmarkPresets.forPair(language, "en", false), BenchmarkPresets.forPair(language, "en", true))
+    }
+
     @Test fun onlySuggestsCatalogModelsSupportingTheSelectedPair() {
         val englishArabic = BenchmarkPresets.forPair("en", "ar")
         assertEquals("moonshine-tiny-en-v2", englishArabic[0].speech?.id)

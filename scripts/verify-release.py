@@ -253,6 +253,31 @@ for artifact in tiny['artifacts']:
     name = f"lib/{artifact['abi']}/{artifact['file']}"
     assert vendor_hashes[name] == artifact['sha256'], f'TinyASR pin mismatch: {name}'
     assert (libroot/artifact['abi']/artifact['file']).stat().st_size == artifact['bytes']
+
+parakeet_dir = root / 'common-jni/src/main/assets/licenses/parakeet'
+parakeet = json.loads((parakeet_dir / 'runtime-build.json').read_text())
+assert parakeet['abi'] == 2 and parakeet['architectures'] == ['arm64-v8a']
+assert parakeet['backends'] == ['parakeet'] and parakeet['publicExports'] == ['hearth_speech_backend_v1']
+assert parakeet['sourceRevision'] == '60bed89dab84f7c1fddc3a17ad7fa8a27ddfba19'
+assert parakeet['sourceArchiveSha256'] == '45dbe23f9d061ba9182ff93770c61fa608cd53c8f3b6503c4efca1c9fd1045f6'
+assert parakeet['hexRevision'] == '02da46dba7b7e4ce07b0882f9e2329590b09a983'
+assert parakeet['modelWeightsIncluded'] is False and parakeet['api'] == 28 and parakeet['march'] == 'armv8-a'
+parakeet_versions = root / 'common-jni/src/main/cpp/speech/parakeet/versions.h'
+assert f'#define HEARTH_PARAKEET_ANDROID_REVISION "{parakeet["sourceRevision"]}"' in parakeet_versions.read_text()
+for path, digest in parakeet['adapterSources'].items():
+    source = (root / path).read_bytes().replace(b'\r\n', b'\n')
+    assert hashlib.sha256(source).hexdigest() == digest, f'Rebuild Parakeet: {path}'
+assert set(parakeet['notices']) == {'transcribe.cpp-LICENSE.txt', 'ggml-LICENSE.txt', 'Hex-LICENSE.txt',
+                                    'miniz-LICENSE.txt', 'silero-vad-LICENSE.txt', 'README.txt'}
+for name, digest in parakeet['notices'].items():
+    assert hashlib.sha256((parakeet_dir / name).read_bytes()).hexdigest() == digest, name
+parakeet_binary, = parakeet['artifacts']
+assert parakeet_binary['abi'] == 'arm64-v8a' and parakeet_binary['file'] == 'libhearth_parakeet.so'
+assert parakeet_binary['acceleration'] == 'cpu' and parakeet_binary['minPageAlignment'] >= 16384
+assert parakeet_binary['sourceSetSha256'] == source_set_digest(parakeet['adapterSources'])
+assert vendor_hashes['lib/arm64-v8a/libhearth_parakeet.so'] == parakeet_binary['sha256']
+assert (libroot / 'arm64-v8a/libhearth_parakeet.so').stat().st_size == parakeet_binary['bytes']
+
 dotprod_pins = {'translation': record['llama_revision'], 'nemotron': pins['HEARTH_NEMO_REVISION'],
     'transcribepsy': pins['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
     'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
@@ -280,6 +305,7 @@ expected_libs.add('libhearth_tinyasr.so')
 # Prebuilt TTS families are ARM64-only: their wrappers and runtime DSOs travel together.
 # So is Whisper's ARMv8.2 build, which Gradle compiles beside libcommon_jni.
 arm64_only_libs = {
+    'libhearth_parakeet.so',
     'libhearth_whisper_dotprod.so', *dotprod_libs,
     'libhearth_chatterbox_jni.so', 'libhearth_chatterbox.so',
     'libhearth_magpie_jni.so', 'libhearth_magpie.so',
@@ -313,6 +339,8 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
         for notice in tiny_dir.iterdir():
             if notice.is_file():
                 assert archive.read('assets/licenses/tinyasr/' + notice.name) == notice.read_bytes(), notice.name
+        for name in (*parakeet['notices'], 'runtime-build.json'):
+            assert archive.read('assets/licenses/parakeet/' + name) == (parakeet_dir / name).read_bytes(), name
         packaged_abis = set(ABIS) if architecture == 'universal' else {architecture}
         aria_abis = packaged_abis & {'arm64-v8a', 'x86_64'} if flavor == 'play' else set()
         aria_name = 'libhearth_aria2c.so'
@@ -363,6 +391,14 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
                 exports = {line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)}
                 assert exports == {'hearth_speech_backend_v1'}, exports
                 assert not needed - {'libc.so', 'libm.so', 'libdl.so', 'liblog.so'}, needed
+            if file.name == 'libhearth_parakeet.so':
+                symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)
+                exports = {line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)}
+                assert exports == {'hearth_speech_backend_v1'}, exports
+                assert sorted(needed) == parakeet_binary['dependencies']
+                assert not needed - {'libandroid.so', 'libc++_shared.so', 'libc.so', 'libm.so', 'libdl.so', 'liblog.so'}, needed
+                assert re.findall(r'\(SONAME\).*?\[(.*?)\]', dynamic) == [file.name]
+                assert min(aligns) == parakeet_binary['minPageAlignment']
             if file.name in ('libtransiber_translation.so', gpu_binary['name'], opencl_binary['name']):
                 prefix = 'Java_com_sal7one_common_1jni_translation_' + ({'libtransiber_translation_vulkan.so': 'LocalTranslationVulkanNative_', 'libtransiber_translation_opencl.so': 'LocalTranslationOpenClNative_'}.get(file.name, 'LocalTranslationNative_'))
                 symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)

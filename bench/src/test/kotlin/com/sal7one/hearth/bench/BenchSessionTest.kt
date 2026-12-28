@@ -21,7 +21,7 @@ class BenchSessionTest {
             assertEquals(full, model.planFor(RunMode.FULL, cpu, 8))
             assertEquals(full.filterNot { it.variant.gpu }, model.planFor(RunMode.CPU, cpu, 8))
             val quick = when {
-                model.library == "libhearth_tinyasr" -> listOf(base, Config(Variant.BASELINE, 2))
+                model.cpuThreadsOnly -> listOf(base, Config(Variant.BASELINE, 2))
                 model.archive != null -> full.take(2)
                 else -> listOf(full.first(), Config(Variant.DOTPROD, model.threads))
             }

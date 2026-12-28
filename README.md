@@ -22,9 +22,21 @@ brings [Telegram TinyASR](docs/models/tinyasr.md) to Windows and Mac. Choose a
 spoken language and one of 38 packs. Local captions work offline without an API key.
 Try **Presets → Spanish captions** or [follow the setup guide](docs/desktop.md#try-local-captions).
 
-**[Android 0.31.0](docs/releases/0.31.0.md)** includes TinyASR in source.
+**[Android 0.32.0 · build 128](docs/releases/0.32.0.md)** adds two English
+presets to **Easy setup → Local** on ARM64 phones. **Speed and accuracy**
+keeps phrases together. **Faster captions** uses the same Parakeet 110M
+download with a shorter window. TinyASR remains available for live drafts.
 The APKs below stay on 0.30.6 until an update signed with the existing
 Android QA key is ready.
+
+**New in source builds** · [Parakeet and Cohere Nano Q8](docs/models/gguf-speech.md)
+run locally on ARM64 Android phones, Windows x64, Apple silicon and Quest 3/3S.
+Start with **Parakeet 110M** for English. With Patient timing it processed
+55.96 seconds of recorded speech in 3.71 seconds on a Samsung SM-S908E
+in the [Android speech tests](docs/benchmarks/2026-12-28-hex/data/production-android.md).
+For Spanish or Chinese speech on a phone or computer, try **Cohere Nano Q8**.
+Quest accepts English speech and can translate it into Spanish, Mandarin,
+Russian or Arabic. The downloads below predate these model choices.
 
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
@@ -174,6 +186,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 
 | Use Hearth for | Guide |
 | --- | --- |
+| Local speech on phones, desktop and Quest | [Choose and install Parakeet or Cohere Nano Q8](docs/models/gguf-speech.md) · [Samsung and Windows results](docs/models/gguf-speech.md#what-we-measured) |
 | Local transcription and up to eight numbered speakers | [Cohere Transcribe 2 and Nemotron 3](docs/models/cohere-nemotron.md) · Android ARM64 and Apple silicon source builds |
 | Live captions, overlays and saved text | [Easy setup](docs/easy-setup.md) · [Quick access](docs/quick-settings.md) · [Caption history](docs/caption-history.md) |
 | Websites, apps, images and manga | [Screen translation](docs/screen-reading.md) · [Camera OCR](docs/camera-ocr.md) |

@@ -5,13 +5,11 @@ import com.sal7one.common_jni.model.ModelDigestTrust
 import com.sal7one.common_jni.model.ModelIntegrity
 import com.sal7one.common_jni.model.ModelIntegrityException
 import java.io.ByteArrayInputStream
-import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeNoException
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -174,12 +172,8 @@ class ModelIntegrityTest {
         val tree = temporaryFolder.newFolder("tree")
         tree.resolve("data.bin").writeText("data")
         val nestedLink = tree.resolve("nested-link.bin")
-        try {
-            Files.createSymbolicLink(link.toPath(), realFile.toPath())
-            Files.createSymbolicLink(nestedLink.toPath(), realFile.toPath())
-        } catch (e: Exception) {
-            assumeNoException(e)
-        }
+        createTestSymlink(link, realFile)
+        createTestSymlink(nestedLink, realFile)
 
         assertThrows(ModelIntegrityException::class.java) { ModelIntegrity.inspect(link) }
         assertThrows(ModelIntegrityException::class.java) { ModelIntegrity.inspect(tree) }

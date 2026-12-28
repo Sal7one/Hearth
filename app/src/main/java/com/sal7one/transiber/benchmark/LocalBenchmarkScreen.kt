@@ -34,6 +34,7 @@ import com.sal7one.common_jni.language.LanguageCatalog
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.caption.CaptionLanguageChoices
 import com.sal7one.transiber.caption.LanguagePickerContent
+import com.sal7one.transiber.caption.SpeechAbiPolicy
 import com.sal7one.transiber.downloads.DownloadSpec
 import com.sal7one.transiber.downloads.FileDownload
 import com.sal7one.transiber.downloads.FileDownloads
@@ -252,7 +253,9 @@ fun LocalBenchmarkScreen(onModels: (String) -> Unit = {}, onDownloads: () -> Uni
         "Voices" -> BenchmarkTask.VOICE
         else -> BenchmarkTask.SPEECH
     } }
-    val plan = remember(source, target, preset) { BenchmarkPresets.forPair(source, target).first { it.preset == preset } }
+    val plan = remember(source, target, preset) {
+        BenchmarkPresets.forPair(source, target, SpeechAbiPolicy.arm64Process()).first { it.preset == preset }
+    }
     fun installed(model: SuggestedModel?): BenchmarkCandidate? = model?.let { spec ->
         val ids = catalogCandidates[spec.id].orEmpty()
         candidates.firstOrNull { it.id in ids && source in it.sourceCodes &&

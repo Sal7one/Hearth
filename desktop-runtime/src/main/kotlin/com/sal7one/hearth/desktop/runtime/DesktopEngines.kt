@@ -111,11 +111,22 @@ class DesktopEngines(
         }
     }
 
+    private val vulkanSpeechAvailable by lazy {
+        try {
+            DesktopParakeet.probeVulkan()
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+    }
+
     override fun capabilities(): List<EngineDescriptor> {
         fun local(id: String, name: String, stage: PipelineStage, library: String, languages: Set<String> = emptySet(), streaming: Boolean = false): EngineDescriptor {
             var error = DesktopNativeLibraries.readiness(library)
             val backendLibrary = when (id) {
-                DesktopCohere.ENGINE_ID -> DesktopCohere.LIBRARY
+                DesktopParakeet.ENGINE_ID -> DesktopParakeet.LIBRARY
+                DesktopCohere.ENGINE_ID -> if (DesktopParakeet.windows) DesktopParakeet.LIBRARY else DesktopCohere.LIBRARY
                 DesktopTinyAsr.ENGINE_ID -> DesktopTinyAsr.LIBRARY
                 "transcribepsy-local" -> "hearth_transcribepsy"
                 "nemotron-asr-local" -> "hearth_nemotron"
@@ -146,10 +157,12 @@ class DesktopEngines(
                             check(Ct2Native.protocolVersion() == DesktopCt2TranslationEngine.PROTOCOL_VERSION) { "Desktop CTranslate2 protocol mismatch; rebuild the native bundle" }
                             false
                         }
-                        DesktopCohere.ENGINE_ID, DesktopTinyAsr.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "omnilingual-local", "phonon-local", "vosk-local" -> {
+                        DesktopParakeet.ENGINE_ID, DesktopCohere.ENGINE_ID, DesktopTinyAsr.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "omnilingual-local", "phonon-local", "vosk-local" -> {
                             check(DesktopBackendSpeechNative.protocolVersion() == DesktopBackendSpeechEngine.PROTOCOL_VERSION) { "Desktop speech backend protocol mismatch; rebuild the native bundle" }
                             // The CPU backend stays available whatever the GPU library says; CUDA is offered only where a device can run it.
                             cuda = id == "nemotron-asr-local" && nemotronCudaDevices.getOrNull()?.isNotEmpty() == true
+                            if (backendLibrary == DesktopParakeet.LIBRARY && vulkanSpeechAvailable)
+                                acceleration = acceleration + "vulkan"
                             false
                         }
                         else -> false
@@ -164,6 +177,7 @@ class DesktopEngines(
         return listOf(
             local("whisper-local", "Whisper.cpp", PipelineStage.STT, "hearth_desktop_whisper", streaming = true),
             local(DesktopTinyAsr.ENGINE_ID, "Telegram TinyASR", PipelineStage.STT, "hearth_desktop_backend_speech", DesktopTinyAsr.languages, streaming = true),
+            local(DesktopParakeet.ENGINE_ID, "NVIDIA Parakeet", PipelineStage.STT, "hearth_desktop_backend_speech", DesktopParakeet.languages),
             local(QwenSpeechModel.ENGINE_ID, "Qwen3-ASR 0.6B", PipelineStage.STT, QwenSpeechModel.LIBRARY, QwenSpeechModel.languages),
             local(DesktopCohere.ENGINE_ID, "Cohere Transcribe 2", PipelineStage.STT, "hearth_desktop_backend_speech", DesktopCohere.languages),
             local("transcribepsy-local", "TranscribePsy 250M", PipelineStage.STT, "hearth_desktop_backend_speech", TRANSCRIBEPSY_LANGUAGES),
@@ -192,10 +206,14 @@ class DesktopEngines(
     override suspend fun recognize(input: PipelineInput, selection: EngineSelection, sourceLanguage: String, emit: suspend (SpeechSegment) -> Unit) {
         check(!closed.get()) { "Desktop engines are closed" }
         val cloudSpeech = DesktopCloudRoutes[selection.engineId]?.engine?.stage == PipelineStage.STT
-        require(cloudSpeech || selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, DesktopTinyAsr.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local")) { "Unknown speech engine: ${selection.engineId}" }
-        // Nemotron also has an NVIDIA CUDA backend on Windows; the other engines here run on the CPU only.
+        val parakeet = DesktopParakeet.handles(selection)
+        val cohereQ8 = selection.engineId == DesktopCohere.ENGINE_ID && selection.modelId == DesktopCohere.NANO_Q8
+        require(cloudSpeech || parakeet || selection.engineId in setOf("whisper-local", QwenSpeechModel.ENGINE_ID, DesktopCohere.ENGINE_ID, DesktopTinyAsr.ENGINE_ID, "transcribepsy-local", "nemotron-asr-local", "moonshine-local", "vosk-local", "omnilingual-local", "phonon-local")) { "Unknown speech engine: ${selection.engineId}" }
+        if (DesktopParakeet.windows && selection.engineId == DesktopCohere.ENGINE_ID)
+            require(cohereQ8) { "Choose Cohere Transcribe 2 Nano Q8 on Windows. Speaker labels require another platform." }
         val nemotronCuda = selection.engineId == "nemotron-asr-local" && desktopCompute(selection).backend == DesktopCompute.CUDA
-        if (selection.engineId != "whisper-local" && !cloudSpeech && !nemotronCuda) requireCpuAcceleration(selection)
+        if (selection.engineId != "whisper-local" && !cloudSpeech && !nemotronCuda && !parakeet && !cohereQ8)
+            requireCpuAcceleration(selection)
         var decoded: Path? = null
         val frames: Flow<PcmFrame> = when (input) {
             is PipelineInput.AudioStream -> input.frames
@@ -211,6 +229,7 @@ class DesktopEngines(
         val handle = AtomicLong()
         val qwenEngine = AtomicReference<DesktopQwenSpeechEngine?>(null)
         val backendEngine = AtomicReference<DesktopBackendSpeechEngine?>(null)
+        var parakeetSession: DesktopParakeet.Session? = null
         var sequence = 0
         var recognized = false
         try {
@@ -218,11 +237,15 @@ class DesktopEngines(
                 DesktopTinyAsr.recognize(selection, sourceLanguage, threads(selection), input is PipelineInput.AudioStream, frames, emit)
                 return
             }
-            if (selection.engineId == DesktopCohere.ENGINE_ID) {
+            if (!parakeet && selection.engineId == DesktopCohere.ENGINE_ID) {
                 DesktopCohere.recognize(selection, sourceLanguage, threads(selection), input is PipelineInput.AudioStream, frames, emit)
                 return
             }
-            if (selection.engineId == "whisper-local") {
+            if (parakeet) {
+                val session = DesktopParakeet.session(selection, sourceLanguage, threads(selection))
+                parakeetSession = session
+                session.prepare()
+            } else if (selection.engineId == "whisper-local") {
                 val path = verifiedModel(selection)
                 check(DesktopWhisperNative.protocolVersion() == DesktopWhisperNative.PROTOCOL_VERSION) { "Desktop Whisper protocol mismatch" }
                 val compute = desktopCompute(selection)
@@ -354,7 +377,10 @@ class DesktopEngines(
                 } else {
                     val pcm = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                     val samples = FloatArray(pcm.remaining()) { pcm.get() / 32768f }
-                    if (selection.engineId == QwenSpeechModel.ENGINE_ID) {
+                    if (parakeet) {
+                        text = checkNotNull(parakeetSession).transcribe(samples)
+                        language = DesktopParakeet.language(selection, sourceLanguage)
+                    } else if (selection.engineId == QwenSpeechModel.ENGINE_ID) {
                         val engine = checkNotNull(qwenEngine.get()) { "Qwen3-ASR is not open" }
                         text = joinedBlocking({ engine.cancel() }) { owner.ensureActive(); engine.transcribe(samples) }
                         language = QwenSpeechModel.detected(engine.language()) ?: language
@@ -390,6 +416,7 @@ class DesktopEngines(
                     try {
                         qwenEngine.getAndSet(null)?.close()
                         backendEngine.getAndSet(null)?.close()
+                        parakeetSession?.close()
                     } finally {
                         handle.getAndSet(0).takeIf { it != 0L }?.let(DesktopWhisperNative::destroy)
                     }
@@ -622,6 +649,9 @@ private suspend fun verifiedModel(selection: EngineSelection): Path = withContex
     private fun threads(selection: EngineSelection) = (selection.options["threads"]?.toIntOrNull() ?: minOf(4, Runtime.getRuntime().availableProcessors())).also { require(it in 1..32) { "Threads must be 1–32" } }
     /** Call off the UI thread: CUDA inventory validates the installed driver and device contexts. */
     fun gpuDevices(engineId: String, acceleration: String): List<DesktopGpuDevice> {
+        // The transcribe.cpp Vulkan path selects its own adapter. No user-facing device indices.
+        if (acceleration == "vulkan" && (engineId == DesktopParakeet.ENGINE_ID || engineId == DesktopCohere.ENGINE_ID))
+            return emptyList()
         val compute = desktopCompute(EngineSelection(engineId, options = mapOf("acceleration" to acceleration)))
         if (compute.backend == DesktopCompute.CPU) return emptyList()
         if (engineId == "nemotron-asr-local") {

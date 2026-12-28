@@ -60,11 +60,22 @@ internal enum class LivePreset(
     var follow by remember { mutableStateOf(desk.live.follow) }
     var aim by remember { mutableStateOf(desk.headAim) }
     var bilingual by remember { mutableStateOf(desk.lines != Lines.Target) }
+    var headset by remember { mutableStateOf(desk.live.headset) }
+    var picking by remember { mutableStateOf(false) }
     val provider = preset.provider
     val existing = provider?.let { desk.speech[it] }?.takeIf { it.model == preset.model }
     var secret by remember(preset, desk.sessionEpoch) { mutableStateOf("") }
     var error by remember(preset) { mutableStateOf(false) }
-    val missing = !translation || (preset == LivePreset.Headset && !vosk)
+    val local = preset == LivePreset.Headset
+    val ready = if (headset == HeadsetSpeech.Vosk) vosk else headset in desk.speechLibrary?.installed.orEmpty()
+    val missing = !translation || (local && !ready)
+    if (picking) {
+        SpeechPicker(desk, headset, vosk) { choice ->
+            if (choice != null) headset = choice
+            picking = false
+        }
+        return
+    }
     val tint = if (provider == null) Mint else Apricot
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Bar {
@@ -81,10 +92,15 @@ internal enum class LivePreset(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(if (provider == null) Icons.Rounded.GraphicEq else Icons.Rounded.Cloud, null, tint = tint)
-                    Text(preset.engine, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = White)
+                    Text(if (local) "${headset.title} · English" else preset.engine,
+                        fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = White)
                 }
-                Tag(preset.description)
-                if (missing) Tag("Install a Live build with the bundled models.", Apricot)
+                if (local) {
+                    Action("Choose speech", Icons.Rounded.GraphicEq) { picking = true }
+                    Tag(if (headset.profile == null) preset.description else "Runs on the headset. Pause between phrases for captions.")
+                } else Tag(preset.description)
+                if (!translation) Tag("Install a Live build with the bundled models.", Apricot)
+                else if (missing) Tag("Choose an installed speech model first.", Apricot)
                 else if (provider == null) {
                     HorizontalDivider(color = Edge)
                     Tag("SMaLL-100 translates on this headset.", Mint)
@@ -148,6 +164,7 @@ internal enum class LivePreset(
                 desk.lines = if (bilingual) Lines.Both else Lines.Target
                 if (desk.headAim != aim) desk.toggleHeadAim()
                 desk.live.provider = provider
+                if (local) desk.chooseHeadsetSpeech(headset)
                 desk.live.useMeta = preset == LivePreset.System
                 desk.live.useService = false
                 desk.status = if (provider == null) "Ready · Select Start live" else "Key checked on first use"

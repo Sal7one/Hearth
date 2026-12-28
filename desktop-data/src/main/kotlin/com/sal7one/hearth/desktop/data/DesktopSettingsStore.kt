@@ -155,6 +155,11 @@ class DesktopSettingsStore(val directory: Path) : AutoCloseable {
 
 private fun EngineSelection.portable() = copy(modelPath = "", credentialId = "", options = options.filterKeys { it in SetupCodec.allowedOptions || it.startsWith("sha256.") })
 
+/** Only these speech models have the Windows Vulkan adapter. Cohere also ships CPU-only variants. */
+fun hasDesktopVulkanPath(engineId: String, modelId: String): Boolean =
+    engineId == "parakeet-local" ||
+        (engineId == "cohere-v2-local" && modelId == "cohere-transcribe-2.0-nano-q8")
+
 object SetupCodec {
     internal val allowedOptions = setOf("sha256", "threads", "acceleration", "gpuDevice", "voice", "speed", "steps", "temperature", "maxTokens", "profile", "backend", "family", "promptMode", "sources", "targets", "treeSha256", "windowMs")
     private val json = Json { prettyPrint = true }
@@ -186,7 +191,10 @@ object SetupCodec {
                 require(milliseconds != null && milliseconds in 1_000..30_000) { "Speech window must be 1000–30000 ms" }
             }
             options["acceleration"]?.let {
-                require(it in setOf("cpu", "metal", "cuda")) { "Desktop compute must be cpu, metal or cuda" }
+                require(it in setOf("cpu", "metal", "cuda") ||
+                    (it == "vulkan" && name == "speech" && hasDesktopVulkanPath(get("engineId"), get("modelId")))) {
+                    "Unsupported desktop compute option for this model"
+                }
             }
             options["gpuDevice"]?.let {
                 require(it.toIntOrNull()?.let { index -> index >= 0 } == true) { "GPU device must be a non-negative integer index" }

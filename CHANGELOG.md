@@ -1,5 +1,16 @@
 # Changelog
 
+## Android 0.32.0 · build 128
+
+- Easy Setup recommends **Speed and accuracy** for English on ARM64 phones. **Faster captions** shortens how long a line can stay open during continuous speech. Both use Parakeet 110M and can end a line after a short pause.
+- Choose Parakeet Unified for another English recognizer, Cohere Nano Q8 for names and 14 languages, or TinyASR for live drafts. Install one model at a time. Existing models and manual timing choices stay available.
+- The shorter Whisper Small Q5_1 CPU window cut English decoding time from 113.20 to 52.84 seconds on one Samsung. See [Android measurements](docs/benchmarks/2026-12-28-hex/data/production-android.md) and the [model setup guide](docs/models/gguf-speech.md).
+
+## Desktop and Quest · source builds
+
+- Windows x64 supports Parakeet and Cohere Nano Q8 on CPU and optional Vulkan with CPU fallback. Apple silicon uses CPU. [Windows results](docs/benchmarks/2026-12-28-hex/data/production-windows.json) cover the production file decoder.
+- Both Quest editions can import the three new English speech options for local subtitles. Quest + can also download them. [Quest setup](quest/README.md#live-presets) covers the models and USB import.
+
 ## Android 0.31.0 · build 127 · awaiting QA signing
 
 - Choose **TinyASR live captions** in setup. Play downloads the selected pack. FOSS imports a two-file ZIP. Try [12 setup presets](docs/setup-bundles-and-portable-workflows.md#tinyasr-presets) for Spanish, Russian, Chinese and Arabic. Hearth Bench adds two English-capable packs for CPU comparisons.

@@ -9,6 +9,17 @@ trap 'rm -rf "$BUILD"' EXIT
   -pthread -ldl -o "$BUILD/speech_test"
 "$BUILD/speech_test"
 
+# Exercise the shipping Parakeet adapter against a controlled engine, without
+# downloading GGUF files or requiring a graphics driver on the test machine.
+for GPU in 0 1; do
+  "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -fsanitize=address,undefined \
+    -DHEARTH_PARAKEET_VULKAN="$GPU" -I"$SPEECH/tests/fixtures/transcribe_cpp/include" \
+    "$SPEECH/tests/parakeet_backend_test.cpp" "$SPEECH/speech_session.cpp" \
+    "$SPEECH/../common/json_utils.cpp" "$SPEECH/../common/engine_interface.cpp" \
+    -pthread -ldl -o "$BUILD/parakeet_backend_test"
+  "$BUILD/parakeet_backend_test"
+done
+
 # Qwen ASR framing, language verdicts and genuine no-speech are independent of weights.
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -fsanitize=address,undefined \
   "$SPEECH/tests/audar_protocol_test.cpp" -o "$BUILD/audar_protocol_test"

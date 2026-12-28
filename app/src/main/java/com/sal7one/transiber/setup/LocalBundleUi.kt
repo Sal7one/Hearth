@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sal7one.common_jni.language.LanguageCatalog
+import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.common_jni.translation.TranslationLanguages
@@ -24,7 +25,11 @@ import com.sal7one.transiber.caption.CaptionEngineChoice
 import com.sal7one.transiber.caption.CaptionMode
 import com.sal7one.transiber.caption.CaptionOverlayConfig
 import com.sal7one.transiber.caption.LocalSpeechModels
+import com.sal7one.transiber.caption.SpeechAbiPolicy
+import com.sal7one.transiber.caption.SpeechTuning
+import com.sal7one.transiber.caption.SpeechTuningStore
 import com.sal7one.transiber.caption.rememberCaptionSetupResumeRevision
+import com.sal7one.transiber.caption.speechBackend
 import com.sal7one.transiber.downloads.FileDownload
 import com.sal7one.transiber.downloads.FileDownloads
 import com.sal7one.transiber.i18n.rememberUiText
@@ -38,6 +43,7 @@ import com.sal7one.transiber.translation.MarianPackage
 import com.sal7one.transiber.translation.TranslationOptions
 import com.sal7one.transiber.ui.components.ModelFilterPicker
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import java.io.File
 import java.util.Locale
 
@@ -63,6 +69,7 @@ internal fun LocalBundleUi(
     val registry = remember { ModelRegistry.getInstance(context) }
     val downloads = remember { if (ByokPolicy.FEATURE_BYOK) FileDownloads(context) else null }
     val supportsCt2 = remember { Ct2Package.runtimeSupported() }
+    val supportsArm64Speech = remember { SpeechAbiPolicy.arm64Process() }
     var translates by rememberSaveable { mutableStateOf(translationOnly || config.mode == CaptionMode.TRANSLATE) }
     val speechLanguages = remember {
         LanguageCatalog.whisperCodes + TinyAsrCatalog.packs.flatMap { it.languages }.map(TinyAsrCatalog::translationLanguage)
@@ -78,11 +85,17 @@ internal fun LocalBundleUi(
     }
     var preferredCaptions by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
     var preferredTranslation by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
-    val choices = remember(translates, source, target, translationOnly, supportsCt2) {
-        LocalBundlePresets.choices(translates, source, target, translationOnly, supportsCt2)
+    val choices = remember(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech) {
+        LocalBundlePresets.choices(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech)
     }
     val preferred = if (translates) preferredTranslation else preferredCaptions
-    val bundle = choices.firstOrNull { it.kind == preferred } ?: choices.firstOrNull()
+    val englishOptions = choices.any { it.kind.speechProfile == SpeechProfile.PARAKEET_110M }
+    var showAll by rememberSaveable(translates, source, target) { mutableStateOf(false) }
+    var saved by remember(config.engine, config.modelId, englishOptions) {
+        mutableStateOf<Pair<SpeechProfile, SpeechTuning>?>(null)
+    }
+    val bundle = LocalBundlePresets.selected(choices, preferred, saved?.first, saved?.second,
+        config.localTranslationModelId)
     var verified by remember { mutableStateOf<Pair<LocalBundlePreset, PortableSetupPreview>?>(null) }
     val preview = verified?.takeIf { it.first == bundle }?.second
     var records by remember { mutableStateOf<List<FileDownload>>(emptyList()) }
@@ -90,6 +103,16 @@ internal fun LocalBundleUi(
     var importing by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(config.engine, config.modelId, englishOptions) {
+        if (!englishOptions || config.engine.speechBackend == null || config.modelId.isBlank()) return@LaunchedEffect
+        try {
+            val profile = withContext(Dispatchers.IO) {
+                LocalSpeechModels(File(context.filesDir, "speech-models")).select(config.engine, config.modelId).profile
+            }
+            SpeechTuningStore.tuning(context, profile.id).collect { saved = profile to (it ?: SpeechTuning.STANDARD) }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = e.message ?: e.toString() }
+    }
     var message by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     val resumed = rememberCaptionSetupResumeRevision()
@@ -203,7 +226,7 @@ internal fun LocalBundleUi(
         (bundle?.speech?.bytes?.takeIf { _ -> it.missingSpeechCatalogId != null } ?: 0) +
             it.missingTranslationIds.sumOf(LocalBundlePresets::translationBytes)
     }
-    val current = bundle?.let { preview?.ready == true && it.matchesCurrent(config, preview) } ?: false
+    val current = bundle?.let { preview?.ready == true && it.matchesCurrent(config, preview, saved?.second) } ?: false
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showHeading) {
@@ -224,8 +247,11 @@ internal fun LocalBundleUi(
         }
         choices.forEach { choice ->
             val selected = choice == bundle
+            if (englishOptions && !showAll && !selected &&
+                choice.kind.speechProfile != SpeechProfile.PARAKEET_110M) return@forEach
             val models = listOfNotNull(choice.speech?.label, choice.translatorId?.let(TranslationOptions::label))
-            val speechMeasurement = choice.speech?.id?.let { ModelPerformanceCatalog.forModel(it, PerformancePlatform.ANDROID) }
+            val speechMeasurement = choice.speech?.id?.takeIf { choice.kind.timing == null }
+                ?.let { ModelPerformanceCatalog.forModel(it, PerformancePlatform.ANDROID) }
                 ?.firstOrNull { it.language == source }
             val translationMeasurement = choice.translatorId?.let { ModelPerformanceCatalog.forModel(it, PerformancePlatform.ANDROID) }
                 ?.firstOrNull { it.language == "$source→$target" }
@@ -244,6 +270,12 @@ internal fun LocalBundleUi(
                         Text(models.joinToString(" + "), style = MaterialTheme.typography.bodyMedium)
                         Text(text(R.string.setup_bundle_total, mib(choice.downloadBytes)), style = MaterialTheme.typography.labelMedium)
                         if (selected && current) Text(text(R.string.setup_preset_current), style = MaterialTheme.typography.labelMedium)
+                        if (selected && choice.kind.timing != null && ByokPolicy.FEATURE_BYOK) {
+                            TextButton(onClick = {
+                                runCatching { links.openUri("https://github.com/Sal7one/Hearth/blob/main/docs/benchmarks/2026-12-28-hex/data/production-android.md") }
+                                    .onFailure { error = it.message ?: it.toString() }
+                            }) { Text(text(R.string.setup_preset_measurement_source)) }
+                        }
                         measurements.forEach { measurement ->
                             Text(measurement.label, style = MaterialTheme.typography.labelLarge)
                             Text(measurement.context, style = MaterialTheme.typography.bodySmall)
@@ -254,6 +286,11 @@ internal fun LocalBundleUi(
                         }
                     }
                 }
+            }
+        }
+        if (englishOptions && choices.size > 2) {
+            TextButton(onClick = { showAll = !showAll }, enabled = !busy) {
+                Text(text(if (showAll) R.string.setup_preset_show_recommended else R.string.setup_preset_show_more))
             }
         }
         when {
@@ -279,7 +316,7 @@ internal fun LocalBundleUi(
                 message = null
                 try {
                     if (preview?.ready == true) {
-                        actions.apply(bundle.setup)
+                        bundle.apply(actions::apply) { id, timing -> SpeechTuningStore.save(context, id, timing) }
                         message = text(R.string.setup_preset_applied)
                         onDone()
                     } else {
@@ -331,7 +368,8 @@ internal fun LocalBundleUi(
 
 private fun mib(bytes: Long) = (bytes + 1_048_575) / 1_048_576
 
-private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, preview: PortableSetupPreview): Boolean {
+private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, preview: PortableSetupPreview, timing: SpeechTuning?): Boolean {
+    if (kind.timing != null && kind.timing != timing) return false
     if (speech == null || config.engine != preview.speechEngine || config.modelId != preview.speechModelId ||
         config.streamLanguage != setup.speech?.sourceLanguage || (config.mode == CaptionMode.TRANSLATE) != kind.translates) return false
     val translation = setup.translation ?: return !config.localTranslationEnabled
@@ -340,6 +378,10 @@ private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, previ
 }
 
 private val LocalBundleKind.title get() = when (this) {
+    LocalBundleKind.PARAKEET_FAST, LocalBundleKind.PARAKEET_FAST_TRANSLATION -> R.string.setup_preset_parakeet_fast
+    LocalBundleKind.PARAKEET_ACCURACY, LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION -> R.string.setup_preset_parakeet_accuracy
+    LocalBundleKind.PARAKEET_UNIFIED, LocalBundleKind.PARAKEET_UNIFIED_TRANSLATION -> R.string.setup_preset_parakeet_unified
+    LocalBundleKind.COHERE_NANO_Q8, LocalBundleKind.COHERE_NANO_Q8_TRANSLATION -> R.string.setup_preset_nano_q8
     LocalBundleKind.SHORT_CAPTIONS -> R.string.setup_preset_short_captions
     LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_phonon
     LocalBundleKind.TINYASR_CAPTIONS -> R.string.setup_preset_tinyasr
@@ -354,6 +396,10 @@ private val LocalBundleKind.title get() = when (this) {
 }
 
 private fun LocalBundleKind.detail(translationOnly: Boolean) = when (this) {
+    LocalBundleKind.PARAKEET_FAST, LocalBundleKind.PARAKEET_FAST_TRANSLATION -> R.string.setup_preset_parakeet_fast_detail
+    LocalBundleKind.PARAKEET_ACCURACY, LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION -> R.string.setup_preset_parakeet_accuracy_detail
+    LocalBundleKind.PARAKEET_UNIFIED, LocalBundleKind.PARAKEET_UNIFIED_TRANSLATION -> R.string.setup_preset_parakeet_unified_detail
+    LocalBundleKind.COHERE_NANO_Q8, LocalBundleKind.COHERE_NANO_Q8_TRANSLATION -> R.string.setup_preset_nano_q8_detail
     LocalBundleKind.SHORT_CAPTIONS, LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_short_detail
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming_detail
     LocalBundleKind.TINYASR_CAPTIONS -> R.string.speech_tinyasr_note

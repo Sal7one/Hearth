@@ -4,13 +4,27 @@ import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.models.SpeechArtifact
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.translation.MarianPackage
 
-internal enum class LocalBundleKind(val translates: Boolean) {
+internal enum class LocalBundleKind(
+    val translates: Boolean,
+    val speechProfile: SpeechProfile? = null,
+    val timing: SpeechTuning? = null,
+) {
+    PARAKEET_ACCURACY(false, SpeechProfile.PARAKEET_110M, SpeechTuning.PATIENT),
+    PARAKEET_FAST(false, SpeechProfile.PARAKEET_110M, SpeechTuning.STANDARD),
+    PARAKEET_UNIFIED(false, SpeechProfile.PARAKEET_UNIFIED_EN, SpeechTuning.PATIENT),
     SHORT_CAPTIONS(false), PHONON_CAPTIONS(false), STREAMING_CAPTIONS(false), COMPACT_CAPTIONS(false), TINYASR_CAPTIONS(false),
-    BALANCED_TRANSLATION(true), SPEAKER_TRANSLATION(true), MULTILINGUAL_TRANSLATION(true),
+    COHERE_NANO_Q8(false, SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8),
+    PARAKEET_ACCURACY_TRANSLATION(true, SpeechProfile.PARAKEET_110M, SpeechTuning.PATIENT),
+    PARAKEET_FAST_TRANSLATION(true, SpeechProfile.PARAKEET_110M, SpeechTuning.STANDARD),
+    BALANCED_TRANSLATION(true), SPEAKER_TRANSLATION(true),
+    PARAKEET_UNIFIED_TRANSLATION(true, SpeechProfile.PARAKEET_UNIFIED_EN, SpeechTuning.PATIENT),
+    MULTILINGUAL_TRANSLATION(true),
+    COHERE_NANO_Q8_TRANSLATION(true, SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8),
     QUICKMT_TRANSLATION(true), FAST_TRANSLATION(true), BROAD_TRANSLATION(true),
 }
 
@@ -24,6 +38,15 @@ internal data class LocalBundlePreset(
 ) {
     val speechDownloadIds: List<String> get() = speech?.components?.parts?.map { it.id }
         ?: listOfNotNull(speech?.id)
+
+    // Timing is local to Easy Setup. Importing a portable JSON retains the user's saved timing.
+    suspend fun apply(
+        applySetup: suspend (PortableSetup) -> Unit,
+        saveTiming: suspend (String, SpeechTuning) -> Unit,
+    ) {
+        applySetup(setup)
+        kind.timing?.let { saveTiming(checkNotNull(speech?.profile).id, it) }
+    }
 }
 
 internal object LocalBundlePresets {
@@ -37,9 +60,25 @@ internal object LocalBundlePresets {
 
     private val quickMtIds = setOf("ct2-quickmt-en-ar", "ct2-quickmt-ar-en", "ct2-quickmt-ja-en-v2")
 
-    fun choices(translates: Boolean, source: String, target: String, translationOnly: Boolean, supportsCt2: Boolean) =
+    /** A tap overrides the current configuration. The recommendation is only the fallback. */
+    fun selected(
+        choices: List<LocalBundlePreset>, preferred: LocalBundleKind?,
+        activeProfile: SpeechProfile?, activeTiming: SpeechTuning?, activeTranslator: String?,
+    ): LocalBundlePreset? {
+        choices.firstOrNull { it.kind == preferred }?.let { return it }
+        if (activeProfile != null) {
+            val sameModel = choices.filter { it.speech?.profile == activeProfile &&
+                (it.kind.timing == null || it.kind.timing == activeTiming) }
+            sameModel.firstOrNull { it.translatorId == activeTranslator }?.let { return it }
+            sameModel.firstOrNull()?.let { return it }
+        }
+        return choices.firstOrNull()
+    }
+
+    fun choices(translates: Boolean, source: String, target: String, translationOnly: Boolean, supportsCt2: Boolean,
+                supportsArm64Speech: Boolean = false) =
         LocalBundleKind.entries.filter { it.translates == translates }.mapNotNull {
-            create(it, source, target, translationOnly, supportsCt2)
+            create(it, source, target, translationOnly, supportsCt2, supportsArm64Speech)
         }.let { available ->
             // Typed input has no speech model to distinguish two QuickMT bundles.
             if (translationOnly) available.sortedBy { it.kind != LocalBundleKind.QUICKMT_TRANSLATION } else available
@@ -56,15 +95,23 @@ internal object LocalBundlePresets {
         target: String,
         translationOnly: Boolean = false,
         supportsCt2: Boolean = false,
+        supportsArm64Speech: Boolean = false,
     ): LocalBundlePreset? {
         if (translationOnly && !kind.translates || kind.translates && source == target) return null
+        kind.speechProfile?.let { profile ->
+            if (translationOnly || !supportsArm64Speech || source !in profile.capabilities.sourceLanguages) return null
+        }
         val nano = SpeechProfile.COHERE_TRANSCRIBE_2_NANO
         val streaming = SpeechProfile.NEMOTRON_3_5_ASR_0_6B
         val direct = if (supportsCt2) Ct2Catalog.models.filter {
             it.downloadEnabled && it.supports(source, target)
         } else emptyList()
         val quick = direct.firstOrNull { it.id in quickMtIds }
+        val multilingual = direct.firstOrNull { it.id == "ct2-small100-int8" }
         val translatorId = when (kind) {
+            LocalBundleKind.PARAKEET_FAST_TRANSLATION, LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION,
+            LocalBundleKind.PARAKEET_UNIFIED_TRANSLATION, LocalBundleKind.COHERE_NANO_Q8_TRANSLATION ->
+                (quick ?: multilingual)?.id ?: return null
             LocalBundleKind.BALANCED_TRANSLATION -> if (translationOnly) return null else quick?.id ?: return null
             LocalBundleKind.SPEAKER_TRANSLATION -> {
                 if (translationOnly || source !in setOf("en", "ar") || target !in setOf("ar", "en")) return null
@@ -72,7 +119,7 @@ internal object LocalBundlePresets {
             }
             LocalBundleKind.MULTILINGUAL_TRANSLATION -> {
                 if (quick != null) return null
-                direct.firstOrNull { it.id == "ct2-small100-int8" }?.id ?: return null
+                multilingual?.id ?: return null
             }
             LocalBundleKind.FAST_TRANSLATION -> MarianPackage.pairs
                 .firstOrNull { it.source == source && it.target == target }?.id ?: return null
@@ -105,6 +152,7 @@ internal object LocalBundlePresets {
                 LocalBundleKind.COMPACT_CAPTIONS -> "whisper-tiny-q5_1"
                 LocalBundleKind.FAST_TRANSLATION, LocalBundleKind.QUICKMT_TRANSLATION ->
                     short ?: phonon ?: "whisper-base-q5_1"
+                else -> kind.speechProfile?.id
             } ?: return null
             SpeechArtifactCatalog.find(speechId)?.takeIf {
                 it.profile?.acceptsSource(spoken) ?: (spoken == "auto" || spoken in it.languages)

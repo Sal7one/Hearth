@@ -9,4 +9,17 @@
     <string name="setup_preset_tinyasr">TinyASR 实时字幕</string>
     <string name="speech_tinyasr_import">离线导入时，将一个 .tzf.gz 语言包和 silero_vad.onnx.gz 放在 ZIP 文件的根目录中。请保留两个文件的原名和压缩格式。</string>
     <string name="speech_tinyasr_note">从已安装的语言包选择一种口语。TinyASR 在设备上实时显示字幕，并使用 Silero VAD 检测语音。</string>
+    <string name="speech_parakeet_label">NVIDIA Parakeet（本地）</string>
+    <string name="speech_parakeet_note">仅支持英语。使用 110M 时，注重准确率可选耐心模式，希望字幕更快出现可选标准模式。</string>
+    <string name="speech_publisher_gguf_import">导入单个模型时，请选择原始 .gguf 文件并保留发布者提供的文件名。</string>
+    <string name="setup_preset_parakeet_fast">字幕更快 · 标准</string>
+    <string name="setup_preset_parakeet_fast_detail">最长 4 秒。连续说话时字幕出现更快。相同的三星手机测试中，140 个词有 24 处错误。</string>
+    <string name="setup_preset_parakeet_accuracy">推荐 · 兼顾速度和准确率</string>
+    <string name="setup_preset_parakeet_accuracy_detail">耐心模式 · 最长 12 秒，停顿 0.6 秒即可出字幕。在三星手机的七段英语录音测试中，解码速度达实时的 15.08 倍，140 个词有 13 处错误。</string>
+    <string name="setup_preset_nano_q8">Cohere Nano Q8 · 专有名词</string>
+    <string name="setup_preset_nano_q8_detail">可选 14 种语言。在英语测试中，Q8 正确识别了 48 个专有名词中的 45 个。Q4 的内存占用更低。</string>
+    <string name="setup_preset_parakeet_unified">Parakeet Unified · 耐心</string>
+    <string name="setup_preset_parakeet_unified_detail">最长 12 秒，内存占用高于 110M。相同的三星手机测试中，Unified 在 140 个词中有 14 处错误。</string>
+    <string name="setup_preset_show_more">更多预设，包括 Cohere Nano Q8</string>
+    <string name="setup_preset_show_recommended">收起其他预设</string>
 </resources>

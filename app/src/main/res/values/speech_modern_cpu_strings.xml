@@ -9,4 +9,17 @@
     <string name="setup_preset_tinyasr">TinyASR live captions</string>
     <string name="speech_tinyasr_import">For offline import, put one .tzf.gz language pack and silero_vad.onnx.gz at the root of a ZIP. Keep both files compressed and use their original names.</string>
     <string name="speech_tinyasr_note">Choose one spoken language from the installed pack. TinyASR streams captions on your device with Silero VAD.</string>
+    <string name="speech_parakeet_label">NVIDIA Parakeet (local)</string>
+    <string name="speech_parakeet_note">English only. Choose 110M with Patient for accuracy or Standard for faster captions.</string>
+    <string name="speech_publisher_gguf_import">For a single model, import the original .gguf file with its publisher filename.</string>
+    <string name="setup_preset_parakeet_fast">Faster captions · Standard</string>
+    <string name="setup_preset_parakeet_fast_detail">Up to 4 s. Captions appear sooner during continuous speech. The same Samsung test recorded 24 word errors out of 140.</string>
+    <string name="setup_preset_parakeet_accuracy">Recommended · Speed and accuracy</string>
+    <string name="setup_preset_parakeet_accuracy_detail">Patient · Up to 12 s, or a 0.6 s pause. In a Samsung test on seven English clips, 110M decoded at 15.08× real time with 13 word errors out of 140.</string>
+    <string name="setup_preset_nano_q8">Cohere Nano Q8 · Names</string>
+    <string name="setup_preset_nano_q8_detail">Choose one of 14 languages. In an English test, Q8 recognized 45 of 48 names. Q4 uses less memory.</string>
+    <string name="setup_preset_parakeet_unified">Parakeet Unified · Patient</string>
+    <string name="setup_preset_parakeet_unified_detail">Up to 12 s. Uses more memory than 110M. In the same Samsung test, Unified made 14 word errors out of 140.</string>
+    <string name="setup_preset_show_more">More presets, including Cohere Nano Q8</string>
+    <string name="setup_preset_show_recommended">Show fewer presets</string>
 </resources>

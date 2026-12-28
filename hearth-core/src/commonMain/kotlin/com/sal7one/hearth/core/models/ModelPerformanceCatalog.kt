@@ -1,6 +1,6 @@
 package com.sal7one.hearth.core.models
 
-enum class PerformancePlatform { ANDROID, MACOS }
+enum class PerformancePlatform { ANDROID, MACOS, WINDOWS }
 enum class PerformanceTask { SPEECH, TRANSLATION, OCR, VOICE }
 
 class ModelMeasurement internal constructor(
@@ -73,7 +73,29 @@ object ModelPerformanceCatalog {
         "ar", MAC, "one Arabic synthesis with style F1, 4.28 s of generated audio",
         "2026-10-21", DOCS + "research/desktop-supertonic-smoke-2026-10-21.json")
 
+    // Paired full-clip replays. Keep this cohort separate from streaming, cold load and GPU timings.
+    private val samsungGguf = MeasurementScope(
+        "s908e-gguf-fleurs-en", PerformancePlatform.ANDROID, PerformanceTask.SPEECH, "en",
+        "Samsung SM-S908E · 4 CPU threads", "7 English clips · 55.96 s · Standard · 4 s maximum",
+        "2026-12-28", "https://github.com/Sal7one/Hearth/blob/main/docs/benchmarks/2026-12-28-hex/data/production-android.md",
+    )
+    private val windowsGguf = samsungGguf.copy(
+        id = "7800x3d-gguf-fleurs-en", platform = PerformancePlatform.WINDOWS,
+        device = "Ryzen 7 7800X3D · 4 CPU threads",
+        workload = "7 English clips · 55.96 s · warm prototype decode",
+        sourceUrl = "https://github.com/Sal7one/Hearth/tree/main/docs/benchmarks/2026-12-28-hex",
+    )
+
+    private fun MeasurementScope.replay(id: String, ms: Double, result: String) =
+        measured(id, requireNotNull(GgufSpeechCatalog.find(id)).label, ms, result)
+
     private val measurements = listOf(
+        samsungGguf.replay("parakeet-tdt-ctc-110m", 3793.60, "3.79 s · 17.1% WER"),
+        samsungGguf.replay("parakeet-unified-en-0.6b", 16115.50, "16.12 s · 15.0% WER"),
+        samsungGguf.replay("cohere-transcribe-2.0-nano-q8", 6023.20, "6.02 s · 13.6% WER"),
+        windowsGguf.replay("parakeet-tdt-ctc-110m", 1044.36, "1.04 s · 10.0% WER"),
+        windowsGguf.replay("parakeet-unified-en-0.6b", 4264.78, "4.26 s · 8.6% WER"),
+        windowsGguf.replay("cohere-transcribe-2.0-nano-q8", 3153.73, "3.15 s · 7.9% WER"),
         androidEnglish.measured("moonshine-tiny-en-v2", "Moonshine Tiny English INT8", 1330.0, "1.33 s warm suite"),
         androidEnglish.measured("whisper-tiny-q5_1", "Whisper Tiny multilingual Q5_1", 16430.0, "16.43 s warm suite"),
         androidRussian.measured("qwen3-asr-0.6b", "Qwen3-ASR 0.6B INT8", 17620.0, "17.62 s warm suite"),

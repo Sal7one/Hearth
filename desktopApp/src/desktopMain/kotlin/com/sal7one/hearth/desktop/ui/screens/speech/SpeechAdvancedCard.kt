@@ -41,7 +41,7 @@ internal fun SpeechAdvancedCard(
 
             FormRow(
                 label = SpeechCopy.COMPUTE,
-                hint = SpeechCopy.COMPUTE_HINT,
+                hint = state.computeHint,
             ) {
                 Segmented(
                     options = state.computeOptions.map { it.label },
@@ -58,8 +58,10 @@ internal fun SpeechAdvancedCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HearthSlider(
-                        value = (state.threads - 1) / 15f,
-                        onValueChange = { fraction -> actions.onThreads((1 + fraction * 15).toInt().coerceIn(1, 16)) },
+                        value = (state.threads - 1).toFloat() / (state.maxThreads - 1),
+                        onValueChange = { fraction ->
+                            actions.onThreads((1 + fraction * (state.maxThreads - 1)).toInt().coerceIn(1, state.maxThreads))
+                        },
                         modifier = Modifier.width(240.dp),
                         enabled = state.fixedThreadsHint == null,
                     )

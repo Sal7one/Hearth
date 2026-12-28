@@ -1,0 +1,282 @@
+{
+  "group": "hex-service",
+  "suite": "jfk",
+  "normalization": "hex-android",
+  "clips": 1,
+  "reference_words": 22,
+  "audio_ms": 11000.0,
+  "results": [
+    {
+      "platform": "Windows",
+      "engine": "Hex cohere-transcribe-2.0-nano Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 401.642,
+      "median_round_ms": 401.642,
+      "round_ms": [
+        428.886,
+        385.63,
+        401.642
+      ],
+      "clip_median_ms": {
+        "hjfk": 401.642
+      },
+      "realtime": 27.387574008694312,
+      "median_ms": 401.642,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex cohere-transcribe-2.0-nano Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 139.677,
+      "median_round_ms": 139.677,
+      "round_ms": [
+        131.181,
+        325.221,
+        139.677
+      ],
+      "clip_median_ms": {
+        "hjfk": 139.677
+      },
+      "realtime": 78.75312327727544,
+      "median_ms": 139.677,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 853.446,
+      "median_round_ms": 853.446,
+      "round_ms": [
+        694.101,
+        1141.457,
+        853.446
+      ],
+      "clip_median_ms": {
+        "hjfk": 853.446
+      },
+      "realtime": 12.888923259350914,
+      "median_ms": 853.446,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex nemotron-3.5-asr-streaming-0.6b Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 192.351,
+      "median_round_ms": 192.351,
+      "round_ms": [
+        192.351,
+        189.846,
+        209.882
+      ],
+      "clip_median_ms": {
+        "hjfk": 192.351
+      },
+      "realtime": 57.187121460247155,
+      "median_ms": 192.351,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex tdt_ctc-110m Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 155.079,
+      "median_round_ms": 155.079,
+      "round_ms": [
+        143.935,
+        160.414,
+        155.079
+      ],
+      "clip_median_ms": {
+        "hjfk": 155.079
+      },
+      "realtime": 70.93158970589184,
+      "median_ms": 155.079,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex tdt_ctc-110m Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 67.947,
+      "median_round_ms": 67.947,
+      "round_ms": [
+        106.282,
+        67.947,
+        64.302
+      ],
+      "clip_median_ms": {
+        "hjfk": 67.947
+      },
+      "realtime": 161.89088554314392,
+      "median_ms": 67.947,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 CPU warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 603.867,
+      "median_round_ms": 603.867,
+      "round_ms": [
+        603.867,
+        618.692,
+        588.717
+      ],
+      "clip_median_ms": {
+        "hjfk": 603.867
+      },
+      "realtime": 18.215931653824438,
+      "median_ms": 603.867,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    },
+    {
+      "platform": "Windows",
+      "engine": "Hex unified-en-0.6b Q8_0 Vulkan warmed-local-http",
+      "runs": 3,
+      "warmup_clips": 0,
+      "total_ms": 102.333,
+      "median_round_ms": 102.333,
+      "round_ms": [
+        120.912,
+        102.333,
+        99.342
+      ],
+      "clip_median_ms": {
+        "hjfk": 102.333
+      },
+      "realtime": 107.49220681500591,
+      "median_ms": 102.333,
+      "peak_rss_mib": null,
+      "median_load_ms": null,
+      "edits": 0,
+      "edits_by_run": [
+        0,
+        0,
+        0
+      ],
+      "wer_percent": 0.0,
+      "wer_percent_by_run": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed_ids": [],
+      "stable_texts": true
+    }
+  ]
+}

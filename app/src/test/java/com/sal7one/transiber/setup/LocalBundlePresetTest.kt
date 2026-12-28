@@ -3,12 +3,99 @@ package com.sal7one.transiber.setup
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
+import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.translation.MarianPackage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 class LocalBundlePresetTest {
+    @Test fun englishRecommendationAndFasterCaptionsShareWeightsButApplyDifferentTiming() = runBlocking {
+        val profile = SpeechProfile.PARAKEET_110M
+        for (target in listOf("es", "ar", "zh", "ru", null)) {
+            val choices = LocalBundlePresets.choices(target != null, "en", target ?: "es", false, true, true)
+            val patient = choices.first()
+            val fast = choices[1]
+            assertEquals(profile, patient.speech?.profile)
+            assertEquals(patient.speechDownloadIds, fast.speechDownloadIds)
+            assertEquals(patient.downloadBytes, fast.downloadBytes)
+            assertEquals(patient.translatorId, fast.translatorId)
+            assertEquals(target, patient.setup.translation?.targetLanguage)
+            assertEquals(SpeechTuning.PATIENT, patient.kind.timing)
+            assertEquals(SpeechTuning.STANDARD, fast.kind.timing)
+            assertEquals(patient, LocalBundlePresets.selected(choices, null, null, null, null))
+            assertEquals(fast, LocalBundlePresets.selected(choices, null, profile, SpeechTuning.STANDARD, fast.translatorId))
+            assertEquals(fast, LocalBundlePresets.selected(choices, fast.kind, profile, SpeechTuning.PATIENT, null))
+            assertEquals(patient, LocalBundlePresets.selected(choices, patient.kind, profile, SpeechTuning.STANDARD, null))
+            val calls = mutableListOf<Pair<String, SpeechTuning>>()
+            for (preset in listOf(patient, fast)) {
+                var applied = false
+                preset.apply({ setup -> applied = setup == preset.setup }) { id, value ->
+                    assertTrue(applied)
+                    calls += id to value
+                }
+            }
+            assertEquals(listOf(profile.id to SpeechTuning.PATIENT, profile.id to SpeechTuning.STANDARD), calls)
+            val result = runCatching { fast.apply({ error("Missing speech model") }) { id, value -> calls += id to value } }
+            assertTrue(result.isFailure)
+            assertEquals(2, calls.size)
+        }
+    }
+
+    @Test fun existingEnglishModelWinsUntilTheUserPicksAnotherPreset() {
+        val options = LocalBundlePresets.choices(true, "en", "ar", false, true, true)
+        val current = options.single { it.kind == LocalBundleKind.BALANCED_TRANSLATION }
+        assertEquals(current, LocalBundlePresets.selected(options, null, current.speech?.profile,
+            SpeechTuning.STANDARD, current.translatorId))
+        assertEquals(options.first(), LocalBundlePresets.selected(options, options.first().kind,
+            current.speech?.profile, SpeechTuning.STANDARD, current.translatorId))
+        assertTrue(LocalBundlePresets.choices(true, "en", "es", true, true, true).none { it.kind.timing != null })
+        assertTrue(LocalBundlePresets.choices(false, "en", "es", false, false, false).none { it.kind.timing != null })
+    }
+
+    @Test fun arm64OffersEnglishSpeedAndAccuracyWithOptionalLocalTranslation() {
+        val english = LocalBundlePresets.choices(false, "en", "es", false, false, supportsArm64Speech = true)
+        assertEquals(SpeechProfile.PARAKEET_110M, english.first().speech?.profile)
+        val profiles = setOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8)
+        for (profile in profiles) {
+            val preset = english.first { it.speech?.profile == profile }
+            assertEquals(listOf(profile.id), preset.speechDownloadIds)
+            assertNull(preset.setup.translation)
+            assertNull(preset.setup.voice)
+            assertEquals(checkNotNull(preset.speech).bytes, preset.downloadBytes)
+            assertNull(LocalBundlePresets.create(preset.kind, "en", "es", supportsArm64Speech = false))
+            assertNull(LocalBundlePresets.create(preset.kind, "auto", "es", supportsArm64Speech = true))
+            for ((target, id) in mapOf("es" to "ct2-small100-int8", "ar" to "ct2-quickmt-en-ar")) {
+                val translated = LocalBundlePresets.choices(true, "en", target, false, true, true)
+                    .single { it.speech?.profile == profile && it.kind.timing == preset.kind.timing }
+                assertEquals(id, translated.translatorId)
+                assertEquals(preset.downloadBytes + LocalBundlePresets.translationBytes(id), translated.downloadBytes)
+                assertEquals(preset.setup.speech, translated.setup.speech)
+                assertEquals(target, translated.setup.translation?.targetLanguage)
+                assertNull(LocalBundlePresets.create(translated.kind, "en", target, true, true, true))
+                assertNull(LocalBundlePresets.create(translated.kind, "en", target, false, false, true))
+            }
+        }
+    }
+
+    @Test fun nanoQ8OnlyAppearsForSupportedSpeechLanguagesAndRespectsTheTranslatorDirection() {
+        val nano = SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8
+        for (source in listOf("es", "ar", "zh", "ru")) {
+            val options = LocalBundlePresets.choices(true, source, "en", false, true, true)
+            assertTrue(options.none { it.speech?.family == "parakeet" })
+            val bundle = options.singleOrNull { it.speech?.profile == nano }
+            assertEquals(source != "ru", bundle != null)
+            if (bundle != null) {
+                assertEquals(source, bundle.setup.speech?.sourceLanguage)
+                assertEquals(source, bundle.setup.translation?.sourceLanguage)
+                assertEquals(if (source == "ar") "ct2-quickmt-ar-en" else "ct2-small100-int8", bundle.translatorId)
+                PortableSetupCatalog.validateSpeech(checkNotNull(bundle.setup.speech))
+            }
+        }
+    }
+
     @Test fun compactCaptionsRemainSmallAndDoNotRequestTranslationOrVoice() {
         val bundle = checkNotNull(LocalBundlePresets.create(LocalBundleKind.COMPACT_CAPTIONS, "ar", "en"))
         assertEquals("whisper-tiny-q5_1", bundle.setup.speech?.model?.catalogId)
@@ -143,7 +230,8 @@ class LocalBundlePresetTest {
     @Test fun everyRecipeRetainsAnImmutableCatalogReferenceAcrossJsonExport() {
         for (kind in LocalBundleKind.entries) {
             val source = if (kind == LocalBundleKind.MULTILINGUAL_TRANSLATION) "ru" else "en"
-            val bundle = checkNotNull(LocalBundlePresets.create(kind, source, "ar", supportsCt2 = true))
+            val bundle = checkNotNull(LocalBundlePresets.create(kind, source, "ar",
+                supportsCt2 = true, supportsArm64Speech = true))
             val speech = checkNotNull(bundle.setup.speech)
             val artifact = checkNotNull(SpeechArtifactCatalog.find(checkNotNull(speech.model.catalogId)))
             assertEquals(artifact.family, speech.model.family)

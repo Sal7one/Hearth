@@ -71,6 +71,7 @@ class QuestPanelTest {
         val showLiveFace = mutableStateOf(false)
         var tracking = false
         var accessChecks = 0
+        var pickedSpeech: String? = null
         var aim: Offset? = null
         var restSamples = 0
         var holdSamples = 0
@@ -92,6 +93,7 @@ class QuestPanelTest {
             override fun authorizeLive(follow: Boolean): Boolean { accessChecks++; return false }
             override fun seat(index: Int) = true
             override fun chooseDeck() {}
+            override fun chooseSpeech(profileId: String) { pickedSpeech = profileId }
             override fun camera(active: Boolean, hasText: Boolean) { tracking = active && hasText }
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -100,6 +102,7 @@ class QuestPanelTest {
         val prefs = activity.getSharedPreferences("practice", 0)
         var headAimPreference = false
         val desk = QuestDesk(scope, replay, room, Pronunciation(activity) {},
+            speechLibrary = SpeechLibrary(scope, activity.noBackupFilesDir),
             rememberHeadAim = { headAimPreference = it },
             initialSizes = PanelSizes.read(prefs), onSizesChanged = { it.save(prefs) })
         desk.store = WordCards(activity)
@@ -128,6 +131,20 @@ class QuestPanelTest {
             ui.onNodeWithText("Start live").assertIsDisplayed()
             tap("Presets")
             capture(if (services == null) "preset-offline" else "preset-headset")
+            tap("Choose speech")
+            tap("Parakeet 110M")
+            capture(if (services == null) "models-offline" else "models-connected")
+            ui.onNodeWithText("Use model").assertIsNotEnabled()
+            if (services == null) ui.onNodeWithText("Download").assertDoesNotExist()
+            else ui.onNodeWithText("Download").assertIsEnabled()
+            tap("Import GGUF")
+            assertEquals(HeadsetSpeech.Small.pack.id, pickedSpeech)
+            tap("Unified 0.6B")
+            tap("Cohere Nano")
+            ui.onNodeWithText("Use model").assertIsNotEnabled()
+            ui.onNodeWithContentDescription("Close models").performClick()
+            assertEquals(HeadsetSpeech.Vosk, desk.live.headset)
+            assertEquals(0, accessChecks)
             if (services == null) {
                 ui.onNodeWithText("Live stream").assertDoesNotExist()
                 ui.onNodeWithText("Short clips").assertDoesNotExist()

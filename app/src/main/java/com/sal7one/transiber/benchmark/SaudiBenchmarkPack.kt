@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Private, user-owned speech references. No third-party Saudi recordings are redistributed. */
 internal class SaudiBenchmarkPack(private val directory: File) {
@@ -46,10 +48,7 @@ internal class SaudiBenchmarkPack(private val directory: File) {
         val id = "saudi-${(previous?.cases?.size ?: 0) + 1}"
         val name = "$id.wav"
         val bytes = wav(clip.samples)
-        val audioFile = File(directory, name)
-        val pending = File(directory, "$name.tmp")
-        pending.writeBytes(bytes)
-        check(pending.renameTo(audioFile)) { "Cannot save Saudi benchmark recording" }
+        writeAtomically(File(directory, name), bytes)
         val cases = previous?.cases.orEmpty() + BenchmarkCase(id, "ar", reference = corrected,
             referenceStatus = "human-reviewed", audio = name, sha256 = benchmarkHash(bytes), pcmSha256 = clip.sha256)
         writeManifest(cases)
@@ -71,9 +70,18 @@ internal class SaudiBenchmarkPack(private val directory: File) {
             .put("quickSentenceIds", JSONArray(cases.map { it.id }))
             .put("fullSentenceIds", JSONArray(cases.map { it.id }))
             .put("cases", JSONArray(cases.map { it.json() }))
-        val pending = File(directory, "saudi-speech.json.tmp")
-        pending.writeText(json.toString())
-        check(pending.renameTo(manifest)) { "Cannot save Saudi benchmark manifest" }
+        writeAtomically(manifest, json.toString().toByteArray())
+    }
+
+    private fun writeAtomically(destination: File, bytes: ByteArray) {
+        val pending = File.createTempFile(destination.name, ".tmp", directory)
+        try {
+            pending.writeBytes(bytes)
+            Files.move(pending.toPath(), destination.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            pending.delete()
+        }
     }
 
     private fun validateFile(case: BenchmarkCase) {

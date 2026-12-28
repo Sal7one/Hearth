@@ -10,6 +10,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptionLanguagesTest {
+    @Test fun parakeetUsesEnglishForCaptionAndTranslationEvenIfPreviousHintWasDifferent() {
+        val previous = CaptionOverlayConfig(streamLanguage = "ar", mode = CaptionMode.TRANSLATE,
+            localTranslationEnabled = true, textTranslationProviderId = "local",
+            localTranslationModelId = "ct2-small100-int8")
+        for (profile in listOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN)) {
+            val active = activateSpeechModel(previous, profile, "private-install")
+            assertEquals(CaptionEngineChoice.PARAKEET, active.engine)
+            assertEquals(profile.backend, active.engine.speechBackend)
+            assertEquals("en", active.streamLanguage)
+            assertEquals(active, active.selectSpokenLanguage("auto"))
+            assertEquals(previous.localTranslationModelId, active.localTranslationModelId)
+            val model = CaptionLanguageModel(profile.id, profile.label)
+            val choices = CaptionLanguages.source(active, SttMode.BATCH, model)
+            assertEquals(setOf("en"), choices.codes)
+            assertFalse(choices.allowsSelection)
+            assertFalse(choices.languages.single().canForce)
+            assertEquals("en", CaptionLanguages.translationSource(active.copy(streamLanguage = "ru"), SttMode.BATCH, model))
+            assertEquals(CaptionTranslationRoute.TEXT_TRANSLATOR, captionTranslationRoute(active, SttMode.BATCH))
+            assertEquals(listOf("cpu"), SpeechAccelerationStore.choices(active.engine))
+        }
+    }
+
     @Test fun phononLanguageChoicesFollowTheActualCheckpointAndNeverPretendToForceTheDecoder() {
         val config = CaptionOverlayConfig(engine = CaptionEngineChoice.PHONON, streamLanguage = "auto")
         val old = CaptionLanguageModel(SpeechProfile.PHONON_2.id)

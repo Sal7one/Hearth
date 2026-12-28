@@ -21,6 +21,8 @@ class SaudiBenchmarkPackTest {
             assertEquals(first.fingerprint, pack.load()!!.fingerprint)
             val second = pack.save(clip, "لا ترسل الملف الحين")
             assertEquals(2, second.cases.size)
+            assertEquals(second.fingerprint, pack.load()!!.fingerprint)
+            assertTrue(dir.listFiles()!!.none { it.name.endsWith(".tmp") })
             pack.clear()
             assertNull(pack.load())
             assertFalse(dir.resolve("saudi-1.wav").exists())

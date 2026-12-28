@@ -89,6 +89,10 @@ internal fun LocalSpeechSetup(
         if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) {
             Text(uiText(UiR.string.speech_tinyasr_import), style = MaterialTheme.typography.bodySmall)
         }
+        if (backend == com.sal7one.common_jni.speech.SpeechBackend.PARAKEET ||
+            backend == com.sal7one.common_jni.speech.SpeechBackend.COHERE_V2) {
+            Text(uiText(UiR.string.speech_publisher_gguf_import), style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedButton(enabled = !busy, onClick = { importer.launch(arrayOf("*/*")) }) {
             Text(uiText(UiR.string.model_import_batch_pick))
         }
@@ -113,6 +117,7 @@ internal fun LocalSpeechSetup(
                 uiText(UiR.string.ui_publisher_coverage_30_languages_plus_chinese_dialects_auto_or_an_529f3)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.OMNILINGUAL_CTC) uiText(UiR.string.model_omnilingual_language_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) uiText(UiR.string.speech_tinyasr_note)
+            else if (backend == com.sal7one.common_jni.speech.SpeechBackend.PARAKEET) uiText(UiR.string.speech_parakeet_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.PHONON) uiText(
                 if (profile == com.sal7one.common_jni.speech.SpeechProfile.PHONON_2_5) UiR.string.model_phonon_25_language_note
                 else UiR.string.model_phonon_language_note)

@@ -1,6 +1,8 @@
 package com.sal7one.common_jni.speech
 
+import com.sal7one.common_jni.createTestSymlink
 import kotlinx.coroutines.*
+import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -43,6 +45,52 @@ class SpeechFoundationTest {
         assertEquals(64, pkg.manifestSha256.length)
         assertEquals(12, pkg.sizeBytes)
     }
+    @Test fun pinnedGgufProfilesRejectSubstitutedWeightsEvenWhenTheManifestMatches() = withPackage { root ->
+        for (profile in listOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
+            SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8)) {
+            val pin = checkNotNull(GgufSpeechCatalog.find(profile.id))
+            assertEquals(profile, SpeechProfile.fromId(pin.id))
+            assertEquals(profile.capabilities.sourceLanguages, pin.languages)
+            // The package uses a custom filename and the digest of the actual fixture.
+            val json = manifest(root).put("profile", profile.id)
+            val file = File(root, SpeechModelPackage.MANIFEST)
+            file.writeText(json.toString())
+            rejects("Wrong GGUF") { SpeechModelPackage.verify(root) }
+            // A correct published size alone must not authorize this file.
+            json.getJSONArray("files").getJSONObject(0).put("bytes", pin.bytes)
+            file.writeText(json.toString())
+            rejects("Wrong GGUF") { SpeechModelPackage.verify(root) }
+            // A forged published digest still has to match the actual bytes.
+            json.getJSONArray("files").getJSONObject(0).put("sha256", pin.sha256)
+            file.writeText(json.toString())
+            rejects("wrong size") { SpeechModelPackage.verify(root) }
+        }
+        // Existing custom Nano imports retain their original profile and integrity checks.
+        val original = SpeechProfile.COHERE_TRANSCRIBE_2_NANO
+        File(root, SpeechModelPackage.MANIFEST).writeText(manifest(root).put("profile", original.id).toString())
+        assertEquals(original, SpeechModelPackage.verify(root).profile)
+    }
+    @Test fun parakeetResolvesEnglishOnCpuWithoutPromisingPartialResults() {
+        val driver = FakeDriver().apply {
+            probeResponse = """{"available":true,"revision":"fixture","backend":"parakeet","acceleration":"cpu","abiVersion":2,"speakerLabelLimit":0}"""
+        }
+        val runtime = SpeechRuntime { driver }
+        for (profile in listOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN)) {
+            assertEquals(SpeechBackend.PARAKEET, profile.backend)
+            assertEquals("en", profile.runtimeSourceLanguage("auto"))
+            assertEquals("en", profile.runtimeSourceLanguage("en_US"))
+            assertEquals(setOf("en"), profile.capabilities.sourceLanguages)
+            assertTrue(profile.capabilities.sourceLanguageHints.isEmpty())
+            assertEquals(SpeechStreamingKind.UTTERANCE_WINDOWED, profile.capabilities.streaming)
+            assertFalse(profile.capabilities.partialResults)
+            SpeechOptions(numThreads = 4).validate(profile)
+            rejects("source-language") { SpeechOptions(sourceLanguage = "es").validate(profile) }
+            assertTrue(runtime.availability(profile).available)
+            assertEquals("parakeet" to "cpu", driver.probed)
+            assertFalse(runtime.availability(profile, SpeechAcceleration.VULKAN).available)
+            assertFalse(runtime.availability(profile, SpeechAcceleration.OPENCL).available)
+        }
+    }
     @Test fun corruptionIsNotAcceptedAsAWorkingModel() = withPackage { root ->
         File(root, "model.gguf").writeText("GGUF-altered")
         rejects("SHA-256") { SpeechModelPackage.verify(root) }
@@ -66,7 +114,7 @@ class SpeechFoundationTest {
         rejects("missing") { SpeechModelPackage.verify(root) }
     }
     @Test fun rejectsSymbolicLinks() = withPackage { root ->
-        Files.createSymbolicLink(File(root, "alias").toPath(), File(root, "model.gguf").toPath())
+        createTestSymlink(File(root, "alias"), File(root, "model.gguf"))
         rejects("Symbolic") { SpeechModelPackage.verify(root) }
     }
     @Test fun moonshineRequiresItsThreeDeclaredRolesAndRejectsOtherLanguages() = withPackage { root ->
@@ -395,6 +443,8 @@ class SpeechFoundationTest {
         override fun executionInfo(handle: Long): String { infoFailure?.let { throw it }; return execution }
     }
     @Test fun cohere2RequiresSpokenLanguageAndOnlyPairedSessionsExtractSpeakerLabels() = runBlocking {
+        assertEquals(SpeechBackend.COHERE_V2, SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8.backend)
+        assertEquals(SpeechProfile.COHERE_TRANSCRIBE_2_NANO.capabilities, SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8.capabilities)
         for (profile in SpeechProfile.entries.filter { it.backend == SpeechBackend.COHERE_V2 }) {
             assertFalse(profile.acceptsSource("auto"))
             assertFalse(profile.acceptsSource("ru"))

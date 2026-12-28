@@ -24,6 +24,7 @@ internal enum class Responsiveness(val label: String, val windowMs: Int, val det
 internal enum class Compute(val label: String, val key: String) {
     CUDA("NVIDIA CUDA", "cuda"),
     METAL("Metal", "metal"),
+    VULKAN("Vulkan", "vulkan"),
     CPU("CPU", "cpu");
 
     companion object {
@@ -48,7 +49,9 @@ internal data class SpeechState(
     val responsiveness: Responsiveness = Responsiveness.STANDARD,
     val compute: Compute = Compute.CPU,
     val computeOptions: List<Compute> = listOf(Compute.CPU),
+    val computeHint: String = SpeechCopy.COMPUTE_HINT,
     val threads: Int = 4,
+    val maxThreads: Int = 16,
     val fixedThreadsHint: String? = null,
     val ready: Boolean = false,
     val checking: Boolean = false,
