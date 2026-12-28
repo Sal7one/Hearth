@@ -143,7 +143,11 @@ class DesktopIntegrationServerTest {
         assertEquals(400, request(server, "/v1/sessions", "POST", bytes = byteArrayOf(0xc3.toByte(), 0x28)).status)
         assertEquals(400, request(server, "/v1/sessions", "POST", """{"text":""}""").status)
         assertEquals(400, request(server, "/v1/sessions", "POST", "[".repeat(20) + "]".repeat(20)).status)
-        assertEquals(413, request(server, "/v1/sessions", "POST", bytes = ByteArray(65_537)).status)
+        // The server rejects Content-Length before reading the body. Sending it concurrently
+        // can reset the Windows client socket before it reads the rejection.
+        openUpload(server, "/v1/sessions", "application/json", 65_537).use { socket ->
+            assertEquals(413, socket.getInputStream().bufferedReader().readLine().split(' ')[1].toInt())
+        }
         assertEquals(400, request(server, "/v1/sessions/audio", "POST", bytes = ByteArray(44), type = "audio/wav").status)
         val stereo = IntegrationAudio.canonicalWave(ByteArray(320), true).also { it[22] = 2 }
         assertEquals(400, request(server, "/v1/sessions/audio", "POST", bytes = stereo, type = "audio/wav").status)
@@ -427,10 +431,13 @@ class DesktopIntegrationServerTest {
         socket.getInputStream().bufferedReader().readLine().split(' ')[1].toInt()
     }
 
-    private fun openMediaUpload(server: DesktopIntegrationServer, length: Long): Socket = Socket("127.0.0.1", server.port).apply {
+    private fun openMediaUpload(server: DesktopIntegrationServer, length: Long): Socket =
+        openUpload(server, "/v1/sessions/media", "video/mp4", length)
+
+    private fun openUpload(server: DesktopIntegrationServer, path: String, type: String, length: Long): Socket = Socket("127.0.0.1", server.port).apply {
         soTimeout = 5_000
-        getOutputStream().write(("POST /v1/sessions/media HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\n" +
-            "Authorization: Bearer ${server.apiToken}\r\nContent-Type: video/mp4\r\nContent-Length: $length\r\nConnection: close\r\n\r\n").toByteArray())
+        getOutputStream().write(("POST $path HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\n" +
+            "Authorization: Bearer ${server.apiToken}\r\nContent-Type: $type\r\nContent-Length: $length\r\nConnection: close\r\n\r\n").toByteArray())
     }
 
     private fun regularFiles(directory: java.nio.file.Path): List<java.nio.file.Path> = try {
