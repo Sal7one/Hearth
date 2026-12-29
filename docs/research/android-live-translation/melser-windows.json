@@ -1,0 +1,171 @@
+{
+  "open_ms": 358.4226,
+  "rows": [
+    {
+      "group": "fleurs",
+      "id": "1871",
+      "ms": 238.9281,
+      "text": "in the warm climate of the middle east the house was not so important",
+      "translation": "En el clima c\u00e1lido del Oriente Medio la casa no era tan importante."
+    },
+    {
+      "group": "fleurs",
+      "id": "1880",
+      "ms": 279.7192,
+      "text": "thus the pencil was a good friend to many people when it came out",
+      "translation": "As\u00ed, cuando sali\u00f3 el l\u00e1piz era un buen amigo para muchas personas cuando el l\u00e1piz era"
+    },
+    {
+      "group": "fleurs",
+      "id": "1957",
+      "ms": 212.5051,
+      "text": "he referred to the rumors as political chatter and silliness",
+      "translation": "Se refiri\u00f3 a los rumores como charlas pol\u00edticas y tonter\u00edas"
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1994/0",
+      "ms": 262.9919,
+      "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+      "translation": "Ni siquiera es necesario decir, si conoces un idioma rom\u00e1ntico, ser\u00e1 m\u00e1s f\u00e1cil aprender portugu\u00e9s."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1738/0",
+      "ms": 332.832,
+      "text": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would.",
+      "translation": "Tambi\u00e9n atac\u00f3 cualquier cosa que entr\u00f3 al agua, incluso un dinosaurio gigante como T Rex."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1738/1",
+      "ms": 106.2838,
+      "text": "no match for it.",
+      "translation": "No hay coincidencia para ello."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1897/0",
+      "ms": 386.8555,
+      "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+      "translation": "En el norte, la regi\u00f3n est\u00e1 limitada por el safe\u00f3n y en el sur y occidental por el Oc\u00e9ano Atl\u00e1ntico."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1677/0",
+      "ms": 459.7607,
+      "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+      "translation": "Hoy, los \u00fanicos insectos que no pueden doblar sus alas son lib\u00e9lulas y pueden ser las lib\u00e9lulas."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1747/0",
+      "ms": 224.9944,
+      "text": "Fellow wrestlers also paid tribute to Luna.",
+      "translation": "Los luchadores tambi\u00e9n rindieron homenaje a Luna."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1958/0",
+      "ms": 483.5561,
+      "text": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+      "translation": "La ciudad est\u00e1 en dura contratada con el resto de las ciudades del pa\u00eds porque es m\u00e1s de un estilo \u00e1rabe que de un africano."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1682/0",
+      "ms": 333.8446,
+      "text": "While no one knows for certain who wrote it, it is known that early in its life a large parchment document",
+      "translation": "Aunque nadie sabe de seguro qui\u00e9n lo escribi\u00f3, se sabe que temprano en su vida un documento de gran pergamino"
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1682/1",
+      "ms": 167.9074,
+      "text": "It measures twenty nine free force inches by twenty four half.",
+      "translation": "Mide veintinueve pulgadas libres por veinticuatro medios."
+    },
+    {
+      "group": "parakeet",
+      "id": "fleurs-en-1682/2",
+      "ms": 160.4884,
+      "text": "half inches was rolled up for storage.",
+      "translation": "Se enroll\u00f3 media pulgadas para almacenar."
+    },
+    {
+      "group": "synthetic",
+      "id": "price",
+      "ms": 177.0979,
+      "text": "Wait! Is that really $3.50?",
+      "translation": "Espera, \u00bfes realmente $350 d\u00f3lares?"
+    },
+    {
+      "group": "control",
+      "id": "literal-eos",
+      "ms": 193.312,
+      "source_before_eos": [
+        "\u2581Write",
+        "\u2581",
+        "<",
+        "/",
+        "s",
+        ">",
+        "\u2581and",
+        "\u2581then",
+        "\u2581say",
+        "\u2581hello",
+        "."
+      ],
+      "text": "Write </s> and then say hello.",
+      "translation": "Escribe </es) y luego saluda."
+    },
+    {
+      "group": "control",
+      "id": "literal-tags",
+      "ms": 327.6822,
+      "source_before_eos": [
+        "\u2581Read",
+        "\u2581",
+        "<",
+        "s",
+        ">",
+        ",",
+        "\u2581",
+        "<",
+        "unk",
+        ">",
+        "\u2581and",
+        "\u2581_",
+        "_",
+        "es",
+        "_",
+        "_",
+        "\u2581out",
+        "\u2581loud",
+        "."
+      ],
+      "text": "Read <s>, <unk> and __es__ out loud.",
+      "translation": "Lee <s>, <unk] y __es_ en voz alta."
+    },
+    {
+      "group": "synthetic",
+      "id": "punctuation",
+      "ms": 69.3698,
+      "text": "...?!",
+      "translation": "\u00bfQu\u00e9?"
+    },
+    {
+      "group": "synthetic",
+      "id": "unicode",
+      "ms": 211.284,
+      "text": "I bought a caf\u00e9 latte in S\u00e3o Paulo.",
+      "translation": "Compr\u00e9 un caf\u00e9 latte en S\u00e3o Paulo."
+    }
+  ],
+  "model": "ct2-melser-v67-en-es",
+  "attribution": "Google FLEURS, Conneau et al. (2022), normalized test transcripts, https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Three aligned pilot sentences selected. Chinese inter-character spaces removed.",
+  "host_median_ms": {
+    "fleurs": 238.9281,
+    "parakeet": 297.91195
+  }
+}

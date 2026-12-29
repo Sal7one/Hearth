@@ -21,6 +21,11 @@ For each candidate, record the upstream revision, terms for code and weights sep
 
 ## N2 • RWKV-7 1.5B Translator, recurrent Android backend
 
+**On hold.** First demonstrate conversion with the existing llama.cpp RWKV-7
+support and compare tokens against the publisher. The [format audit](host-experiments.md#port-feasibility-checks)
+found no compatible tensor checkpoint in the inspected file set. The steps
+below describe a fallback investigation if conversion proves impractical.
+
 [December 29 model](https://huggingface.co/RWKV-OpenWorks/RWKV7-1.5B-Translator) · [publisher runtime](https://github.com/w1c2j3/rwkv-translator). Apache 2.0 model card. Pin `817318feb84f86603d8b7e4a4688c3e90bd0ea99`. English ↔ Chinese plus Japanese → Chinese. The 1,714,218,655-byte W8A16 artifact targets CUDA. Android work starts with compatibility and memory.
 
 1. Extract an independent format description from the upstream loader, including header, per-row scales, element type, packing, vocabulary bytes, special tokens and source prompt. Check version, dimensions, integer overflow and offsets. Reject unknown variants. Audit runtime source terms independently.

@@ -1,6 +1,12 @@
 # Hearth • Android live translation engineering plan
 
-29 December 2026 · **Proposal for review** · No engine port, default change or release is approved by this document.
+29 December 2026 · **Android implementation in progress** · Default models unchanged.
+
+Start with the [implementation and test record](implementation.md) and the
+[Windows experiment results](host-experiments.md). The Android catalog now
+offers Melser v67 for English → Spanish as an experimental option. SMaLL-100
+remains the Spanish and multilingual control. Keep QuickMT INT8 for English ↔
+Arabic comparisons. The original research plan below includes future work.
 
 **Goal.** Keep original captions immediate. Translate a changing sentence early enough to read along, then settle one accurate translation with the benefit of recent conversation. Support English, Spanish, Russian, Arabic and Mandarin speech with Simplified Chinese text. Start with Android phones, including the Galaxy S22 Ultra. Keep the interfaces usable by Quest and desktop later.
 
@@ -56,10 +62,10 @@ A successful **research** outcome can be a documented decision to keep the curre
 
 ## What has already been checked
 
-- The original two Android translation reports pass the repository scorer. Three existing Python replay tests pass. No new Android runs were needed for this review.
+- The original two Android translation reports pass the repository scorer. The offline suite now has 16 replay tests. No new Android phone measurements are included.
 - The review snapshot has 114 model/configuration and direction scores from 342 text outputs. Each was recomputed from its three predictions. The separate seven-clip caption replay contains ten final English lines. The exact model file hashes were checked against the local screening assets.
-- A code review confirmed the pinned GGUF architecture and tokenizer entries, the beam-search cancellation restriction, and the cache and source-language decisions that need tests. It did not establish native parity, performance on ARM or distribution clearance.
-- The implementation work remains open, including the reproducible baseline checkout. The operating rules in [verification](verification.md) are proposals for reviewer agreement.
+- The pinned GGUF backend recognizes the PLaMo 3 architecture but rejects its tokenizer. See [the host results](host-experiments.md) for the isolated loader test. The CTranslate2 cancellation callback still requires greedy decoding.
+- Local commits `39702b75` and `1c6f84d2` preserve the overlay and research baselines. [Verification](verification.md) describes the further checks needed before changing presets.
 
 ## Review boundary
 

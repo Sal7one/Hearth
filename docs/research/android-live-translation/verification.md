@@ -16,7 +16,7 @@ python -B scripts/speech/overlay/translation_matrix.py --score docs/benchmarks/2
 python -B scripts/speech/overlay/translation_matrix.py --score docs/benchmarks/2026-12-29-android-overlay/data/hy-mt2.json
 ```
 
-**Pass.** Both original reports validate their exact input digest, model identity, output completeness and scores. Report 20 directions per complete model. The official scorer currently admits those two artifacts. It cannot read the research packet or an arbitrary new model. Never bypass its checksum or coverage checks to get a result.
+**Pass.** Both original reports validate their exact input digest, model identity, output completeness and scores. Report 20 directions per complete model. The scorer also supports [declared specialists and explicit direction subsets](../../../scripts/speech/overlay/README.md). Keep checksums and coverage checks enabled. Compare English → Spanish against SMaLL-100 and English → Arabic against QuickMT INT8 on matching inputs. A single-direction run cannot establish multilingual coverage.
 
 For an independent review without a checkout, run this standard-library example from the packet directory. It verifies shape and recomputes selected statistics. The reference metric implementation remains in `scripts/speech/overlay/translation_matrix.py`.
 

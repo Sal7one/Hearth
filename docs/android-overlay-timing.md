@@ -121,14 +121,27 @@ With a local profile from the first table and a local text translator, leave
 produces text. Hearth can translate “Can you give me” immediately, then
 revise that translation when it hears “a hand with these boxes?”.
 
-With context on, **SMaLL-100** and **QuickMT English ↔ Arabic** can
+With context on, **SMaLL-100**, **QuickMT English ↔ Arabic** and the
+experimental [Melser v67 English → Spanish](local-translation.md#melser-v67-english--spanish) can
 translate a visible draft if the local worker is idle. Hearing enough for
 a draft still takes time. After that, Hearth waits 40 ms for Parakeet or
 120 ms for native streaming models, then samples changes at most once
-per 500 ms. A busy worker can retry for up to 1.2 seconds per draft.
+per 500 ms. An incompatible correction starts a new coalescing delay
+immediately. Each attempt to reach a busy worker retries for up to 1.2 seconds.
+An unchanged phrase can try again on a later poll. While speech is catching
+up, the controller can check again after 80 ms without a new speech event.
 The app can keep the translation of a still-matching beginning on screen
 while a new ending is being translated. A draft may change or disappear.
 Only settled translations go to read-aloud and saved history.
+
+Other local translators such as **Hy-MT2** can join a phrase without also
+decoding its unfinished beginning. The original still appears immediately.
+Translation starts when the phrase ends, the joining window runs out or the
+recognizer delivers the end of the audio. Clearing the transcript discards
+outstanding previews. Changing models keeps settled translations for the same
+target and removes them when the target changes. If the confirmed speech
+language already matches the target, the text translator is skipped. You
+can still see that line in translation-only mode and hear it once.
 
 Nemotron can report a language late. For Auto, SMaLL-100 can translate
 an early draft using just the requested target language. This only runs

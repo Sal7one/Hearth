@@ -12,7 +12,7 @@ is a separate text model; it never changes the ASR model's language capabilities
 1. Import/select a speech model in Models. Expand **CC language support** to
    see the speech model's supported languages.
 2. Under **Local translation bridge**, choose ML Kit language packs (play only),
-   a small Marian language pair, Hy-MT2, HY-MT1.5, or TranslateGemma. Marian
+   a small Marian language pair, a CTranslate2 package, Hy-MT2, HY-MT1.5, or TranslateGemma. Marian
    offers 12 direct pairs: English ↔ Arabic, Russian, Chinese, French, German
    and Spanish. Each direction uses its own 220–242 MiB package. Explicit
    two-model routes connect those six non-English languages through English;
@@ -46,6 +46,38 @@ checkpoint's fixed language.
 Scribe and Deepgram can use the same bridge; choose the spoken language explicitly
 when the cloud callback has no detected-language metadata. OpenAI and Soniox
 integrated translation take priority over a remembered local bridge preference.
+
+## Melser v67 English → Spanish
+
+On ARM64 Android, open the experimental CTranslate2 models, choose
+**Melser v67 · English → Spanish**, and install its five files. Play can
+download them on request. FOSS uses a local ZIP. The model takes about
+74 MB before runtime overhead. Neither APK contains the weights.
+
+In Live captions choose Translation, set the spoken language to English,
+choose Spanish as the target and select Melser as the local translator.
+Use Parakeet 110M Q8 with drafts and sentence context on to try changing
+subtitles. Melser supports this direction only. Switch back to SMaLL-100
+for multilingual use or remove Melser from the model browser.
+
+**Check amounts and names against the original.** In a Windows run the
+model rendered `$3.50` as `$350 dólares`. It also repeated a phrase and
+mistranslated a place name. [Host measurements](research/android-live-translation/host-experiments.md)
+and [phone test instructions](../scripts/speech/overlay/README.md) are separate.
+The recommended English → Spanish preset still uses SMaLL-100.
+
+To build a ZIP from an existing local copy of the
+[pinned upstream directory](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/tree/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8),
+run this from the repository root with an unused output path.
+
+```sh
+python -B scripts/translation/ct2/package.py ct2-melser-v67-en-es /path/to/tiny-en-es-int8 build/ct2-melser-v67-en-es.zip
+```
+
+The packager verifies sizes and SHA-256 values before mapping `source.spm`
+and `target.spm` to `src.spm.model` and `tgt.spm.model`. Import the ZIP
+intact. The [model inventory](handoff/models/translation.json) records the
+revision and component digests. Review upstream notices before redistribution.
 
 ## Models and coverage
 
