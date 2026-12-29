@@ -21,11 +21,11 @@ work. Keep tracking, anchor storage and rendering on Quest.
 
 ## What the Mac started
 
-The handover branch includes the [first network changes](handoff/quest-3/network-audit.md#what-changed-on-the-mac).
+The [handover commit](https://github.com/Sal7one/Hearth/commit/2c3498487c37e6b9dd00a49d9a5b35ddf91f737c) includes the [first network changes](handoff/quest-3/network-audit.md#what-changed-on-the-mac).
 It separates speech credentials by server, reuses HTTP connections, bounds
 live translation waits, keeps accepted captions on streaming errors and
 passes anonymous speaker numbers to desktop integration clients. The
-Windows agent should build on this branch. **Re-enter any older shared
+Windows agent should build on `main`, which includes this work. **Re-enter any older shared
 speech key once for the intended destination.** The old unassigned key
 stays on the device until explicitly removed.
 
@@ -41,27 +41,27 @@ behavior. Keep the [13 December handover](HANDOVER-PC-2026-12-13.md) as history.
 
 From the intended Hearth clone on Windows, first check the remote, current
 work and available space. Keep existing worktrees, native outputs and local
-settings intact. This PowerShell example puts the handover in a new sibling
-directory and starts a fresh implementation branch.
+settings intact. This PowerShell example checks that `main` includes the
+handover and starts a fresh branch from the latest `origin/main` in a sibling directory.
 
 ```powershell
 git status --short --branch
 git worktree list
 git fetch --all --tags
 if ($LASTEXITCODE -ne 0) { throw "Fetch failed" }
-$handover = "origin/codex/quest-pc-handover-2026-12-21"
+$handover = "2c3498487c37e6b9dd00a49d9a5b35ddf91f737c"
 git log -1 --oneline $handover
-git merge-base --is-ancestor 199ba5e $handover
-if ($LASTEXITCODE -ne 0) { throw "Check the Hearth remote and release ancestry" }
-git worktree add --no-track -b codex/quest-live-pc ..\Hearth-Quest $handover
+git merge-base --is-ancestor $handover origin/main
+if ($LASTEXITCODE -ne 0) { throw "Check the Hearth remote and handover ancestry" }
+git worktree add --no-track -b codex/quest-live-pc ..\Hearth-Quest origin/main
 if ($LASTEXITCODE -ne 0) { throw "Keep the existing branch and directory. Choose unused names." }
 Set-Location ..\Hearth-Quest
-git log --oneline HEAD..origin/main
+git log --oneline "${handover}..HEAD"
 Get-Content AGENTS.md
 python scripts/desktop/doctor.py
 ```
 
-Review any newer commits listed from `origin/main` before integrating them.
+Review the changes since the original handover before starting work.
 The doctor without `--run` inventories the PC. A fresh worktree has no
 generated native libraries. For a Windows x64 source build use the
 [desktop build guide](desktop.md#build-and-run) and the doctor's paths.
