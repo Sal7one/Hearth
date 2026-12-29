@@ -1,0 +1,2 @@
+#pragma once
+#define HEARTH_TSTT_REVISION "25a4f6602c93e3d04a7bf45077aecb45f444cc42"

@@ -82,7 +82,7 @@ internal fun SettingsPipelineUi(onFeature: (SettingsLocation, SettingsFeature) -
                         TextButton(onClick = { translationEditor = null }, modifier = Modifier.heightIn(min = SettingsLayout.touchTarget)) { Text(text(R.string.ui_close_bbfa7)) }
                         TranslatorChooser(current.textTranslationProviderId.ifBlank { "local" }, current.localTranslationModelId,
                             text(R.string.settings_flow_caption_translation_scope), location = location,
-                            source = if (current.engine == CaptionEngineChoice.TINYASR)
+                            source = if (current.engine.profileSpecificSource)
                                 CaptionLanguages.translationSource(current, CloudConfigStore.sttMode(context), rememberCaptionLanguageModel(current))
                                 else current.streamLanguage,
                             target = current.target.languageTag,

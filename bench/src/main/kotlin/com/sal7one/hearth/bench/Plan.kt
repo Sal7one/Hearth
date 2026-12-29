@@ -4,7 +4,9 @@ import com.sal7one.transiber.models.SpeechDownloads
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.speech.SpeechAcceleration
+import com.sal7one.common_jni.speech.SpeechBackend
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.TsttCatalog
 import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.common_jni.translation.TranslationModelSpec
 
@@ -31,20 +33,25 @@ data class Config(val variant: Variant, val threads: Int?) {
 data class ModelFile(val role: String, val name: String, val url: String, val bytes: Long, val sha256: String)
 enum class Kind { SPEECH, WHISPER, TRANSLATION, VOSK }
 
-/** A pinned model from Hearth's own catalogue and the engine libraries that can run it. */
+/** Keep distinct exports and runtimes separate even when they share a model family. */
+data class EngineIdentity(val implementation: String, val sha256: Map<String, String>)
+
+/** One pinned export. */
 data class BenchModel(
     val id: String, val label: String, val kind: Kind, val files: List<ModelFile>,
     val library: String, val language: String = "en",
     val profile: SpeechProfile? = null, val translation: TranslationModelSpec? = null,
-    /** What Hearth passes today; null when the engine has no thread setting. */
+    /** Reference thread count. Null when the engine manages its own workers. */
     val threads: Int?,
 ) {
     val bytes get() = files.sumOf { it.bytes }
     val archive get() = files.singleOrNull { it.role == "archive" }
     val onnx get() = library == "libhearth_qwen"
-    val cpuThreadsOnly get() = onnx || library == "libhearth_tinyasr" || library == "libhearth_parakeet"
+    val tstt get() = profile?.backend == SpeechBackend.TSTT
+    val identity get() = EngineIdentity(profile?.backend?.id ?: library, files.associate { it.name to it.sha256 })
+    val cpuThreadsOnly get() = tstt || onnx || library == "libhearth_tinyasr" || library == "libhearth_parakeet"
 
-    /** The first entry is what Hearth does today, and every speed-up is relative to it. */
+    /** Speedups always compare with this implementation's first entry and the same files. */
     fun plan(cpu: Set<String>, cores: Int = Runtime.getRuntime().availableProcessors()): List<Config> {
         // A single CPU library still allows comparisons across thread counts.
         if (kind == Kind.VOSK) return listOf(Config(Variant.BASELINE, null))
@@ -98,6 +105,7 @@ fun BenchModel.planFor(
 
 object Models {
     private const val HF = "https://huggingface.co"
+
     private fun speech(profile: SpeechProfile, label: String, library: String, path: String, bytes: Long, sha256: String,
         language: String = "en", threads: Int? = 4) = BenchModel(profile.id, label, Kind.SPEECH,
         listOf(ModelFile("model", path.substringAfterLast('/'), "$HF/$path", bytes, sha256)), library, language, profile, threads = threads)
@@ -130,6 +138,12 @@ object Models {
         require("en" in model.languages)
         val part = ModelFile("model", model.filename, model.url, model.bytes, model.sha256)
         return BenchModel(model.id, model.label, Kind.SPEECH, listOf(part), library, profile = profile, threads = 4)
+    }
+
+    private val tstt = TsttCatalog.models.filter { "en" in it.languages }.map { model ->
+        val part = ModelFile("model", model.filename, model.url, model.bytes, model.sha256)
+        BenchModel(model.id, "tstt · ${model.label}", Kind.SPEECH, listOf(part),
+            "libhearth_tstt", profile = model.profile, threads = 4)
     }
 
     private val speech = listOf(
@@ -192,7 +206,7 @@ object Models {
             listOf(ModelFile("model", spec.fileName, spec.url, spec.bytes, spec.sha256)), "libtransiber_translation", translation = spec, threads = 2)
     }
     private val featured = listOf("cohere-transcribe-2.0-nano", "nemotron-3.5-asr-0.6b", "phonon-2.5", "phonon-2")
-    val all = (speech + moreSpeech).sortedBy { model ->
+    val all = (tstt + speech + moreSpeech).sortedBy { model ->
         featured.indexOf(model.id).takeIf { it >= 0 } ?: if (model.kind == Kind.WHISPER) 100 else 50
     } + translation
 }

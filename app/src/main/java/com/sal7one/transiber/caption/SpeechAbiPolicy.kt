@@ -8,7 +8,7 @@ import com.sal7one.transiber.models.SpeechDownloads
 
 /** New native ports currently ship only for a real ARM64 process. Legacy engines keep all ABIs. */
 internal object SpeechAbiPolicy {
-    private val arm64Only = setOf(SpeechBackend.PARAKEET, SpeechBackend.COHERE, SpeechBackend.COHERE_V2,
+    private val arm64Only = setOf(SpeechBackend.PARAKEET, SpeechBackend.TSTT, SpeechBackend.COHERE, SpeechBackend.COHERE_V2,
         SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME, SpeechBackend.AUDAR, SpeechBackend.OWSM)
 
     fun requiresArm64(profile: SpeechProfile): Boolean = profile.backend in arm64Only

@@ -1,0 +1,15 @@
+pass=0 end=116160 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+pass=1 end=117440 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+pass=2 end=0 text=
+pass=3 end=116160 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+PASS gigaam-v3-e2e-ctc / CPU dotprod FP16 / 4 threads / utterance finals
+pass=0 end=116160 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+pass=1 end=117440 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+pass=2 end=0 text=
+pass=3 end=116160 text=Растения питаются от солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень.
+PASS gigaam-v3-e2e-rnnt / CPU dotprod FP16 / 4 threads / utterance finals
+pass=0 end=127360 text=El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis, además ellas nos ofrecen sombra.
+pass=1 end=127360 text=El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis, además ellas nos ofrecen sombra.
+pass=2 end=0 text=
+pass=3 end=127360 text=El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis, además ellas nos ofrecen sombra.
+PASS canary-180m-flash / CPU dotprod FP16 / 4 threads / utterance finals

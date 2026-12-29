@@ -65,7 +65,9 @@ internal fun seconds(ms: Double) = String.format(Locale.US, "%.2f s", ms / 1000)
 internal fun percent(n: Double) = String.format(Locale.US, "%.1f%%", n * 100)
 internal fun memory(kb: Long) = if (kb <= 0L) "Unavailable" else String.format(Locale.US, "%.0f MiB", kb / 1024.0)
 internal val BenchModel.speech get() = kind != Kind.TRANSLATION
-internal val BenchModel.shortLabel get() = label.substringBefore(" Q").substringBefore(" q")
+// Keep the engine and quantization visible when switching between similar speech exports.
+internal val BenchModel.shortLabel get() = if (kind == Kind.SPEECH) label.replace("Cohere Transcribe ", "Cohere ")
+    else label.substringBefore(" Q").substringBefore(" q")
 internal fun Config.title() = when (variant) {
     Variant.SHIPPED -> "Hearth reference"
     Variant.BASELINE -> "Standard CPU"

@@ -19,6 +19,24 @@ def export(runs, model=MODEL):
 
 
 class SpeechReportTests(unittest.TestCase):
+    def test_tstt_exports_compare_threads_within_their_own_model(self):
+        base = run(threads=4, implementation="tstt", sha256={"accurate.q8.tstt": "a" * 64})
+        other = dict(base, threads=2, config="baseline-t2", milliseconds=[[50, 50]])
+        data = export([base, other, other, base], "tstt-parakeet-110m")
+        data["models"]["parakeet-tdt-ctc-110m"] = [run(threads=4)] * 2
+        result = report.comparison([data], REFS)
+        self.assertEqual(2, len(result))
+        self.assertEqual(2, result["tstt-parakeet-110m"][1].speedup)
+        self.assertTrue(result["tstt-parakeet-110m"][1].recommended)
+        self.assertFalse(result["parakeet-tdt-ctc-110m"][0].recommended)
+        for mismatch in [run(threads=4), dict(base, implementation="parakeet"),
+                         dict(base, sha256={"accurate.q8.tstt": "b" * 64}),
+                         dict(base, sha256={}), dict(base, sha256={"x": "short"})]:
+            with self.assertRaisesRegex(ValueError, "identities"):
+                report.settings("tstt-parakeet-110m", [base, other, other, mismatch], REFS)
+        with self.assertRaisesRegex(ValueError, "identities"):
+            report.settings("tstt-parakeet-110m", [run(threads=4, implementation="tstt")] * 2, REFS)
+
     def test_automatic_engines_compare_threads_and_fixed_vosk_reports_only_a_time(self):
         baseline = run(threads=4, loadMs=200, thermalAfter=2)
         candidate = run(threads=2, ms=50)

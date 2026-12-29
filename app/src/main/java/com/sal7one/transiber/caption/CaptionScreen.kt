@@ -272,6 +272,7 @@ fun CaptionScreen(
                     // The cloud engine exists only in the play (BYOK)
                     // distribution; the FOSS build never shows it.
                     .filter { it != CaptionEngineChoice.CLOUD || ByokPolicy.cloudEngineAvailable() }
+                    .filter { it != CaptionEngineChoice.TSTT || SpeechAbiPolicy.arm64Process() }
                     .forEach { engine ->
                         FilterChip(
                             selected = config.effectiveEngine == engine,

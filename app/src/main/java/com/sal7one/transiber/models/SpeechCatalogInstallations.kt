@@ -63,7 +63,7 @@ internal class SpeechCatalogInstallations(
         if (source.archiveRoot != null) {
             return PublisherSpeechReceipts(modelRoot).matches(model.id, source, verified.manifestSha256)
         }
-        // Single GGUF publishers can also be recognized after a custom ZIP import,
+        // Single-file models can also be recognized after a custom ZIP import,
         // but only when the actual role bytes match the pinned publisher artifact.
         val manifest = JSONObject(File(model.root, SpeechModelPackage.MANIFEST).readText())
         val file = File(model.root, manifest.getJSONObject("roles").getString("model"))

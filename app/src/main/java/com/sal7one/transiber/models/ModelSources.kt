@@ -39,6 +39,10 @@ internal object ModelSources {
             CaptionEngineChoice.OWSM -> " Experimental 102M Arabic/English utterance finals. CPU only; Arabic accuracy was uneven in host smoke tests. No partials or phone speed claim."
             CaptionEngineChoice.COHERE -> " Arabic/English utterance finals; choose the spoken language explicitly. CPU or explicit ARM64 Vulkan; phone speed unverified."
             CaptionEngineChoice.PARAKEET -> " English speech on ARM64. Captions appear one phrase at a time. For offline import, select the original ${artifact.fileName} file."
+            CaptionEngineChoice.TSTT -> {
+                val language = if (artifact.languages == setOf("en")) "English only." else "Choose the spoken language before starting."
+                " Experimental ARM64 CPU model. $language Captions appear one phrase at a time. For offline import, select the original ${artifact.fileName} file from SPE Labs."
+            }
             CaptionEngineChoice.COHERE_V2 -> if (artifact.components != null) {
                 " Choose one of 14 spoken languages. The Nemotron 3 option adds up to eight numbered speakers."
             } else {
@@ -59,7 +63,8 @@ internal object ModelSources {
         }
         val install = when (artifact.engine) {
             CaptionEngineChoice.TINYASR -> ""
-            CaptionEngineChoice.PARAKEET, CaptionEngineChoice.COHERE_V2 -> "Play downloads and installs automatically. FOSS uses offline import."
+            CaptionEngineChoice.PARAKEET, CaptionEngineChoice.COHERE_V2, CaptionEngineChoice.TSTT ->
+                "Play downloads and installs automatically. FOSS uses offline import."
             else -> packaging
         }
         return ModelSource(artifact.id, artifact.label, artifact.publisherUrl, artifact.filesUrl,

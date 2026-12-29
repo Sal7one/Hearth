@@ -36,6 +36,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
     "moonshine" -> "Moonshine"
     "tinyasr" -> "TinyASR"
     "parakeet" -> "NVIDIA Parakeet"
+    "tstt" -> "SPE Labs tstt"
     "phonon" -> "Phonon"
     "vosk" -> "Vosk"
     "transcribepsy" -> "TranscribePsy"

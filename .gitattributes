@@ -6,6 +6,7 @@ app/src/main/assets/phone-setup/FORGE-LICENSE.txt text eol=lf
 common-jni/src/main/cpp/** text=auto eol=lf
 common-jni/src/main/assets/licenses/arm-dotprod/runtime-build.json text eol=lf
 common-jni/src/main/assets/licenses/parakeet/** text eol=lf
+common-jni/src/main/assets/licenses/tstt/** text eol=lf
 docs/benchmarks/2026-12-28-hex/** text eol=lf
 common-jni/src/main/assets/ocr/*.json text eol=lf
 common-jni/src/main/jniLibs/SHA256SUMS text eol=lf

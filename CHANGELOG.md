@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.33.0 · build 129 and Hearth Bench 2.2
+
+- ARM64 Android users can choose **tstt (experimental)** in advanced speech settings. Parakeet 110M and Conformer Small recognize English. Cohere Nano supports 14 languages. All three return complete phrases. Easy setup and existing selections stay unchanged.
+- Hearth Bench now compares 25 speech options across 17 backends. Reports track the implementation and model file so a change in weights is visible.
+- [Samsung S22 Ultra measurements](docs/benchmarks/2026-12-29-android-speech/README.md) cover five languages and a 100-clip English comparison. The faster speech.cpp builds are benchmark experiments.
+
 ## Android 0.32.0 · build 128
 
 - Easy Setup recommends **Speed and accuracy** for English on ARM64 phones. **Faster captions** shortens how long a line can stay open during continuous speech. Both use Parakeet 110M and can end a line after a short pause.

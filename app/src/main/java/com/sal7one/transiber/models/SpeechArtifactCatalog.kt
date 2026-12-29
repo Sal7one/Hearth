@@ -1,6 +1,7 @@
 package com.sal7one.transiber.models
 
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.TsttCatalog
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.caption.CaptionEngineChoice
@@ -66,6 +67,7 @@ internal data class SpeechArtifact(
             "cohere" -> CaptionEngineChoice.COHERE
             "cohere-v2" -> CaptionEngineChoice.COHERE_V2
             "parakeet" -> CaptionEngineChoice.PARAKEET
+            "tstt" -> CaptionEngineChoice.TSTT
             "funasr-mlt" -> CaptionEngineChoice.FUNASR_MLT
             "voxtral-realtime" -> CaptionEngineChoice.VOXTRAL
             "moonshine" -> CaptionEngineChoice.MOONSHINE
@@ -128,6 +130,7 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechBackend.COHERE -> "cohere"
             com.sal7one.common_jni.speech.SpeechBackend.COHERE_V2 -> "cohere-v2"
             com.sal7one.common_jni.speech.SpeechBackend.PARAKEET -> "parakeet"
+            com.sal7one.common_jni.speech.SpeechBackend.TSTT -> "tstt"
             com.sal7one.common_jni.speech.SpeechBackend.FUNASR_MLT -> "funasr-mlt"
             com.sal7one.common_jni.speech.SpeechBackend.VOXTRAL_REALTIME -> "voxtral-realtime"
             com.sal7one.common_jni.speech.SpeechBackend.MOONSHINE -> "moonshine"
@@ -138,7 +141,17 @@ internal object SpeechArtifactCatalog {
             com.sal7one.common_jni.speech.SpeechBackend.NEMOTRON_3_5 -> "nemotron"
             com.sal7one.common_jni.speech.SpeechBackend.TRANSCRIBEPSY -> "transcribepsy"
         }
-        val info = GgufSpeechCatalog.find(profile.id)?.let {
+        val info = TsttCatalog.find(profile.id)?.let { model ->
+            // These are SPE Labs conversions. The original checkpoint determines the model license.
+            val (license, upstream) = when (profile) {
+                SpeechProfile.TSTT_PARAKEET_110M -> "CC-BY-4.0" to "nvidia/parakeet-tdt_ctc-110m"
+                SpeechProfile.TSTT_CONFORMER_SMALL -> "CC-BY-4.0" to "nvidia/stt_en_conformer_ctc_small"
+                SpeechProfile.TSTT_COHERE_NANO_Q8 -> "Apache-2.0" to "CohereLabs/cohere-transcribe-2.0-nano"
+                else -> error("Missing tstt model attribution for ${profile.id}")
+            }
+            ArtifactInfo("Q8", model.url.substringAfter("/releases/download/").substringBefore('/'), null,
+                license, "https://huggingface.co/$upstream", "tstt · ${model.label} · experimental")
+        } ?: GgufSpeechCatalog.find(profile.id)?.let {
             ArtifactInfo(it.quantization, it.revision, null, it.license, it.publisherUrl, it.label)
         } ?: when (profile) {
             com.sal7one.common_jni.speech.SpeechProfile.OWSM_V4_BASE_102M -> ArtifactInfo("Q8_0", "661a224e9d9adbd49c01626f85e426f5f425d771", null, "CC-BY-4.0", "https://huggingface.co/espnet/owsm_v4_base_102M", "OWSM v4 Base 102M · Q8_0 · experimental")
@@ -175,7 +188,7 @@ internal object SpeechArtifactCatalog {
             }, info.artifactDate,
             profile.capabilities.sourceLanguages, info.license, info.publisherUrl,
             installedBytes = installationBytes, archiveRoot = archiveRoot, publisher = this,
-            advanced = family in setOf("cohere", "cohere-v2", "funasr-mlt", "voxtral-realtime", "owsm"),
+            advanced = family in setOf("cohere", "cohere-v2", "funasr-mlt", "voxtral-realtime", "owsm", "tstt"),
             supportedAbis = if (SpeechAbiPolicy.requiresArm64(profile)) setOf("arm64-v8a") else setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
     }
 }

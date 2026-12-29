@@ -5,6 +5,7 @@
 #include "modern_cpu/versions.h"
 #include "parakeet/versions.h"
 #include "tinyasr/versions.h"
+#include "tstt/versions.h"
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -29,10 +30,10 @@ struct BackendSpec {
     }
 
     // Probe only backends with a packaged arm64 dot-product variant.
-    // Parakeet ships the portable CPU build. ONNX chooses kernels at startup.
+    // Parakeet ships the portable CPU build. ONNX and tstt dispatch internally.
     bool hasDotProductBuild() const {
         return std::string_view(library) != "libhearth_qwen" && std::string_view(id) != "tinyasr" &&
-            std::string_view(id) != "parakeet";
+            std::string_view(id) != "parakeet" && std::string_view(id) != "tstt";
     }
 
     bool accepts(const HearthSpeechBackend* api) const {
@@ -46,6 +47,7 @@ struct BackendSpec {
 inline constexpr BackendSpec speechBackends[] = {
     {"tinyasr", "libhearth_tinyasr", "hearth_speech_backend_v1", HEARTH_TINYASR_REVISION},
     {"parakeet", "libhearth_parakeet", "hearth_speech_backend_v1", HEARTH_PARAKEET_REVISION},
+    {"tstt", "libhearth_tstt", "hearth_speech_backend_v1", HEARTH_TSTT_REVISION},
     {"moonshine", "libhearth_qwen", "hearth_moonshine_backend_v1", HEARTH_QWEN_REVISION},
     {"qwen3_asr", "libhearth_qwen", "hearth_speech_backend_v1", HEARTH_QWEN_REVISION},
     {"omnilingual_ctc", "libhearth_qwen", "hearth_omnilingual_backend_v1", HEARTH_QWEN_REVISION},

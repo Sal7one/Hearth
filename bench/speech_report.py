@@ -16,25 +16,50 @@ from pathlib import Path
 
 SUITE = Path(__file__).resolve().parents[1] / "app/src/main/assets/benchmark/benchmark-suite.json"
 # Plan.kt reference settings. Do not guess from the order of rows or a faster thread count.
-BASELINES = {
-    "whisper-tiny-q5_1": "baseline-t8",
-    "whisper-large-v3-turbo-q5_0": "baseline-t8",
-    "nemotron-3.5-asr-0.6b": "baseline",
-    "transcribepsy-250m-eu-sub-q8": "baseline-t4",
-    "cohere-transcribe-2.0-nano": "baseline-t4",
-    "fun-asr-mlt-nano-2512": "baseline-t4",
-    "voxtral-mini-4b-realtime-2602": "baseline-t4",
-    "owsm-v4-base-102m": "baseline-t4",
-    "audar-asr-v1-flash": "baseline-t4",
-    "cohere-transcribe-arabic-07-2026": "baseline-t4",
-    "phonon-2": "baseline-t4",
-    "phonon-2.5": "baseline-t4",
-    "moonshine-tiny-en-v2": "baseline-t4",
-    "omnilingual-ctc-300m-v2-int8": "baseline-t4",
-    "qwen3-asr-0.6b": "baseline-t4",
-    "vosk-small-en-us-0.15": "baseline",
+# One list keeps the chart and the report in sync. Distinct exports keep their own IDs.
+SPEECH_MODELS = {
+    "whisper-tiny-q5_1": ("Whisper Tiny", "baseline-t8"),
+    "whisper-large-v3-turbo-q5_0": ("Whisper Large v3 Turbo", "baseline-t8"),
+    "nemotron-3.5-asr-0.6b": ("Nemotron 3.5 ASR", "baseline"),
+    "transcribepsy-250m-eu-sub-q8": ("TranscribePsy 250M", "baseline-t4"),
+    "cohere-transcribe-2.0-nano": ("Cohere Transcribe 2 Nano", "baseline-t4"),
+    "fun-asr-mlt-nano-2512": ("Fun-ASR MLT Nano", "baseline-t4"),
+    "voxtral-mini-4b-realtime-2602": ("Voxtral Mini Realtime", "baseline-t4"),
+    "owsm-v4-base-102m": ("OWSM v4 Base", "baseline-t4"),
+    "audar-asr-v1-flash": ("Audar V1 Flash", "baseline-t4"),
+    "cohere-transcribe-arabic-07-2026": ("Cohere Transcribe Arabic", "baseline-t4"),
+    "phonon-2": ("Phonon 2", "baseline-t4"),
+    "phonon-2.5": ("Phonon 2.5", "baseline-t4"),
+    "moonshine-tiny-en-v2": ("Moonshine Tiny EN", "baseline-t4"),
+    "omnilingual-ctc-300m-v2-int8": ("Omnilingual CTC 300M", "baseline-t4"),
+    "qwen3-asr-0.6b": ("Qwen3-ASR 0.6B", "baseline-t4"),
+    "vosk-small-en-us-0.15": ("Vosk Small EN", "baseline"),
+    "whisper-small-q5_1": ("Whisper Small", "baseline-t8"),
+    "parakeet-tdt-ctc-110m": ("Parakeet 110M GGUF", "baseline-t4"),
+    "parakeet-unified-en-0.6b": ("Parakeet Unified EN", "baseline-t4"),
+    "cohere-transcribe-2.0-nano-q8": ("Cohere Nano Q8 GGUF", "baseline-t4"),
+    "tinyasr-en-es-it-pt": ("TinyASR EN/ES/IT/PT", "baseline-t4"),
+    "tinyasr-en-ru-uk": ("TinyASR EN/RU/UK", "baseline-t4"),
+    "tstt-parakeet-110m": ("tstt · Parakeet 110M", "baseline-t4"),
+    "tstt-conformer-small": ("tstt · Conformer Small", "baseline-t4"),
+    "tstt-cohere-nano-q8": ("tstt · Cohere Nano Q8", "baseline-t4"),
 }
+BASELINES = {model: config for model, (_, config) in SPEECH_MODELS.items()}
 VARIANTS = {"baseline", "dotprod", "dotprod_repack", "i8mm", "i8mm_repack", "vulkan", "opencl"}
+
+
+def same_export(runs):
+    """One backend and one set of files, or a wholly legacy result without either field."""
+    if all("implementation" not in run and "sha256" not in run for run in runs):
+        return True
+    first = runs[0]
+    engine, pins = first.get("implementation"), first.get("sha256")
+    if not isinstance(engine, str) or not engine.strip() or not isinstance(pins, dict) or not pins:
+        return False
+    if any(not name or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+           for name, digest in pins.items()):
+        return False
+    return all(run.get("implementation") == engine and run.get("sha256") == pins for run in runs)
 
 
 def references():
@@ -101,6 +126,8 @@ class Row:
 
 
 def settings(model, runs, refs):
+    if not same_export(runs):
+        raise ValueError(f"Mixed or incomplete engine and model identities for {model}")
     groups = {}
     for run in runs:
         variant, threads = run["variant"], run["threads"]

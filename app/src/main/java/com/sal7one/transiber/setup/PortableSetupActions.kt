@@ -274,7 +274,7 @@ internal class PortableSetupActions(context: Context) {
             }
             val ref = if (known != null) PortableModelRef(family, catalogId = known.id)
                 else ModelIntegrity.inspect(model.root).digest.let { PortableModelRef(family, profile = model.profile.id, sha256 = it.hex, digestKind = "tree") }
-            val spoken = if (config.engine == CaptionEngineChoice.TINYASR)
+            val spoken = if (config.engine.profileSpecificSource)
                 checkNotNull(config.requiredSpokenLanguage(profileId = model.profile.id)) else config.streamLanguage
             PortableSpeechStage(ref, spoken)
         } else {

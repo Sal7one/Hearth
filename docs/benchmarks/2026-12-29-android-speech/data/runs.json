@@ -1,0 +1,760 @@
+{
+  "pilot1": {
+    "sha256": "6a5d4d1df2cb2fbcf3439be10f701d0beef181cbdad4d98a912585c1ff053a26",
+    "files": {
+      "accurate.q8.tstt": "2a817b96d9c9e134d413fbab0d6815bc95dd320a9bafb75f8d03434f04bfbc70",
+      "canary-180m-flash-Q8_0.gguf": "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408",
+      "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+      "cohere-transcribe-456M-v2.0-Q8_0.gguf": "5c697c255404e2dfc006c96500d34db677f2c750172065f5ff1ff3ce982fc672",
+      "cohere_nano.q4.tstt": "6aa6585dd473c971d7029cbce13bf3293f885aee09c13f0fe8aa21b6093809ca",
+      "cohere_nano.q8.tstt": "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe",
+      "crispasr-bench": "8a2930914e3982eb3a0beff9480f54632968a1134975c3ebff34ee82ab374f2c",
+      "gigabench": "8db4e18d6cd2aa42126afa4942431de3033feea305005338679469c8528f9e31",
+      "hearthbench": "5b8e0472ae78c194a0939053d91a0e07a537da0405337082b564c83ebc0be8c2",
+      "nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf": "31e92a211b3e7a2f13f050008472e756f15985fb2285adf6515b5d8b5c72a389",
+      "nemotron.gguf": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae",
+      "parakeet-tdt_ctc-110m-Q8_0.gguf": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
+      "parakeet-tdt_ctc-110m-q8_0.gguf": "5f98a5f29a02c8164ff2288a24bf24f98c7cd9ffd1a206747b9360d0193cfc78",
+      "parakeetcpp-bench": "d0daa6fc88903098f121a455e92dfc5f7bb667174d2fd6ea0d7f28aaa556ebae",
+      "phonon2-q8_0.gguf": "a8c4a874195b83604ceb5d87c0e9b5ddf641ef1d5ec2d8e1ca2a040d25b2563a",
+      "realtime_eou_120m-v1-q8_0.gguf": "62616b914d6f5a683a5dea672df055b57de5c49dddf871b8b44b9c814dc3d896",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866",
+      "tdt_ctc-110m-q8_0.gguf": "614feee3a990cf0e672b0314f4da0c80ae8da9094507f5ccb7c42e43b5fc5a12",
+      "tiny.q8.tstt": "780722eb868f312ee1725bcd627de8b97627b54db12c932839c42935a83ad3fb",
+      "tsttbench": "ae5004223a4bdba6b1a55ff86187f0c63aa7e0f0a12bac19d714192b68b7e162"
+    },
+    "engines": {
+      "canary-t4": {
+        "executable": "gigabench",
+        "model": "canary-180m-flash-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            33.7,
+            1,
+            34.0
+          ]
+        ]
+      },
+      "crisp-110-t4": {
+        "executable": "crispasr-bench",
+        "model": "parakeet-tdt_ctc-110m-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.4,
+            1,
+            34.4
+          ]
+        ]
+      },
+      "crisp-phonon-t4": {
+        "executable": "crispasr-bench",
+        "model": "phonon2-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.4,
+            1,
+            34.8
+          ]
+        ]
+      },
+      "hearth-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "parakeet-tdt_ctc-110m-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            31.7,
+            0,
+            31.7
+          ]
+        ]
+      },
+      "hearth-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            31.7,
+            0,
+            31.8
+          ]
+        ]
+      },
+      "hearth-nemo-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "nemotron.gguf",
+        "temperatures": [
+          [
+            0,
+            33.1,
+            1,
+            33.7
+          ]
+        ]
+      },
+      "parakeet-ctc-t4": {
+        "executable": "parakeetcpp-bench",
+        "model": "tdt_ctc-110m-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.0,
+            1,
+            34.2
+          ]
+        ]
+      },
+      "parakeet-eou-t4": {
+        "executable": "parakeetcpp-bench",
+        "model": "realtime_eou_120m-v1-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.2,
+            1,
+            34.4
+          ]
+        ]
+      },
+      "parakeet-tdt-t4": {
+        "executable": "parakeetcpp-bench",
+        "model": "tdt_ctc-110m-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.0,
+            1,
+            34.0
+          ]
+        ]
+      },
+      "raw-nano4-t4": {
+        "executable": "tsttbench",
+        "model": "cohere_nano.q4.tstt",
+        "temperatures": [
+          [
+            0,
+            31.8,
+            0,
+            31.8
+          ]
+        ]
+      },
+      "speechcpp-nano-t4": {
+        "executable": "speechcpp-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            31.8,
+            0,
+            32.0
+          ]
+        ]
+      },
+      "speechcpp-nemo-t4": {
+        "executable": "speechcpp-bench",
+        "model": "nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            32.0,
+            0,
+            33.1
+          ]
+        ]
+      },
+      "tstt-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "accurate.q8.tstt",
+        "temperatures": [
+          [
+            0,
+            31.7,
+            0,
+            31.7
+          ]
+        ]
+      },
+      "tstt-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere_nano.q8.tstt",
+        "temperatures": [
+          [
+            0,
+            31.8,
+            0,
+            31.8
+          ]
+        ]
+      },
+      "tstt-small-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "tiny.q8.tstt",
+        "temperatures": [
+          [
+            0,
+            31.7,
+            0,
+            31.7
+          ]
+        ]
+      }
+    }
+  },
+  "paired6": {
+    "sha256": "4f244e04fb482974a6743f4621cfab5590c4a5a50d3226c838b492973c6f558e",
+    "files": {
+      "accurate.q8.tstt": "2a817b96d9c9e134d413fbab0d6815bc95dd320a9bafb75f8d03434f04bfbc70",
+      "hearthbench": "5b8e0472ae78c194a0939053d91a0e07a537da0405337082b564c83ebc0be8c2",
+      "parakeet-tdt_ctc-110m-Q8_0.gguf": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296"
+    },
+    "engines": {
+      "hearth-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "parakeet-tdt_ctc-110m-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.8,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.8
+          ],
+          [
+            1,
+            34.8,
+            1,
+            34.8
+          ],
+          [
+            1,
+            34.8,
+            1,
+            34.8
+          ]
+        ]
+      },
+      "tstt-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "accurate.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.7,
+            1,
+            34.7
+          ],
+          [
+            1,
+            34.8,
+            1,
+            34.8
+          ],
+          [
+            1,
+            34.8,
+            1,
+            34.8
+          ]
+        ]
+      }
+    }
+  },
+  "helden": {
+    "sha256": "aaf0aa65c9c72d09a6ae8c5b3c14de355060e91e4befeaaba87ec59921fcdf5b",
+    "files": {
+      "accurate.q8.tstt": "2a817b96d9c9e134d413fbab0d6815bc95dd320a9bafb75f8d03434f04bfbc70",
+      "hearthbench": "5b8e0472ae78c194a0939053d91a0e07a537da0405337082b564c83ebc0be8c2",
+      "parakeet-tdt_ctc-110m-Q8_0.gguf": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
+      "tiny.q8.tstt": "780722eb868f312ee1725bcd627de8b97627b54db12c932839c42935a83ad3fb"
+    },
+    "engines": {
+      "hearth-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "parakeet-tdt_ctc-110m-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            34.8,
+            1,
+            35.6
+          ],
+          [
+            1,
+            35.9,
+            1,
+            36.7
+          ]
+        ]
+      },
+      "tstt-110-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "accurate.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            35.6,
+            1,
+            35.7
+          ],
+          [
+            1,
+            35.8,
+            1,
+            35.9
+          ]
+        ]
+      },
+      "tstt-small-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "tiny.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            35.7,
+            1,
+            35.7
+          ],
+          [
+            1,
+            35.7,
+            1,
+            35.8
+          ]
+        ]
+      }
+    }
+  },
+  "nano6": {
+    "sha256": "f6bf22386568c468ded342ed96c2fd1e104c496e7b1edf27e4c1f0546604e3b6",
+    "files": {
+      "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+      "cohere_nano.q8.tstt": "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe",
+      "hearthbench": "5ed1e0c103c41c8f0ec6a47ff15414fd12ce9453b832e754fd1d99c73fc5e65e"
+    },
+    "engines": {
+      "hearth-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            37.3,
+            1,
+            37.3
+          ],
+          [
+            1,
+            37.4,
+            2,
+            37.5
+          ],
+          [
+            1,
+            37.3,
+            1,
+            37.2
+          ],
+          [
+            1,
+            37.2,
+            1,
+            37.2
+          ],
+          [
+            1,
+            37.2,
+            1,
+            37.3
+          ],
+          [
+            1,
+            37.4,
+            1,
+            37.5
+          ]
+        ]
+      },
+      "tstt-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere_nano.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            37.3,
+            1,
+            37.4
+          ],
+          [
+            1,
+            37.4,
+            1,
+            37.4
+          ],
+          [
+            1,
+            37.2,
+            1,
+            37.2
+          ],
+          [
+            1,
+            37.2,
+            1,
+            37.2
+          ],
+          [
+            1,
+            37.3,
+            1,
+            37.4
+          ],
+          [
+            1,
+            37.4,
+            1,
+            37.4
+          ]
+        ]
+      }
+    }
+  },
+  "i8nano": {
+    "sha256": "f92febc64fcc76223329cb1938d77d8146d2bc0716b58ae0ebe2e81376d4be37",
+    "files": {
+      "cohere-transcribe-456M-v2.0-Q8_0.gguf": "5c697c255404e2dfc006c96500d34db677f2c750172065f5ff1ff3ce982fc672",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866",
+      "speechcpp-i8mm-bench": "3e47910a7be3bc7f3afdabe12f508942b4f6b4c9c8febcc3b319822446aa7c51"
+    },
+    "engines": {
+      "speechcpp-i8mm-nano-t4": {
+        "executable": "speechcpp-i8mm-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            35.8,
+            1,
+            35.8
+          ],
+          [
+            1,
+            35.8,
+            1,
+            36.1
+          ]
+        ]
+      },
+      "speechcpp-nano-t4": {
+        "executable": "speechcpp-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            0,
+            35.7,
+            0,
+            35.8
+          ],
+          [
+            1,
+            36.1,
+            1,
+            36.3
+          ]
+        ]
+      }
+    }
+  },
+  "i8nemo": {
+    "sha256": "03d576b0a0ef3062951b0fde7a901b2e6281497d87dd313dc44c980e28ffca85",
+    "files": {
+      "nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf": "31e92a211b3e7a2f13f050008472e756f15985fb2285adf6515b5d8b5c72a389",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866",
+      "speechcpp-i8mm-bench": "3e47910a7be3bc7f3afdabe12f508942b4f6b4c9c8febcc3b319822446aa7c51"
+    },
+    "engines": {
+      "speechcpp-i8mm-nemo-t4": {
+        "executable": "speechcpp-i8mm-bench",
+        "model": "nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            37.0,
+            1,
+            36.8
+          ],
+          [
+            1,
+            36.8,
+            1,
+            36.9
+          ]
+        ]
+      },
+      "speechcpp-nemo-t4": {
+        "executable": "speechcpp-bench",
+        "model": "nemotron-3.5-asr-streaming-0.6B-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.3,
+            2,
+            36.7
+          ],
+          [
+            1,
+            36.9,
+            2,
+            37.5
+          ]
+        ]
+      }
+    }
+  },
+  "es": {
+    "sha256": "369cdf7dbcfc7308ee731162b78149f7c838346d88c52482e9d60bc82975409e",
+    "files": {
+      "canary-180m-flash-Q8_0.gguf": "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408",
+      "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+      "cohere-transcribe-456M-v2.0-Q8_0.gguf": "5c697c255404e2dfc006c96500d34db677f2c750172065f5ff1ff3ce982fc672",
+      "cohere_nano.q8.tstt": "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe",
+      "gigabench-dotprod": "7335e23f378e8195663d6088c98cea98ec640dce2b86bccd985ad50454cf0932",
+      "hearthbench": "5ed1e0c103c41c8f0ec6a47ff15414fd12ce9453b832e754fd1d99c73fc5e65e",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866"
+    },
+    "engines": {
+      "canary-dot-t4": {
+        "executable": "gigabench-dotprod",
+        "model": "canary-180m-flash-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.5,
+            1,
+            36.6
+          ]
+        ]
+      },
+      "hearth-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.6,
+            1,
+            36.5
+          ]
+        ]
+      },
+      "speechcpp-nano-t4": {
+        "executable": "speechcpp-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.5,
+            1,
+            36.5
+          ]
+        ]
+      },
+      "tstt-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere_nano.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            36.5,
+            1,
+            36.5
+          ]
+        ]
+      }
+    }
+  },
+  "ru": {
+    "sha256": "e0410f9c54de0a5182cc004803be971f7c6592e17b6909bd451c56a2563fe40a",
+    "files": {
+      "gigaam-v3-e2e-ctc-Q8_0.gguf": "9ccce4750dc813a493d96ca15ee251712bedec15ac9a02fa3d2bd732f08ae5eb",
+      "gigaam-v3-e2e-rnnt-Q8_0.gguf": "78d63b47723b7f8d78c6113a6ef983b5a86e2a86f6c273e1f5cb6967b1c4467a",
+      "gigabench-dotprod": "7335e23f378e8195663d6088c98cea98ec640dce2b86bccd985ad50454cf0932"
+    },
+    "engines": {
+      "giga-ctc-dot-t4": {
+        "executable": "gigabench-dotprod",
+        "model": "gigaam-v3-e2e-ctc-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.6,
+            1,
+            36.8
+          ]
+        ]
+      },
+      "giga-rnnt-dot-t4": {
+        "executable": "gigabench-dotprod",
+        "model": "gigaam-v3-e2e-rnnt-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.8,
+            1,
+            36.9
+          ]
+        ]
+      }
+    }
+  },
+  "ar": {
+    "sha256": "cb050f77c8094bf0530d9136accde735226276c47b7294d8481fa66af2921e58",
+    "files": {
+      "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+      "cohere-transcribe-456M-v2.0-Q8_0.gguf": "5c697c255404e2dfc006c96500d34db677f2c750172065f5ff1ff3ce982fc672",
+      "cohere_nano.q8.tstt": "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe",
+      "hearthbench": "5ed1e0c103c41c8f0ec6a47ff15414fd12ce9453b832e754fd1d99c73fc5e65e",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866"
+    },
+    "engines": {
+      "hearth-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            37.0,
+            1,
+            37.1
+          ]
+        ]
+      },
+      "speechcpp-nano-t4": {
+        "executable": "speechcpp-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            37.1,
+            1,
+            37.2
+          ]
+        ]
+      },
+      "tstt-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere_nano.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            37.1,
+            1,
+            37.1
+          ]
+        ]
+      }
+    }
+  },
+  "zh": {
+    "sha256": "3d2ceb6a0dd53126316f89c36783b1a7c61d3b30d83e1db538e0806f468abb45",
+    "files": {
+      "cohere-transcribe-2.0-nano-Q8_0.gguf": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+      "cohere-transcribe-456M-v2.0-Q8_0.gguf": "5c697c255404e2dfc006c96500d34db677f2c750172065f5ff1ff3ce982fc672",
+      "cohere_nano.q8.tstt": "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe",
+      "crispasr-xbench": "ae1aeecd9fd33bf48021db55e147a7933cd6608337724f8a2864759ad44342b3",
+      "hearthbench": "5ed1e0c103c41c8f0ec6a47ff15414fd12ce9453b832e754fd1d99c73fc5e65e",
+      "speechcpp-bench": "75bafb2eff8e2abd8a34a43b6e31c204f6a7a4db805d31303b14a8e38483c866",
+      "x-asr-zh-en-q8_0.gguf": "1ca120084a1517cf02d96e44cdd9a9544f0c887f6d0149c9f85d151be6833a61"
+    },
+    "engines": {
+      "crisp-x-t4": {
+        "executable": "crispasr-xbench",
+        "model": "x-asr-zh-en-q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.9,
+            1,
+            37.0
+          ]
+        ]
+      },
+      "hearth-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.9,
+            1,
+            36.9
+          ]
+        ]
+      },
+      "speechcpp-nano-t4": {
+        "executable": "speechcpp-bench",
+        "model": "cohere-transcribe-456M-v2.0-Q8_0.gguf",
+        "temperatures": [
+          [
+            1,
+            36.9,
+            1,
+            36.9
+          ]
+        ]
+      },
+      "tstt-nano-t4-w12000": {
+        "executable": "hearthbench",
+        "model": "cohere_nano.q8.tstt",
+        "temperatures": [
+          [
+            1,
+            36.9,
+            1,
+            36.9
+          ]
+        ]
+      }
+    }
+  }
+}

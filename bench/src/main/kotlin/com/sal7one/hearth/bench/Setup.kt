@@ -29,7 +29,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 
-private enum class Filter(val label: String) { ALL("All"), LOCAL("On device"), SPEECH("Speech"), TRANSLATION("Translation") }
+private enum class Filter(val label: String) {
+    ALL("All"), LOCAL("On device"), TSTT("tstt"), SPEECH("Speech"), TRANSLATION("Translation")
+}
 
 @Composable
 internal fun ModelPicker(state: UiState, toggle: (String) -> Unit, select: (Set<String>) -> Unit, done: () -> Unit) {
@@ -41,6 +43,7 @@ internal fun ModelPicker(state: UiState, toggle: (String) -> Unit, select: (Set<
             when (filter) {
                 Filter.ALL -> true
                 Filter.LOCAL -> it.id in state.present
+                Filter.TSTT -> it.tstt
                 Filter.SPEECH -> it.speech
                 Filter.TRANSLATION -> !it.speech
             }
@@ -81,6 +84,9 @@ internal fun ModelPicker(state: UiState, toggle: (String) -> Unit, select: (Set<
                                 selectedLabelColor = colors.primary))
                     }
                 }
+            }
+            if (filter == Filter.TSTT) item(key = "tsttHelp") {
+                Body("Test CPU thread counts on the same English recordings. Each speedup compares settings for one model file.")
             }
             if (listed.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {

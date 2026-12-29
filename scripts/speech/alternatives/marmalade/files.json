@@ -1,0 +1,63 @@
+{
+  "cohere-transcribe-2-nano": {
+    "encoder.onnx": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v24/cohere-transcribe-2-nano-encoder.onnx",
+      "sha256": "03ab166485e64e0a492bd69439e30df1064cbc71a87f298dee5a367dbc9d9893",
+      "bytes": 267999222
+    },
+    "decoder.onnx": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v24/cohere-transcribe-2-nano-decoder.onnx",
+      "sha256": "037de299bc7f69d36ccefa0c01eb034f086478b4f6361d528113df91fdb5a7f6",
+      "bytes": 152201422
+    },
+    "tokens.txt": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v24/cohere-transcribe-2-nano-tokens.txt",
+      "sha256": "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
+      "bytes": 207432
+    }
+  },
+  "parakeet-tdt-110m-en": {
+    "encoder.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v9/parakeet-tdt-110m-en-encoder.int8.ort",
+      "sha256": "fe0bab3304a93108bea8f5a63b64f4b422679a95da815ec400ecb4fd704a404f",
+      "bytes": 131508352
+    },
+    "decoder.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v9/parakeet-tdt-110m-en-decoder.int8.ort",
+      "sha256": "6486b1f9ba5555985e1dd5c1c61a17c7267a73054116676b367ca4d30a15fe5a",
+      "bytes": 3962088
+    },
+    "joiner.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v9/parakeet-tdt-110m-en-joiner.int8.ort",
+      "sha256": "87ac4bf5573c73887d33d1c1532451f328597d79b3e63c4874e2baae6d187bb2",
+      "bytes": 1418128
+    },
+    "tokens.txt": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v9/parakeet-tdt-110m-en-tokens.txt",
+      "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "bytes": 9953
+    }
+  },
+  "nemotron-3-5-streaming-1120ms": {
+    "encoder.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v10/nemotron-3-5-streaming-1120ms-encoder.int8.ort",
+      "sha256": "804929d57aa6a661fee7ff9ea6eeecb4c544b995cc40c1338b496c4931737eb6",
+      "bytes": 657662096
+    },
+    "decoder.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v10/nemotron-3-5-streaming-1120ms-decoder.int8.ort",
+      "sha256": "6159f5af06499469a32d47e57115a8de37e4708c5e9ed61bf694926df50b3571",
+      "bytes": 14986960
+    },
+    "joiner.int8.ort": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v10/nemotron-3-5-streaming-1120ms-joiner.int8.ort",
+      "sha256": "9cf237a2533855cb987b1d4a4d12379834cd1749c25e6d63bbac353c7a7bd3df",
+      "bytes": 9511160
+    },
+    "tokens.txt": {
+      "url": "https://github.com/maxwhipw/marmalade-stt-engines/releases/download/v10/nemotron-3-5-streaming-1120ms-tokens.txt",
+      "sha256": "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a",
+      "bytes": 131440
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package com.sal7one.transiber.models
 
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.TsttCatalog
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 
 /** Exact publisher artifacts understood by the on-phone installer. No extension-based guessing. */
@@ -130,6 +131,8 @@ internal object SpeechDownloads {
             "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf", 741548352,
             "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae", null,
             mapOf("model" to "nemotron-3.5-asr-streaming-0.6b.q8_0.gguf")),
-    )
+    ) + TsttCatalog.models.map { model ->
+        SpeechDownload(model.profile, model.url, model.bytes, model.sha256, null, mapOf("model" to model.filename))
+    }
     fun find(id: String) = all.firstOrNull { it.profile.id == id }
 }

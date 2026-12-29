@@ -1,0 +1,55 @@
+{
+  "abi": 2,
+  "architectures": [
+    "arm64-v8a"
+  ],
+  "backends": [
+    "tstt"
+  ],
+  "publicExports": [
+    "hearth_speech_backend_v1"
+  ],
+  "sourceRepository": "https://github.com/spelabs-ai/tstt.git",
+  "sourceRevision": "25a4f6602c93e3d04a7bf45077aecb45f444cc42",
+  "adapterSources": {
+    "common-jni/src/main/cpp/speech/tstt/tstt_backend.cpp": "35b69e2dbafb63cc8904dc262cf514d2f8a3c5f2947328a27a07801c40435196",
+    "common-jni/src/main/cpp/speech/tstt/versions.h": "337719e033f417277487bf5b18834aa5298457dbacd9c53cf0559f592c28ce4b",
+    "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
+    "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
+    "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
+    "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
+    "common-jni/src/main/cpp/common/pcm_validation.h": "382097e7eeead5436ee91ba0b98d66933d737fa13278063c554ace4447855eeb",
+    "scripts/speech/alternatives/tstt/build.py": "296b8c402921b07e7f29314315874289f54f2a102633c894448a174cb367c7bc",
+    "scripts/speech/alternatives/tstt-abi/build.py": "bda425d91792745e45af18fd9fd1339e070e9b78e6839d3db511dc5f481e0285",
+    "scripts/speech/alternatives/tstt-abi/exports.map": "41a654a4c4d919627ea634657c0ba2ac6e152e2ad069580ee0d7cbbf6486a5e1"
+  },
+  "ndk": "27.0.12077973",
+  "api": 28,
+  "march": "armv8-a",
+  "runtimeKernels": [
+    "neon",
+    "dotprod",
+    "fp16"
+  ],
+  "modelWeightsIncluded": false,
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "file": "libhearth_tstt.so",
+      "bytes": 191264,
+      "sha256": "00499a66caad3b568d54a61f72ec95019c0c21463564837ad7b41b95275f5d4b",
+      "acceleration": "cpu",
+      "dependencies": [
+        "libc++_shared.so",
+        "libc.so",
+        "libdl.so",
+        "libm.so"
+      ],
+      "minPageAlignment": 16384,
+      "sourceSetSha256": "dcd2aa0a46a3734e4b91c8b9a81ce5ac6670e3971cfd2d2aaeed5da8e946485b"
+    }
+  ],
+  "notices": {
+    "tstt-LICENSE.txt": "499e39da68d83bf252c24208a3e956dd1b766783d10511444e8891072358efe2"
+  }
+}

@@ -200,8 +200,11 @@ private fun BenchApp(state: UiState, model: BenchViewModel) {
             title = { Headline(if (bytes > 0) "Download and run?" else "Include GPU tests?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (bytes > 0) Text("Up to ${ModelStore.size(bytes)} from Hugging Face for " +
-                        downloads.joinToString { it.shortLabel } + ". Use Wi-Fi for large models.")
+                    if (bytes > 0) {
+                        val hosts = downloads.flatMap { it.files }.map { java.net.URI(it.url).host }.distinct()
+                        Text("Up to ${ModelStore.size(bytes)} from ${hosts.joinToString()} for " +
+                            downloads.joinToString { it.shortLabel } + ". Use Wi-Fi for large models.")
+                    }
                     if (mode == RunMode.FULL) Text("Full tests include supported GPU options. Some GPU drivers can crash or return empty text.")
                     Text("Each completed model replaces its last saved result.")
                 }

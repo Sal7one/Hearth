@@ -6,7 +6,7 @@ import com.sal7one.hearth.core.models.TinyAsrCatalog
 enum class SpeechBackend(val id: String) {
     MOONSHINE("moonshine"), QWEN3_ASR("qwen3_asr"), OMNILINGUAL_CTC("omnilingual_ctc"), PHONON("phonon"), TRANSCRIBEPSY("transcribepsy"), NEMOTRON_3_5("nemotron_3_5"),
     COHERE("cohere_asr"), COHERE_V2("cohere_v2"), FUNASR_MLT("funasr_mlt_nano"), VOXTRAL_REALTIME("voxtral_realtime"), AUDAR("audar_mtmd"), OWSM("owsm"), TINYASR("tinyasr"),
-    PARAKEET("parakeet");
+    PARAKEET("parakeet"), TSTT("tstt");
 
     /** Declared adapter combinations. Call SpeechRuntime.availability to check the installed build. */
     fun supports(acceleration: SpeechAcceleration): Boolean = when (acceleration) {
@@ -84,11 +84,15 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     TINYASR_ZH("tinyasr-zh", SpeechBackend.TINYASR),
     PARAKEET_110M("parakeet-tdt-ctc-110m", SpeechBackend.PARAKEET),
     PARAKEET_UNIFIED_EN("parakeet-unified-en-0.6b", SpeechBackend.PARAKEET),
-    COHERE_TRANSCRIBE_2_NANO_Q8("cohere-transcribe-2.0-nano-q8", SpeechBackend.COHERE_V2);
+    COHERE_TRANSCRIBE_2_NANO_Q8("cohere-transcribe-2.0-nano-q8", SpeechBackend.COHERE_V2),
+    TSTT_PARAKEET_110M("tstt-parakeet-110m", SpeechBackend.TSTT),
+    TSTT_CONFORMER_SMALL("tstt-conformer-small", SpeechBackend.TSTT),
+    TSTT_COHERE_NANO_Q8("tstt-cohere-nano-q8", SpeechBackend.TSTT);
 
     /** Monolingual checkpoints carry their source identity even when the caller chooses Auto. */
     val fixedSourceLanguage: String? get() = when (this) {
-        MOONSHINE_TINY_EN, MOONSHINE_BASE_EN, PHONON_2, PARAKEET_110M, PARAKEET_UNIFIED_EN -> "en"
+        MOONSHINE_TINY_EN, MOONSHINE_BASE_EN, PHONON_2, PARAKEET_110M, PARAKEET_UNIFIED_EN,
+        TSTT_PARAKEET_110M, TSTT_CONFORMER_SMALL -> "en"
         MOONSHINE_BASE_AR -> "ar"
         MOONSHINE_BASE_ES -> "es"
         MOONSHINE_TINY_JA, MOONSHINE_BASE_JA -> "ja"
@@ -120,12 +124,15 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
         else code in capabilities.sourceLanguages
     }
 
+    private fun fixedLanguageCapabilities() = SpeechCapabilities(
+        streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
+        partialResults = false, sourceLanguages = setOf(requireNotNull(fixedSourceLanguage)),
+        sourceLanguageHints = emptySet(), configurableThreads = true,
+    )
+
     val capabilities: SpeechCapabilities get() = when (backend) {
-        SpeechBackend.MOONSHINE, SpeechBackend.PARAKEET -> SpeechCapabilities(
-            streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
-            partialResults = false, sourceLanguages = setOf(requireNotNull(fixedSourceLanguage)),
-            sourceLanguageHints = emptySet(), configurableThreads = true,
-        )
+        SpeechBackend.MOONSHINE, SpeechBackend.PARAKEET -> fixedLanguageCapabilities()
+        SpeechBackend.TSTT -> if (this == TSTT_COHERE_NANO_Q8) cohereCapabilities() else fixedLanguageCapabilities()
         SpeechBackend.QWEN3_ASR -> SpeechCapabilities(
             streaming = SpeechStreamingKind.UTTERANCE_WINDOWED,
             partialResults = false, sourceLanguages = QWEN_LANGUAGES, sourceLanguageHints = QWEN_LANGUAGES,
@@ -156,8 +163,7 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
         SpeechBackend.COHERE -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
             setOf("ar", "en"), setOf("ar", "en"), true, automaticSourceLanguage = false)
         // Transcribe 2 does not return a detected source code to the translation stage.
-        SpeechBackend.COHERE_V2 -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
-            COHERE_V2_LANGUAGES, COHERE_V2_LANGUAGES, true, automaticSourceLanguage = false)
+        SpeechBackend.COHERE_V2 -> cohereCapabilities()
         SpeechBackend.AUDAR, SpeechBackend.OWSM -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
             setOf("ar", "en"), setOf("ar", "en"), true)
         SpeechBackend.FUNASR_MLT -> SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
@@ -176,6 +182,8 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
             ?: throw IllegalArgumentException("Unsupported speech model profile: $id")
         private val FUN_LANGUAGES = "ar en zh yue ja ko vi id th ms fil hi bg hr cs da nl et fi el hu ga lv lt mt pl pt ro sk sl sv".split(' ').toSet()
         private val COHERE_V2_LANGUAGES = "en fr de it es pt el nl pl zh ja ko vi ar".split(' ').toSet()
+        private fun cohereCapabilities() = SpeechCapabilities(SpeechStreamingKind.UTTERANCE_WINDOWED, false,
+            COHERE_V2_LANGUAGES, COHERE_V2_LANGUAGES, true, automaticSourceLanguage = false)
         private val PHONON_25_LANGUAGES = "en es fr de it pt nl pl ru uk ro cs sk bg hr sv da fi et lv lt hu sl mt el".split(' ').toSet()
         private val QWEN_LANGUAGES = "zh en yue ar de fr es pt id it ko ru th vi ja tr hi ms nl sv da fi pl cs fil fa el hu mk ro".split(' ').toSet()
         // Excludes NVIDIA's adaptation-only languages, which need fine-tuning.

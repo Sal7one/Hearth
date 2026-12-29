@@ -116,6 +116,7 @@ internal fun UiText.label(value: com.sal7one.transiber.caption.CaptionEngineChoi
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_label
     com.sal7one.transiber.caption.CaptionEngineChoice.TINYASR -> R.string.speech_tinyasr_label
     com.sal7one.transiber.caption.CaptionEngineChoice.PARAKEET -> R.string.speech_parakeet_label
+    com.sal7one.transiber.caption.CaptionEngineChoice.TSTT -> R.string.speech_tstt_label
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_label
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_label
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_label
@@ -136,6 +137,7 @@ internal fun UiText.explanation(value: com.sal7one.transiber.caption.CaptionEngi
     com.sal7one.transiber.caption.CaptionEngineChoice.AUDAR -> R.string.speech_audar_note
     com.sal7one.transiber.caption.CaptionEngineChoice.TINYASR -> R.string.speech_tinyasr_note
     com.sal7one.transiber.caption.CaptionEngineChoice.PARAKEET -> R.string.speech_parakeet_note
+    com.sal7one.transiber.caption.CaptionEngineChoice.TSTT -> R.string.speech_tstt_note
     com.sal7one.transiber.caption.CaptionEngineChoice.OWSM -> R.string.speech_owsm_note
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE -> R.string.speech_cohere_note
     com.sal7one.transiber.caption.CaptionEngineChoice.COHERE_V2 -> R.string.speech_cohere_v2_note

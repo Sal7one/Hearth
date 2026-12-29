@@ -165,7 +165,10 @@ fun CaptionHome(
             AdvancedSetupLink()
             return@FeatureOptionsSheet
         }
-        val engines = CaptionEngineChoice.entries.filter { it != CaptionEngineChoice.CLOUD || ByokPolicy.FEATURE_BYOK }
+        val engines = CaptionEngineChoice.entries.filter {
+            (it != CaptionEngineChoice.CLOUD || ByokPolicy.FEATURE_BYOK) &&
+                (it != CaptionEngineChoice.TSTT || SpeechAbiPolicy.arm64Process())
+        }
         HomeChoice(uiText(UiR.string.ui_speech_engine_38c0a), uiText.label(cfg.effectiveEngine), engines.map { uiText.label(it) to it }, enabled = !running) { engine ->
             if (engine != cfg.effectiveEngine || engine == CaptionEngineChoice.CLOUD) {
                 update { it.selectCaptionEngine(engine, CloudConfigStore.sttMode(context)) }

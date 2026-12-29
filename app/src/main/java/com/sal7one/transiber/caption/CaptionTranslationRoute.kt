@@ -49,7 +49,7 @@ internal fun CaptionOverlayConfig.selectCaptionEngine(next: CaptionEngineChoice,
     val integrated = integratedCaptionProvider(next, mode) != null
     return copy(engine = next, modelId = if (engine == next) modelId else "",
         speechSelectionRevision = speechSelectionRevision + 1,
-        streamLanguage = if (next == CaptionEngineChoice.TINYASR) streamLanguage else requiredSpokenLanguage(next)
+        streamLanguage = if (next.profileSpecificSource) streamLanguage else requiredSpokenLanguage(next)
             ?: if (integrated || next.speechBackend != null) "auto" else streamLanguage,
         textTranslationProviderId = if (integrated) "" else textTranslationProviderId,
         localTranslationEnabled = if (integrated) false else localTranslationEnabled)

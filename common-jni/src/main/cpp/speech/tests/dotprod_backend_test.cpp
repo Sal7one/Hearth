@@ -26,7 +26,8 @@ int main() {
     for (const auto& spec : speechBackends)
         check(spec.hasDotProductBuild() == (std::string(spec.library) != "libhearth_qwen" &&
                                          std::string(spec.library) != "libhearth_tinyasr" &&
-                                         std::string(spec.library) != "libhearth_parakeet"));
+                                         std::string(spec.library) != "libhearth_parakeet" &&
+                                         std::string(spec.library) != "libhearth_tstt"));
     if (failures) return 1;
     std::cout << "dotprod_backend_test: " << checks << " checks PASS\n";
     return 0;

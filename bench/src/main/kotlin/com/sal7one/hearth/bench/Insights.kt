@@ -28,6 +28,7 @@ fun insightFor(model: BenchModel, runs: List<Run>, references: List<String>): In
     val measured = Report.rows(plan, runs, speechRefs).map { row ->
         val group = groups.getValue(row.config)
         val invalid = row.error ?: when {
+            group.any { it.identity != null && it.identity != model.identity } -> "Different engine or model files"
             group.any { run -> run.texts.isEmpty() || run.texts.any { it.isBlank() } } -> "Missing output"
             group.any { run ->
                 (expectedItems != null && run.texts.size != expectedItems) ||

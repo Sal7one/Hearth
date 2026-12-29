@@ -1305,8 +1305,8 @@ class CaptionEngineController(
                     }
                 val languageTag = if (config.mode == CaptionMode.TRANSLATE && activeRoute !in setOf(CaptionTranslationRoute.ORIGINAL, CaptionTranslationRoute.UNSUPPORTED)) {
                     config.target.languageTag
-                } else if (config.engine == CaptionEngineChoice.TINYASR) {
-                    // TinyASR requires a known source. Its raw decoder tag may be a nonstandard dialect.
+                } else if (config.engine.profileSpecificSource) {
+                    // The session resolved the spoken language against the installed model.
                     resolvedSpokenLanguage
                 } else {
                     detectedLanguage?.takeUnless {it == "auto" || it.isBlank()}

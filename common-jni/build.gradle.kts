@@ -5,8 +5,8 @@ android {
  namespace = "com.sal7one.common_jni"
  compileSdk = 36
  ndkVersion = "27.0.12077973"
- // The checked-in Parakeet plugin is already stripped. Keep its recorded SHA-256.
- packaging.jniLibs.keepDebugSymbols += "**/libhearth_parakeet.so"
+ // These checked-in plugins are already stripped. Keep their recorded SHA-256.
+ packaging.jniLibs.keepDebugSymbols += setOf("**/libhearth_parakeet.so", "**/libhearth_tstt.so")
  defaultConfig {
   minSdk = 28
   // The self-instrumenting library test APK must also declare a modern target.

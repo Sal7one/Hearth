@@ -6,30 +6,16 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
-from speech_report import BASELINES
+if __package__:
+    from .speech_report import BASELINES, SPEECH_MODELS
+else:
+    from speech_report import BASELINES, SPEECH_MODELS
 
 AUDIO = 55.96
 INK, PEACH, MINT, LILAC = "#101118", "#ffad76", "#79e6ce", "#beb3ff"
 WHITE, MUTED, TRACK = "#f6f5fc", "#b7bacd", "#303343"
 FOCUS = {"cohere-transcribe-2.0-nano", "nemotron-3.5-asr-0.6b", "phonon-2.5"}
-NAMES = {
-    "whisper-tiny-q5_1": "Whisper Tiny",
-    "whisper-large-v3-turbo-q5_0": "Whisper Large v3 Turbo",
-    "nemotron-3.5-asr-0.6b": "Nemotron 3.5 ASR",
-    "transcribepsy-250m-eu-sub-q8": "TranscribePsy 250M",
-    "cohere-transcribe-2.0-nano": "Cohere Transcribe 2 Nano",
-    "fun-asr-mlt-nano-2512": "Fun-ASR MLT Nano",
-    "voxtral-mini-4b-realtime-2602": "Voxtral Mini Realtime",
-    "owsm-v4-base-102m": "OWSM v4 Base",
-    "audar-asr-v1-flash": "Audar V1 Flash",
-    "cohere-transcribe-arabic-07-2026": "Cohere Transcribe Arabic",
-    "phonon-2": "Phonon 2",
-    "phonon-2.5": "Phonon 2.5",
-    "moonshine-tiny-en-v2": "Moonshine Tiny EN",
-    "omnilingual-ctc-300m-v2-int8": "Omnilingual CTC 300M",
-    "qwen3-asr-0.6b": "Qwen3-ASR 0.6B",
-    "vosk-small-en-us-0.15": "Vosk Small EN",
-}
+NAMES = {model: label for model, (label, _) in SPEECH_MODELS.items()}
 
 
 @dataclass(frozen=True)
@@ -115,13 +101,15 @@ def chart(rows, device="Android"):
     text(label, 242, f"Real time · {AUDIO} s", 16, PEACH, 600, "middle")
     parts.append(f'<path d="M{label:g} 248 L{marker:.2f} {top + 5}" stroke="{PEACH}" fill="none"/>')
 
+    compare_nano = any(row.model in {"cohere-transcribe-2.0-nano-q8", "tstt-cohere-nano-q8"} for row in rows)
     for index, row in enumerate(rows):
         y = top + gap * index + gap // 2
         focus = row.model in FOCUS
         if focus:
             rect(27, y - 25, 1206, 50, "#28232a", 10)
             rect(27, y - 15, 4, 30, PEACH, 2)
-        text(44, y + 7, NAMES[row.model] + ("" if row.stable else " *"), 21,
+        name = "Cohere Nano Q4 GGUF" if compare_nano and row.model == "cohere-transcribe-2.0-nano" else NAMES[row.model]
+        text(44, y + 7, name + ("" if row.stable else " *"), 21,
              PEACH if focus else WHITE, 700 if focus else 500)
         rect(tx, y - 7, tw, 14, TRACK, 4)
         rect(tx, y - 7, tw * row.seconds / time_max, 14, MINT, 4)

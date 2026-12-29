@@ -39,7 +39,7 @@ android {
         "**/libhearth_parakeet.so", "**/libhearth_transcribe_cpp.so", "**/libhearth_transcribe_cpp_dotprod.so",
     )
     packaging.jniLibs.excludes += setOf(
-        "**/libhearth_tinyasr*.so",
+        "**/libhearth_tinyasr*.so", "**/libhearth_tstt.so",
         "**/libhearth_audar*.so", "**/libhearth_nemotron*.so", "**/libhearth_owsm*.so",
         "**/libhearth_qwen*.so", "**/libhearth_transcribepsy*.so", "**/libhearth_whisper*.so",
         "**/libhearth_*_vulkan.so", "**/libhearth_*_opencl.so", "**/libtransiber_translation*.so",

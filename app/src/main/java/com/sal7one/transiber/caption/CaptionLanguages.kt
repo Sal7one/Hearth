@@ -4,6 +4,7 @@ import com.sal7one.transiber.R as UiR
 import com.sal7one.transiber.i18n.UiMessage
 import com.sal7one.common_jni.language.LanguageCatalog
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.TsttCatalog
 import com.sal7one.common_jni.speech.SpeechLanguage
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.common_jni.translation.TranslationCatalog
@@ -69,6 +70,13 @@ object CaptionLanguages {
                     "Choose one spoken language from the installed pack. TinyASR streams captions on your device with Silero VAD."),
                     capabilities.languages)
             }
+        }
+        CaptionEngineChoice.TSTT -> {
+            val profile = TsttCatalog.find(model.id)?.profile
+            if (profile == null) automatic(model.label, UiMessage(UiR.string.model_fixed_language_unknown,
+                "Import or select a verified model to see its spoken language."))
+            else CaptionLanguageChoices(profile.capabilities.sourceLanguages,
+                UiMessage(UiR.string.speech_tstt_note, CaptionEngineChoice.TSTT.explanation), profile.capabilities.languages)
         }
         CaptionEngineChoice.PARAKEET -> CaptionLanguageChoices(
             SpeechProfile.PARAKEET_110M.capabilities.sourceLanguages,
@@ -160,7 +168,7 @@ object CaptionLanguages {
         // A verified fixed-language model overrides a saved hint. Other paths
         // retain explicit invalid selections so translation cannot advertise them as Auto.
         val fixed = source(config, cloudMode, model).codes.singleOrNull()?.takeUnless { it in setOf("auto", "model") }
-        val spoken = if (config.engine == CaptionEngineChoice.TINYASR) translationSource(config, cloudMode, model)
+        val spoken = if (config.engine.profileSpecificSource) translationSource(config, cloudMode, model)
             else fixed ?: config.requiredSpokenLanguage() ?: config.streamLanguage
         return targetForSource(if (spoken == config.streamLanguage) config else config.copy(streamLanguage = spoken), cloudMode, textLanguages)
     }

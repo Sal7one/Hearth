@@ -1,0 +1,20 @@
+speechcpp-nano-t4-1
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=cohere-transcribe language=en threads_requested=4 threads=4 chunk_ms=0 verbatim=1
+speechcpp-i8mm-nano-t4-1
+cpu=I8MM repacked_tensors=312 repacked_bytes=376012800
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=cohere-transcribe language=en threads_requested=4 threads=4 chunk_ms=0 verbatim=1
+speechcpp-nano-t4-2
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=cohere-transcribe language=en threads_requested=4 threads=4 chunk_ms=0 verbatim=1
+speechcpp-i8mm-nano-t4-2
+cpu=I8MM repacked_tensors=312 repacked_bytes=376012800
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=cohere-transcribe language=en threads_requested=4 threads=4 chunk_ms=0 verbatim=1
+speechcpp-nemo-t4-1
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=fastconformer language=en threads_requested=4 threads=4 chunk_ms=320 verbatim=0
+speechcpp-i8mm-nemo-t4-1
+cpu=I8MM repacked_tensors=288 repacked_bytes=641728512
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=fastconformer language=en threads_requested=4 threads=4 chunk_ms=320 verbatim=0
+speechcpp-nemo-t4-2
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=fastconformer language=en threads_requested=4 threads=4 chunk_ms=320 verbatim=0
+speechcpp-i8mm-nemo-t4-2
+cpu=I8MM repacked_tensors=288 repacked_bytes=641728512
+backend=speech.cpp revision=94dd8f5fa0d622f88068a090306c3a88553d2dce version=0.20.3 execution=CPU model=fastconformer language=en threads_requested=4 threads=4 chunk_ms=320 verbatim=0

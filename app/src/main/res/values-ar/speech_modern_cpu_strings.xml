@@ -22,4 +22,7 @@
     <string name="setup_preset_parakeet_unified_detail">حتى 12 ثانية. يحتاج إلى ذاكرة أكبر من 110M. في اختبار سامسونج نفسه سجّل Unified ‏14 خطأ من أصل 140 كلمة.</string>
     <string name="setup_preset_show_more">المزيد من الإعدادات، منها Cohere Nano Q8</string>
     <string name="setup_preset_show_recommended">عرض إعدادات أقل</string>
+    <string name="speech_tstt_label">tstt (تجريبي)</string>
+    <string name="speech_tstt_note">يعمل على معالج ARM64. يتعرّف Parakeet وConformer على الإنجليزية. يدعم Cohere Nano ‏14 لغة منطوقة. يظهر النص بعد كل عبارة.</string>
+    <string name="speech_tstt_import">استورد ملف ‎.tstt الأصلي من SPE Labs. احتفظ باسم الملف ليتمكن Hearth من التحقق من النموذج.</string>
 </resources>

@@ -22,4 +22,7 @@
     <string name="setup_preset_parakeet_unified_detail">Up to 12 s. Uses more memory than 110M. In the same Samsung test, Unified made 14 word errors out of 140.</string>
     <string name="setup_preset_show_more">More presets, including Cohere Nano Q8</string>
     <string name="setup_preset_show_recommended">Show fewer presets</string>
+    <string name="speech_tstt_label">tstt (experimental)</string>
+    <string name="speech_tstt_note">ARM64 CPU. Parakeet and Conformer recognize English. Cohere Nano supports 14 spoken languages. Captions appear after each phrase.</string>
+    <string name="speech_tstt_import">Import the original .tstt file from SPE Labs. Keep its filename so Hearth can verify the model.</string>
 </resources>

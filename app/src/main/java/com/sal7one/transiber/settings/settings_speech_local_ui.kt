@@ -53,6 +53,7 @@ internal fun SettingsSpeechLocalUi(config: CaptionOverlayConfig,
     val engines = listOf(
         CaptionEngineChoice.TINYASR to "TinyASR",
         CaptionEngineChoice.PARAKEET to "NVIDIA Parakeet",
+        CaptionEngineChoice.TSTT to uiText(UiR.string.speech_tstt_label),
         CaptionEngineChoice.AUDAR to "Audar Flash",
         CaptionEngineChoice.OWSM to "OWSM v4 Base",
         CaptionEngineChoice.COHERE to "Cohere Arabic",
@@ -67,7 +68,7 @@ internal fun SettingsSpeechLocalUi(config: CaptionOverlayConfig,
         CaptionEngineChoice.MOONSHINE to "Moonshine",
         CaptionEngineChoice.WHISPER to "Whisper",
         CaptionEngineChoice.VOSK to "Vosk",
-    )
+    ).filter { (engine, _) -> engine != CaptionEngineChoice.TSTT || SpeechAbiPolicy.arm64Process() }
     ModelFilterPicker(uiText(UiR.string.model_browser_engine), browsing.name, engines.map { it.first.name to it.second },
         { name -> browsing = engines.first { it.first.name == name }.first })
     var tuning by rememberSaveable(browsing) { mutableStateOf(false) }

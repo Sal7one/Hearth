@@ -6,8 +6,10 @@
 #include "../utterance_segmenter.h"
 #include <cassert>
 #include <cstring>
+#include <fcntl.h>
 #include <iostream>
 #include <limits>
+#include <unistd.h>
 
 using namespace stt::speech;
 namespace {
@@ -63,6 +65,48 @@ int main() {
         check(!spec.accepts(&candidate));
     }
     check(backendSpec("cohere_v2", "vulkan").speakerLabelLimit == 8);
+    const auto& tsttBackend = backendSpec("tstt", "cpu");
+    check(!tsttBackend.hasDotProductBuild());
+    check(std::string(tsttBackend.library) == "libhearth_tstt");
+    check(std::string(tsttBackend.revision) == HEARTH_TSTT_REVISION);
+    fails([] { backendSpec("tstt", "vulkan"); }, "Unsupported speech backend acceleration");
+    const std::string tstt = R"({"backend":"tstt","model":"cohere_nano.q8.tstt","frontend":"","encoder":"","decoder":"","tokenizer":"","language":"es","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";
+    SpeechConfig tsttConfig(tstt);
+    check(std::string(tsttConfig.value.model) == "cohere_nano.q8.tstt");
+    check(std::string(tsttConfig.value.language) == "es" && tsttConfig.value.num_threads == 4);
+    for (const char* invalid : {"", "auto", "ru", "es-ES"}) {
+        auto bad = tstt;
+        bad.replace(bad.find("\"es\"") + 1, 2, invalid);
+        fails([&] { SpeechConfig c(bad); }, "Unsupported tstt source");
+    }
+    for (const char* invalid : {"", "sound.gguf"}) {
+        auto bad = tstt;
+        bad.replace(bad.find("cohere_nano.q8.tstt"), std::strlen("cohere_nano.q8.tstt"), invalid);
+        fails([&] { SpeechConfig c(bad); }, "one .tstt model");
+    }
+    auto extraTsttRole = tstt;
+    extraTsttRole.insert(extraTsttRole.find("\"\"") + 1, "other.tstt");
+    fails([&] { SpeechConfig c(extraTsttRole); }, "one .tstt model");
+    {
+        auto candidate = api;
+        candidate.id = "tstt";
+        auto cfg = tsttConfig.value;
+        auto open = [&] { SpeechNativeSession s(candidate, cfg); };
+        cfg.model = "unregistered.tstt";
+        fails(open, "Unknown tstt");
+        char scratch[] = "/tmp/hearth-tstt-XXXXXX";
+        check(::mkdtemp(scratch) != nullptr);
+        const auto file = std::string(scratch) + "/tiny.q8.tstt";
+        cfg.model = file.c_str();
+        fails(open, "Unsupported language");
+        cfg.language = "en";
+        fails(open, "wrong size");
+        // A correct name and byte count cannot authorize untrusted contents.
+        int fd = ::open(file.c_str(), O_CREAT | O_EXCL | O_WRONLY, 0600);
+        check(fd >= 0 && ::ftruncate(fd, 13939686) == 0 && ::close(fd) == 0);
+        fails(open, "SHA-256");
+        check(::unlink(file.c_str()) == 0 && ::rmdir(scratch) == 0);
+    }
     check(!backendSpec("parakeet", "cpu").hasDotProductBuild());
     fails([] { backendSpec("parakeet", "vulkan"); }, "Unsupported speech backend acceleration");
     const std::string parakeet = R"({"backend":"parakeet","model":"parakeet.gguf","frontend":"","encoder":"","decoder":"","tokenizer":"","language":"en","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";

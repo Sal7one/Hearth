@@ -22,4 +22,7 @@
     <string name="setup_preset_parakeet_unified_detail">最长 12 秒，内存占用高于 110M。相同的三星手机测试中，Unified 在 140 个词中有 14 处错误。</string>
     <string name="setup_preset_show_more">更多预设，包括 Cohere Nano Q8</string>
     <string name="setup_preset_show_recommended">收起其他预设</string>
+    <string name="speech_tstt_label">tstt（实验性）</string>
+    <string name="speech_tstt_note">使用 ARM64 CPU。Parakeet 和 Conformer 只识别英语，Cohere Nano 支持 14 种语言。每说完一个短句就会显示字幕。</string>
+    <string name="speech_tstt_import">请导入 SPE Labs 发布的原始 .tstt 文件。保留原文件名，以便 Hearth 验证模型。</string>
 </resources>

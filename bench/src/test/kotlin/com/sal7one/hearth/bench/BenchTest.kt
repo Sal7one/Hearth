@@ -1,6 +1,7 @@
 package com.sal7one.hearth.bench
 
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
+import com.sal7one.common_jni.speech.TsttCatalog
 import com.sal7one.transiber.models.SpeechDownloads
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,9 +23,10 @@ class BenchTest {
         val sources = File("../app/src/main/java/com/sal7one/transiber/models").listFiles()!!.filter { it.name.endsWith("Downloads.kt") || it.name == "SpeechComponents.kt" }
             .joinToString("\n") { it.readText() } + File("../docs/models/tinyasr.json").readText()
         Models.all.filter { it.kind != Kind.TRANSLATION }.flatMap { it.files }.forEach {
-            val source = GgufSpeechCatalog.all.singleOrNull { entry -> entry.sha256 == it.sha256 }
-            if (source != null) {
-                val app = checkNotNull(SpeechDownloads.find(source.id))
+            val id = GgufSpeechCatalog.all.singleOrNull { entry -> entry.sha256 == it.sha256 }?.id
+                ?: TsttCatalog.models.singleOrNull { entry -> entry.sha256 == it.sha256 }?.id
+            if (id != null) {
+                val app = checkNotNull(SpeechDownloads.find(id))
                 assertEquals(ModelFile("model", app.fileName, app.url, app.bytes, app.sha256), it)
                 return@forEach
             }
@@ -37,6 +39,43 @@ class BenchTest {
             assertTrue(it.url, Regex("/resolve/([0-9a-f]{40})/").find(it.url)!!.groupValues[1] in sources)
         }
         assertEquals(Models.all.size, Models.all.map { it.id }.toSet().size)
+    }
+
+    @Test fun tsttUsesItsOwnPinnedWeightsAndOneDispatchingLibrary() {
+        val ids = mapOf(
+            "tstt-parakeet-110m" to ("accurate.q8.tstt" to 116518407L),
+            "tstt-conformer-small" to ("tiny.q8.tstt" to 13939686L),
+            "tstt-cohere-nano-q8" to ("cohere_nano.q8.tstt" to 445565308L),
+        )
+        val alternatives = Models.all.filter { it.tstt }
+        assertEquals(ids.keys, alternatives.map { it.id }.toSet())
+        for (model in alternatives) {
+            val part = model.files.single()
+            assertEquals(ids.getValue(model.id), part.name to part.bytes)
+            assertEquals("https://github.com/spelabs-ai/tstt/releases/download/v0.5.0/${part.name}", part.url)
+            assertTrue(part.sha256.matches(Regex("[0-9a-f]{64}")))
+            assertEquals(1, Models.all.count { m -> m.files.any { it.sha256 == part.sha256 } })
+            assertEquals("tstt", model.profile?.backend?.id)
+            assertEquals(model.profile, SpeechDownloads.find(model.id)?.profile)
+            assertEquals("libhearth_tstt", model.library)
+            assertEquals(listOf(4, 2), model.planFor(RunMode.QUICK, oldPhone, 8).map { it.threads })
+            assertTrue(model.plan(newPhone).all { it.variant == Variant.BASELINE })
+        }
+    }
+
+    @Test fun speedupsNeverMixExportsImplementationsOrUnknownLegacyWeights() {
+        val standard = Config(Variant.BASELINE, 4)
+        val next = Config(Variant.BASELINE, 2)
+        val plan = listOf(standard, next)
+        val pinned = model("tstt-parakeet-110m").identity
+        val base = run(standard, 100.0, 100.0).copy(identity = pinned)
+        val faster = run(next, 50.0, 50.0).copy(identity = pinned)
+        assertEquals(base, Run.parse(org.json.JSONObject(base.json().toString())))
+        assertEquals(2.0, Report.rows(plan, listOf(base, faster)).last().speedUp!!, 0.0)
+        for (other in listOf(null, pinned.copy(implementation = "other"), model("tstt-cohere-nano-q8").identity)) {
+            val rows = Report.rows(plan, listOf(base, faster.copy(identity = other)))
+            assertTrue(rows.all { it.speedUp == null })
+        }
     }
 
     @Test fun automaticCpuEnginesNeverTryToLoadNonexistentLibraries() {

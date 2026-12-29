@@ -89,7 +89,7 @@ internal fun Results(scores: List<Score>, open: (String) -> Unit, share: () -> U
                 PrimaryAction("Set up a test", IconId.Go, onClick = home)
             }
         } else LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            item { Body("Latest test per model. Shorter bars mean less time.") }
+            item { Body("Latest test per model. Each speedup compares settings within one engine and model export.") }
             items(scores, key = { it.model.id }) { score ->
                 Comparison(score) { open(score.model.id) }
             }

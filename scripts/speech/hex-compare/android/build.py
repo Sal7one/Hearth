@@ -56,8 +56,9 @@ def main():
     ], cwd=ROOT, check=True)
     print(hashlib.sha256(exe.read_bytes()).hexdigest(), exe.name)
     with ZipFile(args.apk) as apk:
-        # Earlier APKs predate the standalone Parakeet engine.
-        extra = ("hearth_parakeet",) if "lib/arm64-v8a/libhearth_parakeet.so" in apk.namelist() else ()
+        # Earlier APKs predate these independent CPU engines.
+        extra = tuple(lib for lib in ("hearth_parakeet", "hearth_tstt")
+                      if f"lib/arm64-v8a/lib{lib}.so" in apk.namelist())
         for lib in LIBS + extra:
             name = f"lib{lib}.so"
             data = apk.read(f"lib/arm64-v8a/{name}")

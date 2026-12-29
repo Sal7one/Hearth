@@ -5,6 +5,7 @@ import com.sal7one.common_jni.speech.*
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import com.sal7one.transiber.models.SpeechComponentPackage
+import com.sal7one.transiber.models.SpeechDownloads
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -19,6 +20,7 @@ internal val CaptionEngineChoice.speechBackend: SpeechBackend? get() = when (thi
     CaptionEngineChoice.OMNILINGUAL -> SpeechBackend.OMNILINGUAL_CTC
     CaptionEngineChoice.TINYASR -> SpeechBackend.TINYASR
     CaptionEngineChoice.PARAKEET -> SpeechBackend.PARAKEET
+    CaptionEngineChoice.TSTT -> SpeechBackend.TSTT
     CaptionEngineChoice.PHONON -> SpeechBackend.PHONON
     CaptionEngineChoice.NEMOTRON -> SpeechBackend.NEMOTRON_3_5
     CaptionEngineChoice.TRANSCRIBEPSY -> SpeechBackend.TRANSCRIBEPSY
@@ -36,6 +38,7 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.OMNILINGUAL_CTC -> CaptionEngineChoice.OMNILINGUAL
     SpeechBackend.TINYASR -> CaptionEngineChoice.TINYASR
     SpeechBackend.PARAKEET -> CaptionEngineChoice.PARAKEET
+    SpeechBackend.TSTT -> CaptionEngineChoice.TSTT
     SpeechBackend.PHONON -> CaptionEngineChoice.PHONON
     SpeechBackend.NEMOTRON_3_5 -> CaptionEngineChoice.NEMOTRON
     SpeechBackend.TRANSCRIBEPSY -> CaptionEngineChoice.TRANSCRIBEPSY
@@ -47,6 +50,8 @@ internal val SpeechProfile.captionEngine: CaptionEngineChoice get() = when (back
     SpeechBackend.OWSM -> CaptionEngineChoice.OWSM
 }
 internal val SpeechProfile.label: String get() = when (this) {
+    SpeechProfile.TSTT_PARAKEET_110M, SpeechProfile.TSTT_CONFORMER_SMALL,
+    SpeechProfile.TSTT_COHERE_NANO_Q8 -> "tstt · " + checkNotNull(TsttCatalog.find(id)).label
     SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,
     SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8 -> checkNotNull(GgufSpeechCatalog.find(id)).label
     SpeechProfile.COHERE_ARABIC_07_2026 -> "Cohere Transcribe Arabic · Q4_K_M"
@@ -78,6 +83,14 @@ internal val SpeechProfile.label: String get() = when (this) {
 }
 internal data class LocalSpeechModel(val id: String, val profile: SpeechProfile, val root: File)
 internal data class LocalSpeechModelSnapshot(val models: List<LocalSpeechModel>, val issues: List<String>)
+
+/** Filenames only select the candidate. installPublisher still checks its size and SHA-256. */
+internal fun publisherSpeechForImport(backend: SpeechBackend, fileName: String): com.sal7one.transiber.models.SpeechDownload? {
+    val known = SpeechDownloads.all.firstOrNull { it.fileName == fileName }
+    if (backend == SpeechBackend.TSTT || fileName.endsWith(".tstt", ignoreCase = true))
+        return known?.takeIf { it.profile.backend == SpeechBackend.TSTT }
+    return known ?: SpeechDownloads.all.filter { it.profile.backend == backend }.singleOrNull()
+}
 
 /** Owns immutable app-private installs; all filesystem work belongs on an IO dispatcher. */
 internal class LocalSpeechModels(private val root: File) {

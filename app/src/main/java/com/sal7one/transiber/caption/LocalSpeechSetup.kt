@@ -42,6 +42,10 @@ internal fun LocalSpeechSetup(
     var runtimeAvailable by remember(config.effectiveEngine) { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     val backend = config.effectiveEngine.speechBackend ?: return
+    if (backend == com.sal7one.common_jni.speech.SpeechBackend.TSTT && !SpeechAbiPolicy.arm64Process()) {
+        Text(uiText(UiR.string.speech_expansion_arm64), color = MaterialTheme.colorScheme.error)
+        return
+    }
     LaunchedEffect(backend) {
         try {
             val result = withContext(Dispatchers.IO) { store.list() to SpeechRuntime().availability(backend) }
@@ -67,9 +71,10 @@ internal fun LocalSpeechSetup(
                     val magic = ByteArray(4); stream.read(magic); stream.reset()
                     if (magic[0] == 'P'.code.toByte() && magic[1] == 'K'.code.toByte()) store.importZip(stream, source::checkActive)
                     else {
-                        val artifact = com.sal7one.transiber.models.SpeechDownloads.all.firstOrNull { it.fileName == source.displayName }
-                            ?: com.sal7one.transiber.models.SpeechDownloads.all.filter { it.profile.backend == backend }.singleOrNull()
-                            ?: error("Choose the original publisher archive or a Hearth speech ZIP with its manifest at the archive root.")
+                        val artifact = publisherSpeechForImport(backend, source.displayName)
+                            ?: error(if (backend == com.sal7one.common_jni.speech.SpeechBackend.TSTT ||
+                                source.displayName.endsWith(".tstt", ignoreCase = true)) uiText(UiR.string.speech_tstt_import)
+                            else "Choose the original publisher archive or a Hearth speech ZIP with its manifest at the archive root.")
                         store.installPublisher(stream, artifact, -System.nanoTime(), source::checkActive)
                     }
                 }
@@ -88,6 +93,9 @@ internal fun LocalSpeechSetup(
         }
         if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) {
             Text(uiText(UiR.string.speech_tinyasr_import), style = MaterialTheme.typography.bodySmall)
+        }
+        if (backend == com.sal7one.common_jni.speech.SpeechBackend.TSTT) {
+            Text(uiText(UiR.string.speech_tstt_import), style = MaterialTheme.typography.bodySmall)
         }
         if (backend == com.sal7one.common_jni.speech.SpeechBackend.PARAKEET ||
             backend == com.sal7one.common_jni.speech.SpeechBackend.COHERE_V2) {
@@ -118,6 +126,7 @@ internal fun LocalSpeechSetup(
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.OMNILINGUAL_CTC) uiText(UiR.string.model_omnilingual_language_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.TINYASR) uiText(UiR.string.speech_tinyasr_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.PARAKEET) uiText(UiR.string.speech_parakeet_note)
+            else if (backend == com.sal7one.common_jni.speech.SpeechBackend.TSTT) uiText(UiR.string.speech_tstt_note)
             else if (backend == com.sal7one.common_jni.speech.SpeechBackend.PHONON) uiText(
                 if (profile == com.sal7one.common_jni.speech.SpeechProfile.PHONON_2_5) UiR.string.model_phonon_25_language_note
                 else UiR.string.model_phonon_language_note)

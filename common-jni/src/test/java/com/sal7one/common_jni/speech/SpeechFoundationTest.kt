@@ -95,6 +95,76 @@ class SpeechFoundationTest {
         File(root, "model.gguf").writeText("GGUF-altered")
         rejects("SHA-256") { SpeechModelPackage.verify(root) }
     }
+    @Test fun tsttCatalogUsesCpuFinalsAndOnlyCohereAcceptsLanguageHints() {
+        val driver = FakeDriver().apply {
+            probeResponse = """{"available":true,"revision":"fixture","backend":"tstt","acceleration":"cpu","abiVersion":2,"speakerLabelLimit":0}"""
+        }
+        val runtime = SpeechRuntime { driver }
+        assertEquals(setOf("tstt-parakeet-110m", "tstt-conformer-small", "tstt-cohere-nano-q8"),
+            TsttCatalog.models.map { it.id }.toSet())
+        assertNull(TsttCatalog.find(SpeechProfile.PARAKEET_110M.id))
+        for (profile in SpeechProfile.entries.filter { it.backend == SpeechBackend.TSTT }) {
+            val pin = checkNotNull(TsttCatalog.find(profile.id))
+            assertEquals(profile, pin.profile)
+            assertTrue(pin.filename.endsWith(".tstt"))
+            assertTrue(pin.url.endsWith("/v0.5.0/${pin.filename}"))
+            assertTrue(runtime.availability(profile).available)
+            assertEquals("tstt" to "cpu", driver.probed)
+            assertFalse(runtime.availability(profile, SpeechAcceleration.VULKAN).available)
+            assertFalse(runtime.availability(profile, SpeechAcceleration.OPENCL).available)
+            assertEquals(SpeechStreamingKind.UTTERANCE_WINDOWED, profile.capabilities.streaming)
+            assertFalse(profile.capabilities.partialResults)
+            SpeechOptions(sourceLanguage = "en", numThreads = 4).validate(profile)
+            if (profile == SpeechProfile.TSTT_COHERE_NANO_Q8) {
+                assertEquals(SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8.capabilities, profile.capabilities)
+                assertEquals(14, pin.languages.size)
+                assertEquals("es", profile.runtimeSourceLanguage("es-MX"))
+                assertTrue(profile.acceptsSource("zh"))
+                assertFalse(profile.acceptsSource("ru"))
+                rejects("source-language") { SpeechOptions().validate(profile) }
+            } else {
+                assertEquals(setOf("en"), pin.languages)
+                assertTrue(profile.capabilities.sourceLanguageHints.isEmpty())
+                assertEquals("en", profile.runtimeSourceLanguage("auto"))
+                rejects("source-language") { SpeechOptions(sourceLanguage = "es").validate(profile) }
+            }
+        }
+    }
+
+    @Test fun tsttImportRejectsRenamedSwappedAndForgedModelsBeforeNativeCreation() = withPackage { root ->
+        val file = File(root, SpeechModelPackage.MANIFEST)
+        for (pin in TsttCatalog.models) {
+            val json = manifest(root).put("profile", pin.id)
+            fun reject(message: String) {
+                file.writeText(json.toString())
+                rejects(message) { SpeechModelPackage.verify(root) }
+            }
+            reject("one pinned tstt")
+            val roles = json.getJSONObject("roles").put("model", pin.filename)
+            val entry = json.getJSONArray("files").getJSONObject(0).put("path", pin.filename)
+            reject("Wrong tstt model")
+            entry.put("bytes", pin.bytes)
+            reject("Wrong tstt model")
+            entry.put("sha256", pin.sha256)
+            reject("wrong size")
+            roles.put("encoder", pin.filename)
+            reject("one pinned tstt")
+            roles.remove("encoder")
+            json.getJSONArray("files").put(entry)
+            reject("one pinned tstt")
+        }
+        // Forging both manifest and length for the smallest export must fail its digest.
+        val pin = checkNotNull(TsttCatalog.find("tstt-conformer-small"))
+        val json = manifest(root).put("profile", pin.id)
+        json.getJSONObject("roles").put("model", pin.filename)
+        json.getJSONArray("files").getJSONObject(0).put("path", pin.filename)
+            .put("bytes", pin.bytes).put("sha256", pin.sha256)
+        file.writeText(json.toString())
+        java.io.RandomAccessFile(File(root, pin.filename), "rw").use { it.setLength(pin.bytes) }
+        val driver = FakeDriver()
+        rejects("SHA-256") { runBlocking { SpeechRuntime { driver }.open(root) } }
+        assertNull(driver.config)
+    }
     @Test fun rejectsUndeclaredSidecars() = withPackage { root ->
         File(root, "encoder.data").writeText("unverified")
         rejects("undeclared") { SpeechModelPackage.verify(root) }

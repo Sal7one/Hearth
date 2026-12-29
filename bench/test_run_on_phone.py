@@ -56,6 +56,27 @@ class RunnerTests(unittest.TestCase):
             bench.copy_models(self.phone, [self.tiny], self.pins["other"])
         self.phone.shell.assert_not_called()
 
+    def test_tstt_and_tinyasr_transfer_original_files_and_deduplicate_silero(self):
+        names = ["accurate.q8.tstt", "tiny.q8.tstt", "cohere_nano.q8.tstt",
+                 "en-es-it-pt.tzf.gz", "en-ru-uk.tzf.gz", "silero_vad.onnx.gz"]
+        hashes = {name: hashlib.sha256(name.encode()).hexdigest() for name in names}
+        for name in names:
+            (self.folder / name).write_bytes(name.encode())
+        catalog = {name: {name: hashes[name]} for name in names[:3]}
+        for name in names[3:5]:
+            catalog[name] = {name: hashes[name], names[-1]: hashes[names[-1]]}
+        required = bench.selected_files(catalog, ["all"])
+        self.assertEqual(hashes, required)
+        bench.copy_models(self.phone, [self.folder], required)
+        self.assertEqual(6, self.phone.run.call_count)
+        self.assertEqual(set(names), {call.args[1].name for call in self.phone.run.call_args_list})
+        catalog["conflict"] = {names[-1]: "a" * 64}
+        with self.assertRaisesRegex(SystemExit, "Conflicting"):
+            bench.selected_files(catalog, ["all"])
+        for name in ["../tiny.q8.tstt", "bad.gz", "bad.tstt;echo", "path/silero_vad.onnx.gz"]:
+            with self.assertRaises(SystemExit):
+                bench.selected_files({"model": {name: "a" * 64}}, ["all"])
+
     def test_rejects_bad_hash_before_copy(self):
         self.tiny.write_bytes(b"fake")
         with self.assertRaisesRegex(SystemExit, "Checksum"):
@@ -128,6 +149,21 @@ class RunnerTests(unittest.TestCase):
             bench.main()
         phone.assert_not_called()
         self.assertIn("incomplete timings", self.output.getvalue())
+
+    def test_thread_comparison_uses_reference_even_when_reordered_and_never_mixes_exports(self):
+        device = {"name": "phone", "chip": "chip", "android": 16, "coresMHz": [1500], "emulator": False}
+        base = dict(config="baseline-t4", milliseconds=[[200]], texts=["a"],
+                    implementation="tstt", sha256={"tiny.q8.tstt": "a" * 64})
+        other = dict(base, config="baseline-t2", milliseconds=[[100]])
+        models = {"tstt-conformer-small": [other, base, base, other]}
+        bench.table({"device": device, "models": models})
+        self.assertIn("2.00x", self.output.getvalue())
+        self.output.seek(0)
+        self.output.truncate()
+        models["tstt-conformer-small"][0] = dict(other, implementation="another-engine")
+        bench.table({"device": device, "models": models})
+        self.assertIn("mixed or incomplete", self.output.getvalue())
+        self.assertNotIn("2.00x", self.output.getvalue())
 
 
 if __name__ == "__main__":

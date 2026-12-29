@@ -95,6 +95,7 @@ enum class CaptionEngineChoice(val label: String, val explanation: String) {
             "any language, needs network (play distribution only).",
     ),
     PARAKEET("NVIDIA Parakeet (local)", "English only. Choose 110M with Patient for accuracy or Standard for faster captions."),
+    TSTT("tstt (experimental)", "ARM64 CPU. Parakeet and Conformer recognize English. Cohere Nano supports 14 spoken languages. Captions appear after each phrase."),
 }
 
 enum class CaptionTheme(val label: String) {

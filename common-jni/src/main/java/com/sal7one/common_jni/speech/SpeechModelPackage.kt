@@ -34,6 +34,13 @@ class SpeechModelPackage private constructor(
             val gguf = GgufSpeechCatalog.find(profile.id)
             val files = json.getJSONArray("files")
             require(files.length() in 1..1000) { "Speech package requires 1..1000 assets" }
+            val tstt = if (profile.backend == SpeechBackend.TSTT) {
+                val pin = requireNotNull(TsttCatalog.find(profile.id)) { "Missing tstt model pin" }
+                require(roles == mapOf("model" to pin.filename) && files.length() == 1) {
+                    "${profile.id} requires one pinned tstt model: ${pin.filename}"
+                }
+                pin
+            } else null
             val declared = linkedSetOf<String>()
             // ZIP manifests can be supplied by the user. Verify both TinyASR files against
             // the publisher pins as well as the manifest, including the shared Silero VAD.
@@ -54,6 +61,11 @@ class SpeechModelPackage private constructor(
                 require(sha.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256 for speech asset: $path" }
                 if (gguf != null && path == roles["model"]) {
                     require(bytes == gguf.bytes && sha == gguf.sha256) { "Wrong GGUF for ${profile.id}: $path" }
+                }
+                if (tstt != null) {
+                    require(path == tstt.filename && bytes == tstt.bytes && sha == tstt.sha256) {
+                        "Wrong tstt model for ${profile.id}: $path"
+                    }
                 }
                 if (pins != null) {
                     val pin = pins[path]
@@ -94,7 +106,7 @@ class SpeechModelPackage private constructor(
                 SpeechBackend.AUDAR -> setOf("model", "encoder")
                 SpeechBackend.COHERE_V2 -> if (profile == SpeechProfile.COHERE_NEMOTRON_SPEAKERS)
                     setOf("model", "encoder") else setOf("model")
-                SpeechBackend.OWSM, SpeechBackend.PARAKEET -> setOf("model")
+                SpeechBackend.OWSM, SpeechBackend.PARAKEET, SpeechBackend.TSTT -> setOf("model")
                 SpeechBackend.NEMOTRON_3_5, SpeechBackend.TRANSCRIBEPSY, SpeechBackend.COHERE, SpeechBackend.FUNASR_MLT, SpeechBackend.VOXTRAL_REALTIME -> setOf("model")
             }
             require(roles.keys == expected) { "${profile.id} requires roles: $expected" }

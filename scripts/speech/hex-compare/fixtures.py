@@ -1,4 +1,5 @@
 """Rebuild the three fixed speech suites without downloading or synthesizing audio."""
+import argparse
 from array import array
 from hashlib import sha256
 import json
@@ -58,12 +59,17 @@ def prepare(folder, cases, normalize=False):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hearth-only', action='store_true', help='Use only the bundled FLEURS recordings')
+    args = parser.parse_args()
     suite = json.loads((ASSETS/'benchmark-suite.json').read_bytes())
     english = [(c['id'], ASSETS / c['audio'], c['reference'], c['sha256'], c['pcmSha256'])
                for c in suite['cases'] if c.get('audio') and c['source'] == 'en']
     if len(english) != 7:
         raise ValueError('Expected the seven Hearth English recordings')
     prepare(WORK/'corpus', english, normalize=True)
+    if args.hearth_only:
+        return
     folder = WORK/'hex-corpus'
     # Remove the WAV metadata block. Keep every audio sample.
     prepare(folder, [('hjfk', HEX/'android/app/src/diagnostics/assets/speed-test.wav',

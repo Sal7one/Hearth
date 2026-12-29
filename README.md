@@ -38,6 +38,19 @@ For Spanish or Chinese speech on a phone or computer, try **Cohere Nano Q8**.
 Quest accepts English speech and can translate it into Spanish, Mandarin,
 Russian or Arabic. The downloads below predate these model choices.
 
+**Experimental Android engines** · In a source build on an ARM64 phone,
+open advanced speech settings and select **tstt (experimental)**. Try
+**Parakeet 110M Q8** for English, **Conformer Small Q8** for a 14 MB download
+or **Cohere Transcribe 2 Nano Q8** for multilingual speech. These engines
+return complete phrases. Play can download the models. For FOSS, import the
+[original files](scripts/speech/alternatives/tstt/README.md#models) by name.
+On a [Samsung S22 Ultra](docs/benchmarks/2026-12-29-android-speech/README.md)
+the new Parakeet decoded 100 English clips in 9.15 s vs 56.04 s for the
+existing option. Word error rose from 7.28% to 7.47%. Easy setup stays unchanged.
+In separate [speech.cpp tests](docs/benchmarks/2026-12-29-android-speech/README.md#same-weights-faster-cpu-code),
+ARM matrix instructions more than doubled warm decode throughput for
+Cohere Nano and Nemotron 3.5 with identical model files.
+
 [Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download
@@ -133,6 +146,13 @@ limit. Keep the original visible when wording, numbers or times matter.
 [More Android captures and credits](docs/screenshots/README.md). These show earlier releases.
 
 ### Hearth Bench
+
+**[Download Hearth Bench 2.2 for ARM64](https://github.com/Sal7one/Hearth/releases/download/bench-v2.2/hearth-bench-2.2-arm64-v8a.apk)** ·
+[Release notes and checksums](https://github.com/Sal7one/Hearth/releases/tag/bench-v2.2)
+
+Bench installs separately from Hearth. It includes 25 speech options across
+17 backends. Download just the models you want to measure. The shortest
+download among the new tstt options is Conformer Small at 14 MB.
 
 Compare speech engines on your own Android phone. On a Samsung SM-S908E,
 Cohere Transcribe 2 Nano processed **55.96 seconds of English audio in 8.74 seconds**

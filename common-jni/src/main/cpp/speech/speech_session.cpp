@@ -1,6 +1,7 @@
 #include "speech_session.h"
 #include "../common/arm_cpu_features.h"
 #include "../common/logging.h"
+#include "../common/model_integrity.h"
 #include "../common/pcm_validation.h"
 #include "backend_registry.h"
 #include "qwen_language.h"
@@ -13,6 +14,39 @@
 
 namespace stt::speech {
 namespace {
+bool cohereV2Language(const std::string& language) {
+    constexpr std::string_view supported = " en fr de it es pt el nl pl zh ja ko vi ar ";
+    return language.size() == 2 && supported.find(" " + language + " ") != std::string_view::npos;
+}
+
+// Bench can receive .tstt files over USB, outside the app's verified package
+// directory. A marker next to a file cannot authorize the native model parser.
+void verifyTsttModel(const HearthSpeechConfig& cfg) {
+    struct Pin { std::string_view file; uint64_t bytes; std::string_view sha; bool multilingual; };
+    // Keep these native entry-point guards in sync with TsttCatalog.kt.
+    static constexpr Pin pins[] = {
+        {"accurate.q8.tstt", 116518407, "2a817b96d9c9e134d413fbab0d6815bc95dd320a9bafb75f8d03434f04bfbc70", false},
+        {"tiny.q8.tstt", 13939686, "780722eb868f312ee1725bcd627de8b97627b54db12c932839c42935a83ad3fb", false},
+        {"cohere_nano.q8.tstt", 445565308, "f0a4de440b240bf4703122749826814f3f21194d1568dac0f14887fcc48762fe", true},
+    };
+    const std::string_view path(cfg.model ? cfg.model : "");
+    const auto filename = path.substr(path.find_last_of('/') + 1);
+    for (const auto& pin : pins) {
+        if (filename != pin.file) continue;
+        if (!cfg.language || (pin.multilingual ? !cohereV2Language(cfg.language) : std::string_view(cfg.language) != "en"))
+            throw std::invalid_argument("Unsupported language for this tstt model");
+        struct stat file {};
+        if (::lstat(cfg.model, &file) != 0 || !S_ISREG(file.st_mode) || file.st_size <= 0 ||
+            static_cast<uint64_t>(file.st_size) != pin.bytes)
+            throw std::invalid_argument("Missing or wrong size tstt model");
+        const auto digest = digestPath(cfg.model, pin.sha);
+        if (!digest || digest.kind != ModelPathKind::REGULAR_FILE || digest.aggregateBytes != pin.bytes)
+            throw std::invalid_argument("tstt model SHA-256 verification failed");
+        return;
+    }
+    throw std::invalid_argument("Unknown tstt model file");
+}
+
 std::string stringField(const JsonValue& j, const char* key, bool required = true) {
     std::string s;
     const auto* v = j.find(key);
@@ -50,6 +84,12 @@ SpeechConfig::SpeechConfig(const std::string& json) {
         if (paths[5].empty() || paths[5] == "auto" || paths[5].size() > 32 ||
             paths[5].find_first_not_of("abcdefghijklmnopqrstuvwxyz-") != std::string::npos)
             throw std::invalid_argument("TinyASR requires one explicit language");
+    } else if (backend == "tstt") {
+        if (paths[0].size() <= 5 || paths[0].compare(paths[0].size() - 5, 5, ".tstt") != 0 ||
+            !paths[1].empty() || !paths[2].empty() || !paths[3].empty() || !paths[4].empty())
+            throw std::invalid_argument("tstt requires one .tstt model path");
+        if (!cohereV2Language(paths[5]))
+            throw std::invalid_argument("Unsupported tstt source declaration. Select the spoken language.");
     } else if (backend == "parakeet") {
         if (paths[0].empty()) throw std::invalid_argument("Parakeet requires a GGUF model path");
         if (paths[5] != "en") throw std::invalid_argument("Parakeet requires English (en)");
@@ -82,11 +122,8 @@ SpeechConfig::SpeechConfig(const std::string& json) {
         if (paths[0].empty()) throw std::invalid_argument("Native multilingual speech requires a GGUF model path");
         if (backend == "cohere_asr" && paths[5] != "ar" && paths[5] != "en")
             throw std::invalid_argument("Cohere Arabic requires ar or en; Auto is unavailable");
-        if (backend == "cohere_v2") {
-            const std::string supported = " en fr de it es pt el nl pl zh ja ko vi ar ";
-            if (paths[5].size() != 2 || supported.find(" " + paths[5] + " ") == std::string::npos)
-                throw std::invalid_argument("Unsupported Cohere Transcribe 2 source declaration. Select the spoken language.");
-        }
+        if (backend == "cohere_v2" && !cohereV2Language(paths[5]))
+            throw std::invalid_argument("Unsupported Cohere Transcribe 2 source declaration. Select the spoken language.");
         if (backend == "voxtral_realtime") {
             const std::string supported = " auto ar en fr es de ru zh ja it pt nl hi ko ";
             if (supported.find(" " + paths[5] + " ") == std::string::npos) throw std::invalid_argument("Unsupported Voxtral source declaration");
@@ -163,6 +200,7 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
 }
 SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config)
     : api_(api), dotProductBuild_(isDotProductBuild(api)) {
+    if (api_.id && std::string_view(api_.id) == "tstt") verifyTsttModel(config);
     const int code = api_.create(&config, &instance_);
     if (code || !instance_) {
         const std::string error = api_.last_error();

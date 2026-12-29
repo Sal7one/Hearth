@@ -114,7 +114,7 @@ class Runner(private val context: Context, private val store: ModelStore, privat
             JSONObject().put("error", e.message)
         }
         answer.put("variant", config.variant.id).put("threads", config.threads ?: JSONObject.NULL)
-        val run = Run.parse(answer).copy(thermalBefore = before, thermalAfter = thermal())
+        val run = Run.parse(answer).copy(thermalBefore = before, thermalAfter = thermal(), identity = model.identity)
         // An engine that recognizes nothing is fast for the wrong reason.
         return if (run.error == null && run.texts.any { it.isBlank() }) run.copy(error = "Returned no text for ${run.texts.count { it.isBlank() }} of ${run.texts.size} items") else run
     }

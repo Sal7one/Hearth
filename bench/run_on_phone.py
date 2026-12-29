@@ -19,6 +19,11 @@ import sys
 import time
 from pathlib import Path
 
+if __package__:
+    from .speech_report import BASELINES, same_export
+else:
+    from speech_report import BASELINES, same_export
+
 REPO = Path(__file__).resolve().parents[1]
 APK = REPO / "bench/build/outputs/apk/release/bench-release.apk"
 PACKAGE = "com.sal7one.hearth.bench"
@@ -57,8 +62,11 @@ def selected_files(catalog, ids):
         if not re.fullmatch(r"[a-zA-Z0-9_.-]+", model) or not catalog.get(model):
             raise SystemExit(f"Unknown model {model}. Choose one of: {', '.join(catalog)}")
         for name, digest in catalog[model].items():
-            if not re.fullmatch(r"\w[\w.-]*\.(?:gguf|bin|tar\.bz2|zip)", name, re.ASCII) or not re.fullmatch("[0-9a-f]{64}", digest):
+            if (not re.fullmatch(r"\w[\w.-]*\.(?:gguf|bin|tar\.bz2|zip|tstt|tzf\.gz|onnx\.gz)", name, re.ASCII)
+                    or not re.fullmatch("[0-9a-f]{64}", digest)):
                 raise SystemExit(f"Invalid model entry for {model}")
+            if name in needed and needed[name] != digest:
+                raise SystemExit(f"Conflicting model file checksums for {name}")
             needed[name] = digest
     return needed
 
@@ -139,6 +147,9 @@ def table(report, ids=("all",)):
     for model, runs in report["models"].items():
         if "all" not in ids and model not in ids:
             continue  # an earlier run the app still remembers
+        if not same_export(runs):
+            print(f"\n{model}: mixed or incomplete engine and model identities. Repeat this test.")
+            continue
         print(f"\n{model}\n  {'build':<24}{'seconds':>9}{'speed-up':>10}{'same text':>11}{'peak GB':>9}  engine")
         order = list(dict.fromkeys(run["config"] for run in runs))
         good = {config: [run for run in runs if run["config"] == config] for config in order}
@@ -149,7 +160,9 @@ def table(report, ids=("all",)):
                     and all(len(run.get("texts", [])) == len(rounds[0]) and all(t.strip() for t in run["texts"]) for run in part)
                     and all(len(r) == len(rounds[0]) and all(math.isfinite(t) and t > 0 for t in r) for r in rounds)):
                 totals[config] = sum(statistics.median(times) for times in zip(*rounds))
-        base = next((cfg for prefix in ("shipped", "baseline") for cfg in order if cfg.split("-")[0] == prefix), None)
+        base = BASELINES.get(model)
+        if base is None:
+            base = next((cfg for prefix in ("shipped", "baseline") for cfg in order if cfg.split("-")[0] == prefix), None)
         baseline = good[base] if base in totals else []
         reference = baseline[0]["texts"] if baseline else []
         passes = max((len(part) for part in good.values()), default=0)
