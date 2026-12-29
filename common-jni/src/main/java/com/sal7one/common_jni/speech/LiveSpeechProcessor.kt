@@ -49,6 +49,10 @@ class LiveSpeechProcessor(
     private val finals = ArrayDeque<SpeechTranscript>()
     private var inferenceNanos = 0L
     private var processedSamples = 0L
+    private data class RtfWindowEntry(val samples: Long, val nanos: Long)
+    private val rtfWindow = ArrayDeque<RtfWindowEntry>()
+    private var rtfWindowSamples = 0L
+    private var rtfWindowNanos = 0L
     // Enter try/finally before construction returns. Otherwise Stop/failure can
     // cancel a not-yet-started coroutine and leak its already-loaded native session.
     private val worker = scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -139,6 +143,7 @@ class LiveSpeechProcessor(
             speakerBlock = null
             buffered = 0
             queued = 0; submitted = 0; processedSamples = 0; inferenceNanos = 0
+            rtfWindow.clear(); rtfWindowSamples = 0L; rtfWindowNanos = 0L
             partial = null; finals.clear()
             signal()
             check(queue.trySend(Frame(shortArrayOf(), 0, generation, done)).isSuccess)
@@ -172,7 +177,9 @@ class LiveSpeechProcessor(
 
     /** Removes only delivered finals. Current partial is a replaceable snapshot. */
     fun snapshot(): SpeechProcessorSnapshot = synchronized(lock) {
-        SpeechProcessorSnapshot(finals.toList(), partial, submitted, processedSamples, queued, inferenceNanos, mutableState.value, changes.value)
+        val rolling = if (rtfWindowSamples == 0L) null else rtfWindowNanos / 1e9 / (rtfWindowSamples / 16000.0)
+        SpeechProcessorSnapshot(finals.toList(), partial, submitted, processedSamples, queued, inferenceNanos,
+            mutableState.value, changes.value, rollingRealTimeFactor = rolling)
             .also { finals.clear() }
     }
 
@@ -193,8 +200,19 @@ class LiveSpeechProcessor(
 
     private fun publish(update: SpeechUpdate, currentDraft: Boolean = true) {
         if (mutableState.value != SpeechProcessorState.Running) return
+        val deltaSamples = (update.acceptedSamples - processedSamples).coerceAtLeast(0L)
         processedSamples = update.acceptedSamples
         inferenceNanos += update.inferenceNanos
+        if (deltaSamples > 0L) {
+            rtfWindow.addLast(RtfWindowEntry(deltaSamples, update.inferenceNanos))
+            rtfWindowSamples += deltaSamples
+            rtfWindowNanos += update.inferenceNanos
+            while (rtfWindow.size > 1 && rtfWindowSamples - rtfWindow.first().samples >= RTF_WINDOW_SAMPLES) {
+                val dropped = rtfWindow.removeFirst()
+                rtfWindowSamples -= dropped.samples
+                rtfWindowNanos -= dropped.nanos
+            }
+        }
         update.transcripts.forEach { text ->
             if (text.isFinal) {
                 partial = null
@@ -217,6 +235,11 @@ class LiveSpeechProcessor(
             queue.cancel(); scope.cancel()
         }
     }
+
+    private companion object {
+        // 3 seconds of 16 kHz audio: reacts promptly to sustained CPU load and recovery.
+        const val RTF_WINDOW_SAMPLES = 48_000L
+    }
 }
 
 data class SpeechProcessorSnapshot(
@@ -224,7 +247,9 @@ data class SpeechProcessorSnapshot(
     val submittedSamples: Long, val processedSamples: Long, val pendingSamples: Int,
     val inferenceNanos: Long, val state: SpeechProcessorState,
     val revision: Long = 0L,
+    val rollingRealTimeFactor: Double? = null,
 ) {
     /** >1 means inference costs more time than the audio duration; queue growth then becomes likely. */
-    val realTimeFactor: Double? get() = if (processedSamples == 0L) null else inferenceNanos / 1e9 / (processedSamples / 16000.0)
+    val realTimeFactor: Double? get() = rollingRealTimeFactor
+        ?: if (processedSamples == 0L) null else inferenceNanos / 1e9 / (processedSamples / 16000.0)
 }

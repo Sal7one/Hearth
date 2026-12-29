@@ -600,4 +600,118 @@ class CaptionTranslationBridgeTest {
             assertEquals("Translator ready", progress.last())
         } finally { bridge.close(); bridge.awaitClosed() }
     }
+
+    @Test fun sameLanguageFinalIsExplicitPassThroughWithoutInferenceOrFailure() = runBlocking {
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        val translator = object : CancellableTextTranslator {
+            override val id = "ct2-small100-int8"
+            override val directions = setOf(TranslationDirection("en", "es"))
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                calls.incrementAndGet()
+                fail("Same-language final must never invoke translator.translate")
+                return ""
+            }
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val ready = CompletableDeferred<Unit>()
+        val progress = CopyOnWriteArrayList<String>()
+        val notices = CopyOnWriteArrayList<String>()
+        val failures = Channel<Long>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "es", { translator },
+            { _, _, _ -> fail("Same-language final must not deliver a fabricated translation") },
+            { if (it != null) notices += it },
+            progress = {
+                progress += it
+                if (it.startsWith("Translator ready")) ready.complete(Unit)
+            })
+        try {
+            withTimeout(3000) { ready.await() }
+            assertTrue(bridge.offer(10L, "¿Cómo estás?", "es-ES", onFailure = { failures.trySend(10L) }))
+            withTimeout(3000) { while (bridge.hasPendingWork) yield() }
+            assertEquals(0, calls.get())
+            assertTrue("Same-language pass-through must not call onFailure", failures.tryReceive().isFailure)
+            assertTrue("Same-language pass-through must not emit an error notice", notices.isEmpty())
+            assertEquals("Translator ready · waiting for a completed caption", progress.last())
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun inFlightFailingDraftNeverSilentlyPromotesOrDropsIdenticalFinal() = runBlocking {
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        val draftEntered = CompletableDeferred<Unit>()
+        val releaseDraft = CompletableDeferred<Unit>()
+        val draftThrewBarrier = CompletableDeferred<Unit>()
+        val draftThrew = java.util.concurrent.atomic.AtomicBoolean(false)
+        val offeredFinal = java.util.concurrent.atomic.AtomicBoolean(false)
+        val translator = object : CancellableTextTranslator {
+            override val id = "ct2-small100-int8"
+            override val directions = setOf(TranslationDirection("ru", "ar"))
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                if (calls.incrementAndGet() == 1) {
+                    draftEntered.complete(Unit)
+                    withContext(NonCancellable) { releaseDraft.await() }
+                    draftThrew.set(true)
+                    try {
+                        throw IllegalStateException("transient draft failure")
+                    } finally {
+                        draftThrewBarrier.complete(Unit)
+                    }
+                }
+                return "translated:$text"
+            }
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val ready = CompletableDeferred<Unit>()
+        val results = Channel<String>(Channel.UNLIMITED)
+        val notices = CopyOnWriteArrayList<String>()
+        val failures = Channel<Long>(Channel.UNLIMITED)
+        lateinit var bridge: CaptionTranslationBridge
+        bridge = CaptionTranslationBridge(this, "ar", { translator },
+            { id, value, _ -> results.trySend("$id $value") },
+            { if (it != null) notices += it },
+            progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) })
+        try {
+            withTimeout(3000) { ready.await() }
+            assertTrue(bridge.offerDraft("same", "ru", valid = {
+                if (draftThrew.get() && offeredFinal.compareAndSet(false, true)) {
+                    assertTrue(bridge.offer(42L, "same", "ru", onFailure = { failures.trySend(42L) }))
+                }
+                true
+            }) { _, _, _ -> fail("Failed draft must not deliver") })
+            withTimeout(3000) { draftEntered.await() }
+            releaseDraft.complete(Unit)
+            withTimeout(3000) { draftThrewBarrier.await() }
+            if (offeredFinal.compareAndSet(false, true)) {
+                assertTrue(bridge.offer(42L, "same", "ru", onFailure = { failures.trySend(42L) }))
+            }
+            assertEquals("42 translated:same", withTimeout(3000) { results.receive() })
+            withTimeout(3000) { while (bridge.hasPendingWork) yield() }
+            assertEquals(2, calls.get())
+            assertTrue("Confirmed final must not fail when retry succeeds", failures.tryReceive().isFailure)
+            assertTrue("Transient draft error must not surface as a final notice", notices.isEmpty())
+        } finally { releaseDraft.complete(Unit); bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun replacingRunningLineCountsTowardQueueCapacityByRequestIdentity() = runBlocking {
+        val fake = Fake()
+        val outputs = Channel<String>(Channel.UNLIMITED)
+        val notices = CopyOnWriteArrayList<String>()
+        val bridge = CaptionTranslationBridge(this, "ar", { fake },
+            { id, value, _ -> outputs.trySend("$id $value") },
+            { if (it != null) notices += it },
+            capacity = 1)
+        try {
+            assertTrue(bridge.offer(1L, "first", "ru"))
+            withTimeout(3000) { fake.entered.await() }
+            assertTrue(bridge.offer(1L, "revised", "ru"))
+            val acceptedOverflow = bridge.offer(2L, "second", "ru")
+            assertFalse("Replacing the running line already fills capacity=1", acceptedOverflow)
+            assertTrue(notices.any { "queue is full" in it })
+            fake.release.complete(Unit)
+            assertEquals("1 translated:revised", withTimeout(3000) { outputs.receive() })
+            withTimeout(3000) { while (bridge.hasPendingWork) yield() }
+            assertTrue(outputs.tryReceive().isFailure)
+        } finally { fake.release.complete(Unit); bridge.close(); bridge.awaitClosed() }
+    }
 }

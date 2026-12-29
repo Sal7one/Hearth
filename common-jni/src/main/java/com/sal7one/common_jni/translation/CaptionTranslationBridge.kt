@@ -29,6 +29,7 @@ class CaptionTranslationBridge(
     private val maxAgeMs: Long = 20_000,
     private val progress: (String) -> Unit = {},
     reuseLocalTranslations: Boolean = false,
+    workerDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AutoCloseable {
     private val recent = if (reuseLocalTranslations) CaptionTranslations() else null
     private class Request(
@@ -37,6 +38,7 @@ class CaptionTranslationBridge(
         var onFailure: () -> Unit,
         var deliver: (Long, String, TranslationTiming) -> Unit,
         val unidentifiedDraft: Boolean = false,
+        var failed: Boolean = false,
     )
     private val lock = Any()
     private var networkRequest: Job? = null
@@ -51,7 +53,7 @@ class CaptionTranslationBridge(
     private val closed = AtomicBoolean(false)
     init { require(capacity > 0) }
     @Volatile private var translator: CancellableTextTranslator? = null
-    private val job = scope.launch(Dispatchers.IO) {
+    private val job = scope.launch(workerDispatcher) {
         try {
             // Prepare once, before the first final, instead of repeatedly hashing/loading
             // large weights on the critical path of each failed caption.
@@ -86,6 +88,7 @@ class CaptionTranslationBridge(
                     wake.receive()
                     continue
                 }
+                val startedAsDraft = request.id == DRAFT_ID
                 try {
                     if (!isCurrent(request)) continue
                     // Only a local model gets a separate startup allowance.
@@ -111,7 +114,19 @@ class CaptionTranslationBridge(
                     check(source != null) {
                         "Source language is unknown or mixed. Choose the spoken language to enable local translation; CC continues"
                     }
-                    if (source == to) { publishStatus(request) { notice(null) }; continue }
+                    if (source == to) {
+                        // Explicit same-language pass-through: remove under lock so cleanup
+                        // never treats this line as a failed inference.
+                        publish(request) {
+                            pending.remove(request.id)
+                            running = null
+                            if (request.id != DRAFT_ID) {
+                                notice(null)
+                                progress("Translator ready · waiting for a completed caption")
+                            }
+                        }
+                        continue
+                    }
                     if (closed.get() || !isActive) break
                     val direction = TranslationDirection(source, to)
                     check(direction in directions) { "${active.id} does not support $source → $to; CC continues" }
@@ -149,10 +164,10 @@ class CaptionTranslationBridge(
                 } catch (e: CancellationException) {
                     if (!network) throw e
                     ensureActive()
-                    publishStatus(request) { notice("${active.id} translation cancelled. This line stays CC only.") }
+                    handleFailure(request, startedAsDraft, "${active.id} translation cancelled. This line stays CC only.")
                 }
-                catch (e: LinkageError) { publishStatus(request) { notice(e.toString()) } }
-                catch (e: Exception) { publishStatus(request) { notice(e.message ?: e.toString()) } }
+                catch (e: LinkageError) { handleFailure(request, startedAsDraft, e.toString()) }
+                catch (e: Exception) { handleFailure(request, startedAsDraft, e.message ?: e.toString()) }
                 finally {
                     // Keep the completed line's stage timing visible; only a
                     // failed request needs its transient progress cleared.
@@ -258,7 +273,7 @@ class CaptionTranslationBridge(
             // A draft can only be admitted into an idle bridge. Drop it for any
             // final, or promote its running decode when the exact text is confirmed.
             val previous = pending.remove(DRAFT_ID) ?: pending[id]
-            if (previous != null && !previous.unidentifiedDraft && previous.text == text &&
+            if (previous != null && !previous.failed && !previous.unidentifiedDraft && previous.text == text &&
                 previous.source == source && previous.valid()) {
                 // A tentative translation became final with the same input. Keep the
                 // original queue time, deadline and inference, replacing only its sink.
@@ -284,9 +299,26 @@ class CaptionTranslationBridge(
         return true
     }
 
+    private fun handleFailure(request: Request, startedAsDraft: Boolean, message: String) {
+        synchronized(lock) {
+            request.failed = true
+            // If an identical final promoted this draft while the draft was failing,
+            // enqueue a fresh attempt for the confirmed final rather than silently dropping it.
+            if (startedAsDraft && request.id != DRAFT_ID && pending[request.id] === request && request.valid()) {
+                pending[request.id] = Request(
+                    request.id, request.text, request.source, request.at,
+                    request.valid, request.onFailure, request.deliver,
+                )
+                wake.trySend(Unit)
+                return
+            }
+            if (isCurrent(request) && request.id != DRAFT_ID) notice(message)
+        }
+    }
+
     private fun queueFull(): Boolean {
         val head = running
-        return pending.size - (if (head != null && head.id in pending) 1 else 0) >= capacity
+        return pending.size - (if (head != null && pending[head.id] === head) 1 else 0) >= capacity
     }
 
     /**

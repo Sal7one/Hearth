@@ -38,6 +38,8 @@ internal class CaptionFragment(
     private var preview: String? = null
     var muted = false
         private set
+    var offered = false
+        private set
 
     val canExtend get() = parts < MAX_PARTS && unfinished(text, language)
     val windowMs get() = if (readAloud) 1_200L else WINDOW_MS
@@ -47,6 +49,8 @@ internal class CaptionFragment(
     fun extend(next: String, end: Long) = CaptionFragment(
         id, combinedWith(next), language, speaker, end, atMs, readAloud, firstEndSamples, next, parts + 1,
     )
+
+    fun markOffered() { offered = true }
 
     fun show(translation: String) { preview = translation }
 
@@ -176,6 +180,7 @@ internal class CaptionSentenceContext(
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     private val isCurrent: () -> Boolean = { true },
     private val onFailedRevision: (Long) -> Unit = {},
+    private val speculativePreview: Boolean = true,
     private val commit: (Long, String, Boolean) -> Unit,
 ) {
     private var pending: CaptionFragment? = null
@@ -184,9 +189,12 @@ internal class CaptionSentenceContext(
     fun preview(id: Long, text: String, language: String, speaker: Int?, endSamples: Long, readAloud: Boolean) {
         finish()
         val fragment = CaptionFragment(id, text, language, speaker, endSamples, now(), readAloud)
-        if (!offerPreview(fragment)) {
-            failed(fragment)
-            return
+        if (speculativePreview) {
+            if (!offerPreview(fragment)) {
+                failed(fragment)
+                return
+            }
+            fragment.markOffered()
         }
         pending = fragment
         // One deadline for the entire row. New fragments must never postpone speech indefinitely.
@@ -222,11 +230,22 @@ internal class CaptionSentenceContext(
         if (previous.joins(text, language, speaker, endSamples, now())) {
             val next = previous.extend(text, endSamples)
             val tentative = next.canExtend
+            if (tentative && !speculativePreview) {
+                // Finals-only engines join unfinished fragments without double-decoding.
+                previous.supersede()
+                pending = next
+                return previous
+            }
             val accepted = if (tentative) offerPreview(next) else
                 bridge.offer(next.id, next.text, next.language, onFailure = { failed(next) })
             if (accepted) {
+                next.markOffered()
                 previous.supersede()
-                if (tentative) pending = next else finish()
+                if (tentative) pending = next else {
+                    pending = null
+                    expiry?.cancel()
+                    expiry = null
+                }
                 return previous
             }
         }
@@ -235,11 +254,22 @@ internal class CaptionSentenceContext(
         return null
     }
 
-    fun finish(readAloud: Boolean = true) {
+    fun finish(readAloud: Boolean = true, flushUnoffered: Boolean = true) {
         val previous = pending ?: return
         pending = null
         expiry?.cancel()
         expiry = null
-        previous.settle(readAloud)?.let { commit(previous.id, it, readAloud) }
+        val settled = previous.settle(readAloud)
+        if (settled != null) {
+            commit(previous.id, settled, readAloud)
+        } else if (!previous.offered && flushUnoffered) {
+            previous.markOffered()
+            val accepted = if (readAloud) {
+                bridge.offer(previous.id, previous.text, previous.language, onFailure = { failed(previous) })
+            } else {
+                offerPreview(previous)
+            }
+            if (!accepted) failed(previous)
+        }
     }
 }

@@ -233,4 +233,45 @@ class SpeechDeliveryTest {
             assertTrue(processor.snapshot().finals.isEmpty())
         } finally { processor.close() }
     }
+
+    @Test fun realTimeFactorReflectsRecentLoadWindowInsteadOfCumulativeAverage() = runBlocking {
+        val driver = Driver(null)
+        val processor = LiveSpeechProcessor(SpeechSession(driver, 1, SpeechProfile.PHONON_2), maxQueuedSamples = 48_000)
+        try {
+            // Warm up with 20 seconds of fast audio so cumulative RTF is near 0.
+            repeat(20) { index ->
+                assertTrue(processor.tryAccept(ShortArray(16_000)))
+                val targetSamples = (index + 1L) * 16_000L
+                withTimeout(5000) {
+                    while (processor.snapshot().processedSamples < targetSamples) delay(2)
+                }
+            }
+            val warmRtf = checkNotNull(processor.snapshot().realTimeFactor)
+            assertTrue("Expected fast warm RTF, got $warmRtf", warmRtf < 0.2)
+
+            // Sustain CPU load over the recent 3 seconds of audio (800 ms compute per 1 s audio => ~0.80x).
+            driver.beforePush = { java.util.concurrent.locks.LockSupport.parkNanos(800_000_000L) }
+            repeat(3) {
+                assertTrue(processor.tryAccept(ShortArray(16_000)))
+                val targetSamples = (21L + it) * 16_000L
+                withTimeout(5000) {
+                    while (processor.snapshot().processedSamples < targetSamples) delay(20)
+                }
+            }
+            val loadedRtf = checkNotNull(processor.snapshot().realTimeFactor)
+            assertTrue("Expected rolling RTF >= 0.7 under sustained load, got $loadedRtf", loadedRtf >= 0.7)
+
+            // Recover with 3 seconds of fast audio.
+            driver.beforePush = {}
+            repeat(3) { index ->
+                assertTrue(processor.tryAccept(ShortArray(16_000)))
+                val targetSamples = (24L + index) * 16_000L
+                withTimeout(5000) {
+                    while (processor.snapshot().processedSamples < targetSamples) delay(2)
+                }
+            }
+            val recoveredRtf = checkNotNull(processor.snapshot().realTimeFactor)
+            assertTrue("Expected rolling RTF to recover below 0.2, got $recoveredRtf", recoveredRtf < 0.2)
+        } finally { processor.close() }
+    }
 }

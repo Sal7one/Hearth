@@ -299,4 +299,34 @@ class CaptionSentenceContextTest {
             bridge.awaitClosed()
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun finalsOnlyModePreservesFirstFragmentTimeoutWithoutEarlyDecode() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        val main = CoroutineScope(StandardTestDispatcher(clock))
+        val fake = Translator()
+        val finals = Channel<Pair<Long, String>>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { fake },
+            { id, text, _ -> finals.trySend(id to text) }, {})
+        val context = CaptionSentenceContext(
+            main, bridge,
+            display = { _, _, _, _ -> fail("Finals-only mode must not emit speculative previews") },
+            now = { clock.currentTime },
+            speculativePreview = false,
+        ) { _, _, _ -> fail("Timed-out lone fragment delivers via final bridge callback") }
+        try {
+            context.preview(9, "I want to", "en", null, 16_000, readAloud = true)
+            clock.advanceTimeBy(1_100)
+            assertTrue("Must not decode before first-fragment timeout", fake.calls.tryReceive().isFailure)
+            // First-fragment readAloud timeout is 1200 ms: advancing past it flushes the lone fragment once.
+            clock.advanceTimeBy(200)
+            assertEquals("I want to", withTimeout(3000) { fake.calls.receive() })
+            assertEquals(9L to "MT I want to", withTimeout(3000) { finals.receive() })
+            assertTrue(fake.calls.tryReceive().isFailure)
+        } finally {
+            context.finish(readAloud = false, flushUnoffered = false)
+            bridge.close()
+            bridge.awaitClosed()
+        }
+    }
 }

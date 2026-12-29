@@ -188,4 +188,166 @@ class CaptionDraftTranslationTest {
         }
         assertTrue(displayed.tryReceive().isFailure)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun unchangedPartialRecoversAfterRetryExhaustionWithoutWedging() = runBlocking {
+        val scheduler = TestCoroutineScheduler()
+        val dispatcher = StandardTestDispatcher(scheduler)
+        val scope = CoroutineScope(coroutineContext + dispatcher)
+        val finalStarted = CompletableDeferred<Unit>()
+        val releaseFinal = CompletableDeferred<Unit>()
+        val draftCalls = Channel<Pair<String, CompletableDeferred<String>>>(Channel.UNLIMITED)
+        val displayed = mutableListOf<String>()
+        val translator = object : CancellableTextTranslator {
+            override val id = local.localTranslationModelId
+            override val directions = setOf(TranslationDirection("en", "es"))
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                if (text == "blocking final") {
+                    finalStarted.complete(Unit)
+                    releaseFinal.await()
+                    return "final bloqueante"
+                }
+                val reply = CompletableDeferred<String>()
+                draftCalls.send(text to reply)
+                return reply.await()
+            }
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val finalDone = CompletableDeferred<Unit>()
+        val bridge = CaptionTranslationBridge(this, "es", { translator },
+            { _, _, _ -> finalDone.complete(Unit) }, {},
+            workerDispatcher = dispatcher, clock = { scheduler.currentTime })
+        val preview = CaptionDraftTranslation(scope) { _, target -> displayed += target }
+        val admissions = mutableListOf<Boolean>()
+        val evaluations = mutableListOf<DraftSkipReason>()
+        val timings = mutableListOf<Long>()
+        preview.observer = object : CaptionDraftTranslation.Observer {
+            override fun evaluated(text: String, reason: DraftSkipReason) { evaluations += reason }
+            override fun offered(text: String, admitted: Boolean) { admissions += admitted }
+            override fun completed(text: String, timing: com.sal7one.common_jni.translation.TranslationTiming) {
+                timings += timing.inferenceMs
+            }
+        }
+        try {
+            assertTrue(bridge.offer(1L, "blocking final", "en"))
+            scheduler.runCurrent()
+            assertTrue(finalStarted.isCompleted)
+            preview.update("We need more", "en", local, bridge, headroom = true)
+            scheduler.advanceTimeBy(2_000)
+            assertEquals(DraftSkipReason.RETRY_EXHAUSTED, preview.lastSkipReason)
+            assertTrue(draftCalls.tryReceive().isFailure)
+            assertEquals(List(13) { false }, admissions)
+            releaseFinal.complete(Unit)
+            scheduler.runCurrent()
+            assertTrue(finalDone.isCompleted)
+            preview.update("We need more", "en", local, bridge, headroom = true)
+            scheduler.advanceTimeBy(150)
+            val call = draftCalls.tryReceive().getOrThrow()
+            assertEquals("We need more", call.first)
+            call.second.complete("Necesitamos más")
+            scheduler.runCurrent()
+            assertEquals(listOf("Necesitamos más"), displayed)
+            assertEquals(listOf(DraftSkipReason.NONE, DraftSkipReason.NONE), evaluations)
+            assertTrue(admissions.last())
+            assertEquals(listOf(110L), timings) // 150 ms elapsed less the 40 ms debounce.
+        } finally {
+            releaseFinal.complete(Unit)
+            bridge.close()
+            preview.reset()
+            scheduler.advanceUntilIdle()
+            bridge.awaitClosed()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun incompatibleCorrectionDuringSampleDelayCancelsSleepAndInvalidatesStaleDraft() = runBlocking {
+        val scheduler = TestCoroutineScheduler()
+        val dispatcher = StandardTestDispatcher(scheduler)
+        val scope = CoroutineScope(coroutineContext + dispatcher)
+        val calls = Channel<Pair<String, CompletableDeferred<String>>>(Channel.UNLIMITED)
+        val displayed = mutableListOf<String>()
+        val translator = object : CancellableTextTranslator {
+            override val id = local.localTranslationModelId
+            override val directions = setOf(TranslationDirection("en", "es"))
+            override suspend fun translate(text: String, direction: TranslationDirection): String {
+                val reply = CompletableDeferred<String>()
+                calls.send(text to reply)
+                return reply.await()
+            }
+            override fun cancel() = Unit
+            override fun close() = Unit
+        }
+        val bridge = CaptionTranslationBridge(this, "es", { translator },
+            { _, _, _ -> fail("Draft must not hit final callback") }, {},
+            workerDispatcher = dispatcher, clock = { scheduler.currentTime })
+        val preview = CaptionDraftTranslation(scope) { _, target -> displayed += target }
+        try {
+            scheduler.runCurrent()
+            preview.update("We can go", "en", local, bridge, headroom = true)
+            scheduler.advanceTimeBy(50) // Parakeet's 40 ms coalescing delay has elapsed.
+            val first = calls.tryReceive().getOrThrow()
+            assertEquals("We can go", first.first)
+            scheduler.advanceTimeBy(20)
+            preview.update("We can't go", "en", local, bridge, headroom = true)
+            first.second.complete("Podemos ir")
+            scheduler.advanceTimeBy(50) // Still inside the old 500 ms sampling window.
+            assertTrue(displayed.isEmpty())
+            val second = calls.tryReceive().getOrThrow()
+            assertEquals("We can't go", second.first)
+            second.second.complete("No podemos ir")
+            scheduler.runCurrent()
+            assertEquals(listOf("No podemos ir"), displayed)
+        } finally {
+            bridge.close()
+            preview.reset()
+            scheduler.advanceUntilIdle()
+            bridge.awaitClosed()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun recordsExplicitRejectionReasonsForSkippedDraftsAndSupportsMelserInt8() = runBlocking {
+        val scheduler = TestCoroutineScheduler()
+        val scope = CoroutineScope(coroutineContext + StandardTestDispatcher(scheduler))
+        val reasons = mutableListOf<DraftSkipReason>()
+        val preview = CaptionDraftTranslation(scope, onSkip = { reasons += it }) { _, _ -> }
+        val melser = local.copy(localTranslationModelId = "ct2-melser-v67-en-es")
+        assertTrue(CaptionDraftTranslation.eligible("We need more time", "en", melser))
+        assertFalse(CaptionDraftTranslation.eligible("Necesitamos más tiempo", "es", melser))
+        assertTrue(CaptionDraftTranslation.supportsSpeculativeDrafts(melser))
+        assertFalse(CaptionDraftTranslation.supportsSpeculativeDrafts(local.copy(localTranslationModelId = "hy-mt2-q4")))
+
+        preview.update("We need more time", "en", melser, bridge = null, headroom = true)
+        assertEquals(DraftSkipReason.BRIDGE_UNAVAILABLE, preview.lastSkipReason)
+
+        val ready = CompletableDeferred<Unit>()
+        val bridge = CaptionTranslationBridge(this, "es", {
+            object : CancellableTextTranslator {
+                override val id = "ct2-melser-v67-en-es"
+                override val directions = setOf(TranslationDirection("en", "es"))
+                override suspend fun translate(text: String, direction: TranslationDirection) = "Necesitamos más tiempo"
+                override fun cancel() = Unit
+                override fun close() = Unit
+            }
+        }, { _, _, _ -> }, {}, progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) })
+        try {
+            withTimeout(3000) { ready.await() }
+            preview.update("We need more time", "en", melser, bridge = bridge, headroom = false)
+            assertEquals(DraftSkipReason.NO_HEADROOM, preview.lastSkipReason)
+
+            preview.update("We need more time", "en", melser.copy(localTranslationModelId = "hy-mt2-q4"),
+                bridge = bridge, headroom = true)
+            assertEquals(DraftSkipReason.INELIGIBLE, preview.lastSkipReason)
+
+            assertTrue(DraftSkipReason.BRIDGE_UNAVAILABLE in reasons)
+            assertTrue(DraftSkipReason.NO_HEADROOM in reasons)
+            assertTrue(DraftSkipReason.INELIGIBLE in reasons)
+        } finally {
+            bridge.close()
+            bridge.awaitClosed()
+            preview.reset()
+            scheduler.advanceUntilIdle()
+        }
+    }
 }

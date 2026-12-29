@@ -30,4 +30,13 @@ class CaptionTranslationsTest {
         assertNull(cache.lookup("text 1", "en"))
         assertEquals("output 0", cache.lookup("text 0", "en"))
     }
+
+    @Test fun rememberExistingKeyRefreshesRecencyBeforeEviction() {
+        val cache = CaptionTranslations()
+        repeat(32) { cache.remember("text $it", "en", "output $it") }
+        cache.remember("text 0", "en", "updated 0")
+        cache.remember("new", "en", "another")
+        assertEquals("updated 0", cache.lookup("text 0", "en"))
+        assertNull(cache.lookup("text 1", "en"))
+    }
 }

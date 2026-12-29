@@ -35,21 +35,27 @@ internal object CaptionPresentation {
         )
     }
 
-    // A speaker in an Auto session can already be speaking the target language.
-    // Keep that line readable once, without inventing a translation or a history entry.
+    // A speaker may already be speaking the target language in either an Auto or
+    // explicit-source session. Keep that line readable once across all engines,
+    // without inventing a translation or leaking other untranslated languages.
     private fun visible(
         original: String, translated: String?, role: CaptionTextRole, language: String?,
         config: CaptionOverlayConfig,
     ): CaptionVisiblePair {
         val selection = display(config)
-        val auto = selection != CaptionDisplay.ORIGINAL && role == CaptionTextRole.SOURCE &&
-            config.effectiveEngine == CaptionEngineChoice.NEMOTRON && config.streamLanguage == "auto" &&
-            config.localTranslationEnabled && (config.textTranslationProviderId.isBlank() || config.textTranslationProviderId == "local")
+        val textBridge = selection != CaptionDisplay.ORIGINAL && role == CaptionTextRole.SOURCE &&
+            (config.textTranslationProviderId.isNotBlank() ||
+                (config.localTranslationEnabled && config.effectiveEngine.speechBackend != null))
+        val auto = textBridge && config.effectiveEngine == CaptionEngineChoice.NEMOTRON && config.streamLanguage == "auto"
         if (auto && selection == CaptionDisplay.BOTH && language == null &&
             original.isNotBlank() && translated?.trim().equals(original.trim(), ignoreCase = true)) {
             return CaptionVisiblePair(original = original)
         }
-        if (auto && language != null && SpeechLanguage.normalize(language) == config.target.languageTag && original.isNotBlank()) {
+        // The controller records the language resolved by the running model. A setting
+        // changed later must never relabel an earlier line as the current target.
+        if (textBridge && language != null &&
+            SpeechLanguage.normalize(language) == config.target.languageTag &&
+            original.isNotBlank()) {
             return if (selection == CaptionDisplay.TRANSLATED) CaptionVisiblePair(translation = original)
             else CaptionVisiblePair(original = original)
         }
@@ -72,7 +78,8 @@ internal object CaptionPresentation {
     }
 
     fun partial(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): CaptionVisiblePair =
-        visible(content.partial, content.partialTranslation, content.partialRole, content.partialLanguage, config)
+        visible(content.partial, content.partialTranslation, content.partialRole,
+            content.partialLanguage ?: knownCaptionHistoryLanguage(config.streamLanguage), config)
 
     fun finals(content: CaptionReadingSnapshot, config: CaptionOverlayConfig, reading: Boolean): List<CaptionLine> {
         val limit = if (reading) content.history.size else config.historyLines.coerceIn(0, 8) + 1

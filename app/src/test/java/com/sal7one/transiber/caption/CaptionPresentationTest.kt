@@ -69,8 +69,66 @@ class CaptionPresentationTest {
             assertEquals("", CaptionPresentation.copyText(other, live))
             assertTrue(CaptionPresentation.finals(other, live, false).isEmpty())
         }
-        assertEquals("", CaptionPresentation.copyText(content, live.copy(streamLanguage = "ru")))
-        assertEquals("", CaptionPresentation.copyText(content, live.copy(textTranslationProviderId = "cloud")))
+        // Changing settings cannot relabel a held source or expose other languages.
+        assertEquals("¿Cómo estás?\nHola", CaptionPresentation.copyText(content, live.copy(streamLanguage = "ru")))
+        val remote = live.copy(streamLanguage = "es", textTranslationProviderId = "cloud")
+        assertEquals("¿Cómo estás?\nHola", CaptionPresentation.copyText(content, remote))
+        assertTrue(CaptionPresentation.line(line.copy(sourceLanguage = "ru"), remote).empty)
+        assertTrue(CaptionPresentation.line(line.copy(sourceLanguage = null), remote).empty)
+        assertTrue(CaptionPresentation.partial(content.copy(partialLanguage = "ru"), remote).empty)
+        assertEquals("Hola", CaptionPresentation.partial(content.copy(partialLanguage = null), remote).text)
+        val integrated = remote.copy(engine = CaptionEngineChoice.CLOUD,
+            localTranslationEnabled = false, textTranslationProviderId = "")
+        assertEquals("", CaptionPresentation.copyText(content, integrated))
+    }
+
+    @Test fun sameLanguagePassThroughWorksAcrossAllEnginesInTranslationOnlyMode() {
+        val engines = listOf(
+            CaptionEngineChoice.PARAKEET,
+            CaptionEngineChoice.COHERE_V2,
+            CaptionEngineChoice.WHISPER,
+            CaptionEngineChoice.MOONSHINE,
+            CaptionEngineChoice.NEMOTRON,
+            CaptionEngineChoice.CLOUD,
+        )
+        for (engine in engines) {
+            val explicit = config.copy(
+                engine = engine,
+                streamLanguage = "en",
+                target = TranslationTarget.ENGLISH,
+                localTranslationEnabled = true,
+                textTranslationProviderId = "local",
+            )
+            val englishLine = CaptionLine("Hello from $engine", sourceLanguage = "en")
+            val englishContent = empty.copy(history = listOf(englishLine), partial = "Hi", partialLanguage = "en-US")
+            assertEquals("$engine explicit same-language", "Hello from $engine\nHi",
+                CaptionPresentation.copyText(englishContent, explicit))
+            assertEquals(listOf(englishLine), CaptionPresentation.finals(englishContent, explicit, false))
+
+            val auto = config.copy(
+                engine = engine,
+                streamLanguage = "auto",
+                target = TranslationTarget.of("es"),
+                localTranslationEnabled = true,
+                textTranslationProviderId = "local",
+            )
+            val spanishLine = CaptionLine("¿Cómo estás?", sourceLanguage = "es")
+            val spanishContent = empty.copy(history = listOf(spanishLine), partial = "Hola", partialLanguage = "es-ES")
+            assertEquals("$engine auto same-language", "¿Cómo estás?\nHola",
+                CaptionPresentation.copyText(spanishContent, auto))
+            assertEquals(listOf(spanishLine), CaptionPresentation.finals(spanishContent, auto, false))
+
+            for (otherLanguage in listOf(null, "und", "mul", "en", "fr")) {
+                val untranslated = empty.copy(
+                    history = listOf(CaptionLine("Needs translation", sourceLanguage = otherLanguage)),
+                    partial = "Pending",
+                    partialLanguage = otherLanguage,
+                )
+                assertEquals("$engine must still hide untranslated $otherLanguage", "",
+                    CaptionPresentation.copyText(untranslated, auto))
+                assertTrue(CaptionPresentation.finals(untranslated, auto, false).isEmpty())
+            }
+        }
     }
 
     @Test fun compatibleDraftBridgesPromotionOnlyWhileDraftsAreEnabled() {
