@@ -25,7 +25,7 @@ sources=collect()
 assert json.loads((build/'hearth-ct2-sources.json').read_text())==sources, 'CT2 source changed after compilation; rebuild before staging'
 target=root/f'common-jni/src/main/jniLibs/{abi}/libtransiber_ct2.so'
 shutil.copy2(source,target)
-strip=next(ndk.glob('toolchains/llvm/prebuilt/*/bin/llvm-strip'))
+strip=next(ndk.glob('toolchains/llvm/prebuilt/*/bin/llvm-strip' + ('.exe' if os.name=='nt' else '')))
 subprocess.run([str(strip),'--strip-unneeded',str(target)],check=True)
 licenses=root/'common-jni/src/main/assets/licenses/ct2';licenses.mkdir(parents=True,exist_ok=True)
 for name,path in [('CTranslate2',ct2),('SentencePiece',spm)]:

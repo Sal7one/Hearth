@@ -600,6 +600,463 @@ Sources:
 - [Source 2](https://huggingface.co/nvidia/Riva-Translate-4B-Instruct-v2)
 - [Source 3](https://huggingface.co/liodon-ai/Riva-Translate-4B-Instruct-v2-imatrix-GGUF/tree/aa8cc2e72e2f97e07b021e4afbc612cff3bf9ae9)
 
+### MiLMMT-46 1B · Q4_K_M
+
+ID: `milmmt-46-1b-q4`. Family: milmmt-46.
+
+Parameters: 1B.
+
+Languages: ar, en.
+
+Required source components: **806.057 MB** (806,057,408 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Gemma terms](https://ai.google.dev/gemma/terms).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `MiLMMT-46-1B-v1.0.Q4_K_M.gguf` | weights | 806,057,408 | True | [Pinned file](https://huggingface.co/mradermacher/MiLMMT-46-1B-v1.0-GGUF/blob/34df5efbe6592773ec168cc7b307728c08623472/MiLMMT-46-1B-v1.0.Q4_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/mradermacher/MiLMMT-46-1B-v1.0-GGUF)
+
+### Hy-MT2 1.8B · Q2_K
+
+ID: `hy-mt2-q2`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **777.483 MB** (777,483,008 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Hy-MT2-1.8B.Q2_K.gguf` | weights | 777,483,008 | True | [Pinned file](https://huggingface.co/mradermacher/Hy-MT2-1.8B-GGUF/blob/d760e9708bbded7cee9aa135b4f1dedb42ed2fc4/Hy-MT2-1.8B.Q2_K.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/mradermacher/Hy-MT2-1.8B-GGUF)
+
+### Hy-MT2 1.8B · Q4_K_M
+
+ID: `hy-mt2-q4`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1133.080 MB** (1,133,080,448 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Hy-MT2-1.8B-Q4_K_M.gguf` | weights | 1,133,080,448 | True | [Pinned file](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/Hy-MT2-1.8B-Q4_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)
+
+### Hy-MT1.5 1.8B · Q4_K_M
+
+ID: `hy-mt15-q4`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1133.081 MB** (1,133,080,512 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Tencent Hunyuan community license](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `HY-MT1.5-1.8B-Q4_K_M.gguf` | weights | 1,133,080,512 | True | [Pinned file](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/blob/265b2e615a7dc9b06c435dc878829ad99a512ba2/HY-MT1.5-1.8B-Q4_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF)
+
+### Index-Translate 2B · Q4_K_M
+
+ID: `index-translate-2b-q4`. Family: index-translate.
+
+Parameters: 2B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1312.164 MB** (1,312,164,352 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Index-Translate-2B.Q4_K_M.gguf` | weights | 1,312,164,352 | True | [Pinned file](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/blob/3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF)
+
+### TranslateGemma 4B · Q4_K_M
+
+ID: `translategemma-4b-q4`. Family: translategemma.
+
+Parameters: 4B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **2489.910 MB** (2,489,909,760 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Gemma terms](https://ai.google.dev/gemma/terms).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `translategemma-4b-it.Q4_K_M.gguf` | weights | 2,489,909,760 | True | [Pinned file](https://huggingface.co/mradermacher/translategemma-4b-it-GGUF/blob/35a7486e128b19642cdc72d7b91b21ba388aaf42/translategemma-4b-it.Q4_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/mradermacher/translategemma-4b-it-GGUF)
+
+### Hy Mt15 Q6
+
+ID: `hy-mt15-q6`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1474.785 MB** (1,474,785,216 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `HY-MT1.5-1.8B-Q6_K.gguf` | weights | 1,474,785,216 | True | [Pinned file](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/blob/265b2e615a7dc9b06c435dc878829ad99a512ba2/HY-MT1.5-1.8B-Q6_K.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF)
+
+### Hy Mt15 Q8
+
+ID: `hy-mt15-q8`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1908.528 MB** (1,908,528,288 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `HY-MT1.5-1.8B-Q8_0.gguf` | weights | 1,908,528,288 | True | [Pinned file](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/blob/265b2e615a7dc9b06c435dc878829ad99a512ba2/HY-MT1.5-1.8B-Q8_0.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF)
+
+### Hy Mt2 Q3Km
+
+ID: `hy-mt2-q3km`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **951.022 MB** (951,022,336 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Hy-MT2-1.8B.Q3_K_M.gguf` | weights | 951,022,336 | True | [Pinned file](https://huggingface.co/mradermacher/Hy-MT2-1.8B-GGUF/blob/d760e9708bbded7cee9aa135b4f1dedb42ed2fc4/Hy-MT2-1.8B.Q3_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/mradermacher/Hy-MT2-1.8B-GGUF)
+
+### Hy Mt2 Q6
+
+ID: `hy-mt2-q6`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1474.785 MB** (1,474,785,120 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Hy-MT2-1.8B-Q6_K.gguf` | weights | 1,474,785,120 | True | [Pinned file](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/Hy-MT2-1.8B-Q6_K.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)
+
+### Hy Mt2 Q8
+
+ID: `hy-mt2-q8`. Family: hy-mt2.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **1908.528 MB** (1,908,528,192 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `Hy-MT2-1.8B-Q8_0.gguf` | weights | 1,908,528,192 | True | [Pinned file](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/a0c709d9fac510f2c807aa3af52872340dc37a4a/Hy-MT2-1.8B-Q8_0.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF)
+
+### Milmmt 46 1B Q5
+
+ID: `milmmt-46-1b-q5`. Family: milmmt-46.
+
+Parameters: 1.8B.
+
+Languages: ar, en, de, es, fr, ru, zh.
+
+Required source components: **851.345 MB** (851,344,832 bytes).
+
+Readiness: **research**. Target: Undecided; no Hearth runtime.
+
+Streaming: false.
+
+Directions: [{"source": "en", "target": "ar"}, {"source": "ar", "target": "en"}].
+
+License: [Gemma terms](https://ai.google.dev/gemma/terms).
+
+Required work:
+
+- No Hearth adapter, pinned runtime or real device proof; research candidate only
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `MiLMMT-46-1B-v1.0.Q5_K_M.gguf` | weights | 851,344,832 | True | [Pinned file](https://huggingface.co/mradermacher/MiLMMT-46-1B-v1.0-GGUF/blob/34df5efbe6592773ec168cc7b307728c08623472/MiLMMT-46-1B-v1.0.Q5_K_M.gguf) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Exact selected-package Arabic quality is not established in this record. Verify it before making quality claims.
+
+Sources:
+
+- [Source 1](https://huggingface.co/mradermacher/MiLMMT-46-1B-v1.0-GGUF)
+
+### Melser v67 English → Spanish
+
+ID: `ct2-melser-v67-en-es`. Family: melser.
+
+Parameters: 69.1M (MarianMT tiny-en-es INT8).
+
+Languages: en, es.
+
+Required source components: **73.949 MB** (73,948,856 bytes).
+
+Readiness: **implemented-arm64-cpu-experimental**. Target: CTranslate2 4.8.3 CPU Ruy; ARM64 Android; 2 threads; INT8_FLOAT32 stored INT8 weights; beam 1 greedy decoder with cancellation callback.
+
+Streaming: Committed text segments; one complete result per input.
+
+Directions: [{"source": "en", "target": "es"}].
+
+License: [Apache-2.0](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67).
+
+Required work:
+
+- Android phone EN→ES translation quality, speed, memory and thermal verification pending
+- English → Spanish only; reverse Spanish → English requires independently verified assets
+- ARM64 only; 32-bit and non-ARM64 ABI activation and transfers are rejected
+- Uses beam 1 with cancellation and deadline callback; pinned CTranslate2 rejects the callback with beam 2
+
+| Component | Role | Bytes | Required | Source |
+| --- | --- | ---: | --- | --- |
+| `model.bin` | weights | 71,044,937 | True | [Pinned file](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/blob/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/model.bin) |
+| `config.json` | configuration | 223 | True | [Pinned file](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/blob/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/config.json) |
+| `shared_vocabulary.json` | tokenizer | 1,276,136 | True | [Pinned file](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/blob/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/shared_vocabulary.json) |
+| `src.spm.model` | tokenizer | 801,636 | True | [Pinned file](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/blob/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/source.spm) |
+| `tgt.spm.model` | tokenizer | 825,924 | True | [Pinned file](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/blob/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/target.spm) |
+
+Checksums and complete variant information are in the corresponding JSON inventory.
+
+Evaluation evidence:
+
+```json
+{
+  "scope": "No corpus BLEU/chrF/COMET or Android phone quality/speed measurement is claimed in this record; verify EN→ES quality, latency and thermals on device."
+}
+```
+
+Sources:
+
+- [Source 1](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67)
+- [Source 2](https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/tree/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8)
+- [Source 3](https://github.com/nglmercer/es-en-translate)
+
 ## TTS
 
 ### MagpieTTS v2607
@@ -618,7 +1075,7 @@ Streaming: {"upstream": "Incremental codec PCM callback; longform available", "h
 
 Selected model and codec weights: **647.486 MB**. Required frontend/source inputs and installed footprint are separate.
 
-The source inventory includes the entire1.47GB .nemo for reproducibility. Hearth downloads only31,076,864 authenticated range bytes and extracts20,598,079 verified tokenizer bytes. Its actual complete download is678,563,360 bytes; installed components are668,084,575 bytes, plus the optional1,797,600-byte CPU runtime/JNI shim.
+The source inventory includes the entire1.47GB .nemo for reproducibility. Hearth downloads only31,076,864 authenticated range bytes and extracts20,598,079 verified tokenizer bytes. Its actual complete download is678,563,360 bytes; installed components are668,084,575 bytes, plus the1,797,600-byte Android CPU runtime/JNI shim or the1,943,168-byte desktop dylib (sha256 2e7ff602...9e769f).
 
 Voice evidence: {"kind": "baked-speakers", "items": [{"id": "0", "label": "Aria", "gender": "unknown", "genderEvidence": null}, {"id": "1", "label": "Jason", "gender": "unknown", "genderEvidence": null}, {"id": "2", "label": "John", "gender": "unknown", "genderEvidence": null}, {"id": "3", "label": "Leo", "gender": "unknown", "genderEvidence": null}, {"id": "4", "label": "Sofia", "gender": "unknown", "genderEvidence": null}], "mappingEvidence": "Pinned corrected F16 GGUF metadata at446bff55e1fe3d3aa29c771574e7d2b0fa322990 was inspected and real C ABI/JNI enumeration matched0Aria,1Jason,2John,3Leo,4Sofia. Older198068F16 and publishedQ8 carried stale v2602 labels and are excluded.", "source": "https://huggingface.co/nvidia/magpie_tts_multilingual_357m/blob/446bff55e1fe3d3aa29c771574e7d2b0fa322990/README.md"}.
 

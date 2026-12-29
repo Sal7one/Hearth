@@ -103,7 +103,11 @@ def validate_inventory(data, expected_category):
             require(key in model and model[key] not in (None, "", []), f"{label}: missing {key}")
         require(label not in ids, f"Duplicate model id: {label}")
         ids.add(label)
-        require({"ar", "en"} <= set(model["languages"]), f"{label}: bilingual coverage is required")
+        languages = set(model["languages"])
+        if expected_category == "translation":
+            require(len(languages) >= 2, f"{label}: translation models must declare at least two distinct languages")
+        else:
+            require({"ar", "en"} <= languages, f"{label}: bilingual coverage is required")
         runtime = model["runtime"]
         require(all(key in runtime for key in ("status", "targetBackend", "streaming", "blockers")),
                 f"{label}: incomplete runtime readiness")
@@ -128,7 +132,23 @@ def validate_inventory(data, expected_category):
         if model["family"] == "jisr-mt":
             validate_jisr_profiles(model,label)
         if expected_category == "translation":
-            require(bool(model.get("directions")), f"{label}: direction evidence is required")
+            directions = model.get("directions")
+            require(bool(directions), f"{label}: direction evidence is required")
+            if isinstance(directions, list):
+                for direction in directions:
+                    require(isinstance(direction, dict), f"{label}: invalid direction entry")
+                    source, target = direction.get("source"), direction.get("target")
+                    require(source in languages and target in languages and source != target,
+                            f"{label}: direction {source} -> {target} must use distinct declared languages")
+            elif isinstance(directions, dict):
+                require(directions.get("mode") == "all-distinct-pairs" and directions.get("languageCodesRef") == "languages",
+                        f"{label}: unsupported direction map")
+                for direction in directions.get("requiredHandoffPairs", []):
+                    source, target = direction.get("source"), direction.get("target")
+                    require(source in languages and target in languages and source != target,
+                            f"{label}: required handoff pair {source} -> {target} must use distinct declared languages")
+            else:
+                raise ValueError(f"{label}: unsupported directions format")
         if expected_category == "tts":
             require("voices" in model, f"{label}: voice selection evidence is required")
     return models
@@ -203,12 +223,13 @@ def main():
     args = parser.parse_args()
     inventories = {}
     for category in ("stt", "translation", "tts"):
-        data = json.loads((CARDS / f"{category}.json").read_text())
+        data = json.loads((CARDS / f"{category}.json").read_text(encoding="utf-8"))
         inventories[category] = validate_inventory(data, category)
     if args.render:
-        (CARDS / "README.md").write_text(render(inventories).rstrip() + "\n")
+        (CARDS / "README.md").write_text(render(inventories).rstrip() + "\n", encoding="utf-8")
+    records = sum(len(models) for models in inventories.values())
     components = sum(len(model["components"]) for models in inventories.values() for model in models)
-    print(f"Validated 15 model records and {components} default-profile components; metadata consistency only, no payloads downloaded.")
+    print(f"Validated {records} model records and {components} default-profile components; metadata consistency only, no payloads downloaded.")
 
 
 if __name__ == "__main__":

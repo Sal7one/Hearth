@@ -12,7 +12,7 @@ def collect():
                  "scripts/translation/ct2", "scripts/translation/jisr"]:
         files.extend(p for p in (ROOT / name).rglob("*") if p.is_file()
                      and "__pycache__" not in p.parts and p.suffix != ".pyc")
-    return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
+    return {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
 
 
 if __name__ == "__main__":

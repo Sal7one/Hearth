@@ -12,19 +12,19 @@
     "abi": "arm64-v8a",
     "backend": "ONNX Runtime CPU",
     "file": "libhearth_chatterbox.so",
-    "bytes": 3255296,
-    "sha256": "b73b4cd053148b93a22cb0f61fbe69481e027a9035182ea7311ce0b93ce3b1c0"
+    "bytes": 3164640,
+    "sha256": "2a7ec061e0d7028874c84aef35b299eff49e5fbec9cf0241efc7ce047ed0a205"
   },
   "build": {
     "ndk": "27.0.12077973",
     "api": 28,
-    "cmake": "4.4.2"
+    "cmake": "4.3.3"
   },
   "sources": {
     "common-jni/src/main/cpp/onnx/include/onnxruntime/onnxruntime_c_api.h": "573a117ae6b83ead7f53da6cedaa0d7b7d9cdb45c0ba4726bac9081e67696a82",
     "common-jni/src/main/cpp/translation/bpe-rust/Cargo.lock": "e7dca0fe43e6b041066b28268024b12984ef235a63c77d5ce9d55a9d5459c852",
     "common-jni/src/main/cpp/translation/bpe-rust/Cargo.toml": "be418311d79bb11e24108fea4a80a0a424f5422f33dca551ec6e19c6df26be7d",
-    "common-jni/src/main/cpp/translation/bpe-rust/src/lib.rs": "c8fab94b3851ce64c34dd90771299bb052a11debf0cfa6f4fbc9463e28e6724e",
+    "common-jni/src/main/cpp/translation/bpe-rust/src/lib.rs": "712f33db4d38a9810db63183ff16a9c5e081da7da06865f3823fedc23d7d7de4",
     "hearth-tts-chatterbox/src/main/assets/licenses/chatterbox/perth-conversion.json": "a4d1a3c2fb54ffd38dca369099668c2fe299973ca7290223bc7654258098c3cf",
     "hearth-tts-chatterbox/src/main/cpp/chatterbox.cpp": "d00fcebdccf11e6b52da1405062359cfcdd572b3e951c1c9d996f00be94e9f00",
     "hearth-tts-chatterbox/src/main/cpp/frontend.h": "49bcfa5e6bac987b9c7de9854588478d5db50201067a5ea79b101d6624888958",
@@ -40,7 +40,7 @@
     "scripts/voice/chatterbox/CMakeLists.txt": "f065444164631d50a3e15de97ee5965379ccc3036b9a08e2c024e0ccb318f57f",
     "scripts/voice/chatterbox/prepare-watermark.py": "a25017359e2e5fd415d266ceafd92c73b48a257cff4b48494782a1defbf8e1ea"
   },
-  "sourceSetSha256": "6bf2c63ce67c1b1a0c985349a5959dbca813e5300d8a76cbf117ac839b6149be",
+  "sourceSetSha256": "6d0001335165127a8eb20b0dcbff71356920c90a74c10435443ce249e3197a71",
   "modelPreparation": {
     "graph": {
       "sourceBytes": 228633,

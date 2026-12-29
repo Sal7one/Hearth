@@ -28,7 +28,8 @@ internal fun ct2BrowserMatches(spec: Ct2ModelSpec,query: String,source: String,t
     hardware: com.sal7one.transiber.models.ModelHardwareFilter = com.sal7one.transiber.models.ModelHardwareFilter.ALL): Boolean =
     hardware.matches(emptySet()) && kind!="text" && (source=="any" || source in spec.sources) && (target=="any" || target in spec.targets) &&
         (source=="any" || target=="any" || spec.supports(source,target)) &&
-        ModelSearch.matches(query,spec.id,spec.label,spec.precisionLabel,"CTranslate2 CT2 CPU compact Arabic English",spec.license,
+        ModelSearch.matches(query,spec.id,spec.label,spec.precisionLabel,"CTranslate2 CT2 CPU compact",
+            if (spec.usesInt8Compute) "INT8" else "", spec.license,
             if (spec.tokenizerMode>=2) "Jisr Saudi Egyptian Moroccan Algerian Tunisian Libyan Lebanese Syrian Palestinian Gulf Sudanese Yemeni Iraqi السعودية مصري دارجة شامي خليجي" else "",
             ModelSearch.languageTerms(spec.sources+spec.targets))
 
@@ -123,9 +124,11 @@ internal fun Ct2ModelsUi(query: String,source: String,target: String,kind: Strin
                             variants.map { it.id to it.precisionLabel },{variantId=it},enabled=!busy)
                         ModelSourceLinks(spec.modelCard,"https://huggingface.co/${spec.files.first().repo}/tree/${spec.files.first().revision}",spec.modelCard,onError=onError)
                         Text(text(UiR.string.ct2_files_details,spec.license,spec.files.size),style=MaterialTheme.typography.bodySmall)
-                        if (spec.tokenizerMode == 0) Text(text(
-                            if (spec.quickMtInt8) UiR.string.ct2_quickmt_int8 else UiR.string.ct2_promoted_weights
-                        ), style = MaterialTheme.typography.bodySmall)
+                        if (spec.tokenizerMode == 0) Text(text(when {
+                            spec.quickMtInt8 -> UiR.string.ct2_quickmt_int8
+                            spec.storedInt8 -> UiR.string.ct2_stored_int8
+                            else -> UiR.string.ct2_promoted_weights
+                        }), style = MaterialTheme.typography.bodySmall)
                         Text(text(UiR.string.ct2_package_details,spec.id),style=MaterialTheme.typography.bodySmall)
                         if (spec.tokenizerMode==2 || spec.tokenizerMode==4) {
                             var dialect by remember { mutableStateOf(ConversationTranslationSettings.jisrDialect(context)) }

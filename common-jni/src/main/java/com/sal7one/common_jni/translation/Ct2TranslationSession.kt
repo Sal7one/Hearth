@@ -41,7 +41,7 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
     override fun captionDirections(target: String) = spec.sources.asSequence()
         .filter { spec.supports(it, target) }
         .map { TranslationDirection(it, target) }.toSet()
-    override val executionInfo get() = "CPU · CTranslate2 4.8.3 · Ruy · ${if(spec.quickMtInt8 || spec.tokenizerMode in 1..3) "INT8_FLOAT32" else "FLOAT32"} · 2 threads · greedy" + if (spec.tokenizerMode==2 || spec.tokenizerMode==4) " · $arabicDialect" else ""
+    override val executionInfo get() = "CPU · CTranslate2 4.8.3 · Ruy · ${if (spec.usesInt8Compute) "INT8_FLOAT32" else "FLOAT32"} · 2 threads · greedy" + if (spec.tokenizerMode==2 || spec.tokenizerMode==4) " · $arabicDialect" else ""
     override suspend fun translate(text: String, direction: TranslationDirection): String {
         require(spec.supports(direction.source,direction.target)) { "${spec.label} does not support ${direction.source} → ${direction.target}" }
         return decode(text, direction.target)

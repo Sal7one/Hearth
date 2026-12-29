@@ -2076,6 +2076,119 @@
           "No Hearth adapter, pinned runtime or real device proof; research candidate only"
         ]
       }
+    },
+    {
+      "id": "ct2-melser-v67-en-es",
+      "label": "Melser v67 English → Spanish",
+      "family": "melser",
+      "parameters": "69.1M (MarianMT tiny-en-es INT8)",
+      "languages": [
+        "en",
+        "es"
+      ],
+      "directions": [
+        {
+          "source": "en",
+          "target": "es"
+        }
+      ],
+      "components": [
+        {
+          "filename": "model.bin",
+          "remoteFilename": "ctranslate2/tiny-en-es-int8/model.bin",
+          "repo": "melser/es-en-translate-tiny-en-es-v67",
+          "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+          "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/model.bin",
+          "bytes": 71044937,
+          "sha256": "27f9a348676b550a14c742c917e306f7bbfc9d637cc388f177de2e7d837b1e5d",
+          "role": "weights",
+          "required": true
+        },
+        {
+          "filename": "config.json",
+          "remoteFilename": "ctranslate2/tiny-en-es-int8/config.json",
+          "repo": "melser/es-en-translate-tiny-en-es-v67",
+          "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+          "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/config.json",
+          "bytes": 223,
+          "sha256": "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af",
+          "role": "configuration",
+          "required": true
+        },
+        {
+          "filename": "shared_vocabulary.json",
+          "remoteFilename": "ctranslate2/tiny-en-es-int8/shared_vocabulary.json",
+          "repo": "melser/es-en-translate-tiny-en-es-v67",
+          "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+          "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/shared_vocabulary.json",
+          "bytes": 1276136,
+          "sha256": "040e48c9d00734f48506e052695837720bd1f6aa01c70636cde83038362baf19",
+          "role": "tokenizer",
+          "required": true
+        },
+        {
+          "filename": "src.spm.model",
+          "remoteFilename": "ctranslate2/tiny-en-es-int8/source.spm",
+          "repo": "melser/es-en-translate-tiny-en-es-v67",
+          "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+          "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/source.spm",
+          "bytes": 801636,
+          "sha256": "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791",
+          "role": "tokenizer",
+          "required": true
+        },
+        {
+          "filename": "tgt.spm.model",
+          "remoteFilename": "ctranslate2/tiny-en-es-int8/target.spm",
+          "repo": "melser/es-en-translate-tiny-en-es-v67",
+          "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+          "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/target.spm",
+          "bytes": 825924,
+          "sha256": "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3",
+          "role": "tokenizer",
+          "required": true
+        }
+      ],
+      "downloadBytes": 73948856,
+      "runtime": {
+        "status": "implemented-arm64-cpu-experimental",
+        "targetBackend": "CTranslate2 4.8.3 CPU Ruy; ARM64 Android; 2 threads; INT8_FLOAT32 stored INT8 weights; beam 1 greedy decoder with cancellation callback",
+        "streaming": "Committed text segments; one complete result per input",
+        "blockers": [
+          "Android phone EN→ES translation quality, speed, memory and thermal verification pending",
+          "English → Spanish only; reverse Spanish → English requires independently verified assets",
+          "ARM64 only; 32-bit and non-ARM64 ABI activation and transfers are rejected",
+          "Uses beam 1 with cancellation and deadline callback; pinned CTranslate2 rejects the callback with beam 2"
+        ]
+      },
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67"
+      },
+      "sources": [
+        "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67",
+        "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/tree/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8",
+        "https://github.com/nglmercer/es-en-translate"
+      ],
+      "tokenization": {
+        "source": "SentencePiece src.spm.model mapped from upstream ctranslate2/tiny-en-es-int8/source.spm after SHA-256 verification",
+        "target": "SentencePiece tgt.spm.model mapped from upstream ctranslate2/tiny-en-es-int8/target.spm after SHA-256 verification",
+        "sourceBos": false,
+        "sourceEos": true,
+        "runtimeAutomaticSourceEos": false,
+        "decoderStartToken": "</s>",
+        "endToken": "</s>",
+        "directionSelection": "English → Spanish only; do not swap tokenizers or advertise Spanish → English without verified reverse assets",
+        "compute": "INT8_FLOAT32 on CPU via runtime mode 6 (stored INT8 weights without FP32 promotion)",
+        "disableUnk": true
+      },
+      "quality": {
+        "scope": "No corpus BLEU/chrF/COMET or Android phone quality/speed measurement is claimed in this record; verify EN→ES quality, latency and thermals on device."
+      },
+      "liveCatalogIds": [
+        "ct2-melser-v67-en-es"
+      ],
+      "integrationUpdatedAt": "2026-12-29"
     }
   ]
 }

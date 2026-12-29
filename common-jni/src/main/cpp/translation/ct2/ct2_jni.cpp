@@ -57,9 +57,9 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_sal7one_common_1jni_translation
  catch (...) { fail(env,"Unknown CT2 inference failure"); return nullptr; }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_sal7one_common_1jni_translation_Ct2Native_cancel(JNIEnv*, jobject, jlong handle) {
- auto model=models.acquire(handle); if(model)model->cancelled.store(true);
+ auto model=models.acquire(handle); if(model)model->abortActive();
 }
 extern "C" JNIEXPORT void JNICALL Java_com_sal7one_common_1jni_translation_Ct2Native_destroy(JNIEnv*, jobject, jlong handle) {
- auto retired=models.retire(handle); if(auto* model=retired.signalTarget())model->cancelled.store(true);
+ auto retired=models.retire(handle); if(auto* model=retired.signalTarget())model->retire();
  auto exclusive=std::move(retired).lockExclusive();
 }

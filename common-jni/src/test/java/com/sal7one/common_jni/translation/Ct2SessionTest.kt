@@ -78,13 +78,73 @@ class Ct2SessionTest {
                         runBlocking { session.translateUnidentifiedDraft("Hello there", "ar") }
                     }
                 }
-                if (spec.id in setOf("ct2-quickmt-en-ar", "ct2-quickmt-ar-en")) {
+                if (spec.quickMtInt8 || (spec.tokenizerMode == 0 && spec.storedInt8)) {
                     assertEquals(0, spec.tokenizerMode)
                     assertEquals(6, driver.runtimeMode)
                     assertTrue(session.executionInfo.contains("INT8_FLOAT32"))
-                } else assertEquals(spec.tokenizerMode, driver.runtimeMode)
+                } else {
+                    assertEquals(spec.tokenizerMode, driver.runtimeMode)
+                    assertEquals(spec.usesInt8Compute, session.executionInfo.contains("INT8_FLOAT32"))
+                }
             }
         }
+    }
+
+    @Test fun melserV67OpensInInt8Mode6TranslatesEnEsRejectsReverseAndDrivesCaptionBridge() = fixture { root, fixture ->
+        val spec = checkNotNull(Ct2Catalog.find("ct2-melser-v67-en-es"))
+        assertEquals(0, spec.tokenizerMode)
+        assertTrue(spec.storedInt8)
+        assertFalse(spec.quickMtInt8)
+        assertTrue(spec.usesInt8Compute)
+        val driver = Driver().apply { output = "Hola mundo" }
+        val model = spec.copy(files = fixture.files)
+        Ct2TranslationSession.openWithRuntime(root, model, driver).use { session ->
+            assertEquals(6, driver.runtimeMode)
+            assertEquals("ct2-melser-v67-en-es", session.id)
+            assertTrue(session.executionInfo.contains("INT8_FLOAT32"))
+            assertFalse(session.executionInfo.contains("· ar"))
+            assertEquals(setOf(TranslationDirection("en", "es")), session.captionDirections("es"))
+            assertTrue(session.captionDirections("en").isEmpty())
+            assertEquals("Hola mundo", runBlocking { session.translate("Hello world", TranslationDirection("en", "es")) })
+            assertEquals("es", driver.target)
+            assertEquals(listOf("Hello world"), driver.inputs)
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { session.translate("Hola", TranslationDirection("es", "en")) }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { session.translate("مرحبا", TranslationDirection("ar", "en")) }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { session.translateUnidentifiedDraft("Hello", "es") }
+            }
+            runBlocking {
+                val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val delivered = kotlinx.coroutines.CompletableDeferred<Pair<Long, String>>()
+                val unsupportedFailed = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val bridge = CaptionTranslationBridge(
+                    this, "es", { session },
+                    { id, text, _ -> delivered.complete(id to text) },
+                    {},
+                    progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) },
+                )
+                try {
+                    kotlinx.coroutines.withTimeout(5000) {
+                        ready.await()
+                        assertFalse(bridge.offerUnidentifiedDraft("Hello there", { true }) { _, _, _ ->
+                            error("Melser must never run unidentified drafts")
+                        })
+                        assertTrue(bridge.offer(7L, "Good morning", "en"))
+                        assertEquals(7L to "Hola mundo", delivered.await())
+                        assertTrue(bridge.offer(8L, "Bonjour", "fr") { unsupportedFailed.complete(Unit) })
+                        unsupportedFailed.await()
+                    }
+                } finally {
+                    bridge.close()
+                    bridge.awaitClosed()
+                }
+            }
+        }
+        assertEquals(1, driver.destroyed)
     }
 
     @Test fun emptyOutputAndActualRuntimeDeadlineErrorsAreNotSuccessfulTranslations() = fixture { root,spec ->

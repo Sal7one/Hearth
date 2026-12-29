@@ -14,11 +14,15 @@ data class Ct2DownloadArchive(val url: String, val bytes: Long, val sha256: Stri
 data class Ct2ModelSpec(val id: String, val label: String, val tokenizerMode: Int,
     val sources: Set<String>, val targets: Set<String>, val files: List<Ct2File>, val license: String, val modelCard: String,
     val downloadEnabled: Boolean = true, val groupId: String = id, val precisionLabel: String = "",
-    val archive: Ct2DownloadArchive? = null) {
+    val archive: Ct2DownloadArchive? = null, val storedInt8: Boolean = false) {
     // Keep the package tokenizer stable. Only these measured directions use
     // the Android runtime's QuickMT INT8 entry point.
     val quickMtInt8 get() = tokenizerMode == 0 && (id == "ct2-quickmt-en-ar" || id == "ct2-quickmt-ar-en")
-    internal val runtimeMode get() = if (quickMtInt8) 6 else tokenizerMode
+    val usesInt8Compute get() = quickMtInt8 || storedInt8 || tokenizerMode in 1..3
+    // In pinned ARM64 libtransiber_ct2.so (ct2_model.h), mode 6 uses src.spm.model + tgt.spm.model
+    // with ComputeType::INT8_FLOAT32 so stored INT8 weights stay in INT8 without FP32 promotion,
+    // while keeping beam 1 greedy decoding and the cancellation/deadline callback intact.
+    internal val runtimeMode get() = if (quickMtInt8 || (tokenizerMode == 0 && storedInt8)) 6 else tokenizerMode
     val bytes get() = files.sumOf { it.bytes }
     val selectionLabel get() = label + precisionLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     fun supports(source: String, target: String): Boolean {
@@ -106,6 +110,24 @@ object Ct2Catalog {
         ), "Apache-2.0", "https://huggingface.co/oddadmix/Jisr-MT-50M-Dialects2En", groupId = "ct2-jisr-50m-ar-en", precisionLabel = "INT8",
             archive = Ct2DownloadArchive("https://github.com/Sal7one/Hearth/releases/download/v0.27.3/ct2-jisr-50m-ar-en-int8-0.27.3.zip",
                 54612290L, "1574ea2162b8c3ad105114f68c239a1d7ff7443da8e0cd7f85fc50da75438e0f")),
+        Ct2ModelSpec("ct2-melser-v67-en-es", "Melser v67 · English → Spanish", 0, setOf("en"), setOf("es"), listOf(
+            Ct2File("model.bin", 71044937L, "27f9a348676b550a14c742c917e306f7bbfc9d637cc388f177de2e7d837b1e5d",
+                "melser/es-en-translate-tiny-en-es-v67", "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+                downloadUrl = "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/model.bin"),
+            Ct2File("config.json", 223L, "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af",
+                "melser/es-en-translate-tiny-en-es-v67", "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+                downloadUrl = "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/config.json"),
+            Ct2File("shared_vocabulary.json", 1276136L, "040e48c9d00734f48506e052695837720bd1f6aa01c70636cde83038362baf19",
+                "melser/es-en-translate-tiny-en-es-v67", "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+                downloadUrl = "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/shared_vocabulary.json"),
+            Ct2File("src.spm.model", 801636L, "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791",
+                "melser/es-en-translate-tiny-en-es-v67", "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+                downloadUrl = "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/source.spm"),
+            Ct2File("tgt.spm.model", 825924L, "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3",
+                "melser/es-en-translate-tiny-en-es-v67", "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+                downloadUrl = "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67/resolve/43ef953b176c06f4b48fe30f9ce1eb068f917cb9/ctranslate2/tiny-en-es-int8/target.spm"),
+        ), "Apache-2.0", "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67",
+            downloadEnabled = true, precisionLabel = "INT8", storedInt8 = true),
     )
     fun find(id: String): Ct2ModelSpec? = models.firstOrNull { it.id == id }
 }

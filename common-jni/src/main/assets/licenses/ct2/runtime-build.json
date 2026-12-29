@@ -2,17 +2,17 @@
   "ctranslate2Revision": "8c8cab2a954810216a45d65c1b8d56839c846e5b",
   "sentencepieceRevision": "17d7580d6407802f85855d2cc9190634e2c95624",
   "huggingFaceTokenizers": "0.22.2; Cargo.lock pins all crate checksums; license inventory packaged",
-  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
   "protocol": 2,
   "submodules": [
-    "8a494eb1e158ec2050e5f699a504fbc9b896a43b third_party/cpu_features (v0.4.1-122-g8a494eb)",
+    "8a494eb1e158ec2050e5f699a504fbc9b896a43b third_party/cpu_features (8a494eb)",
     "-bbe579a9e3beb6ea6626d9227ec32d0dae119a49 third_party/cutlass",
     "-44380e5a44706ab7347f400698c703eb2a196202 third_party/cxxopts",
     "-f8d7d77c06936315286eb55f8de22cd23c188571 third_party/googletest",
     " 363f252289fb7a1fba1703d99196524698cb884d third_party/ruy (363f252)",
     " 082deffc80ce517f81dc2f3aebe6ba671fcd09c9 third_party/ruy/third_party/cpuinfo (082deff)",
-    " 6c58c11d5497b6ee1df3cb400ce30deb72fc28c0 third_party/ruy/third_party/googletest (release-1.8.0-2588-g6c58c11d)",
-    " 76fb40d95455f249bd70824ecfcae7a8f0930fa3 third_party/spdlog (v1.2.1-2055-g76fb40d9)",
+    " 6c58c11d5497b6ee1df3cb400ce30deb72fc28c0 third_party/ruy/third_party/googletest (6c58c11)",
+    " 76fb40d95455f249bd70824ecfcae7a8f0930fa3 third_party/spdlog (76fb40d)",
     "-b5fe509fd11a925f90d6495176707cc1184eed9d third_party/thrust"
   ],
   "ndk": "27.0.12077973",
@@ -22,28 +22,29 @@
     "common-jni/src/main/cpp/common/lease_registry.h": "555d0d227579c671a92f594de45ff7b7ee35eb646d4d68a4266758e00eec94bd",
     "common-jni/src/main/cpp/translation/bpe-rust/Cargo.lock": "e7dca0fe43e6b041066b28268024b12984ef235a63c77d5ce9d55a9d5459c852",
     "common-jni/src/main/cpp/translation/bpe-rust/Cargo.toml": "be418311d79bb11e24108fea4a80a0a424f5422f33dca551ec6e19c6df26be7d",
-    "common-jni/src/main/cpp/translation/bpe-rust/src/lib.rs": "c8fab94b3851ce64c34dd90771299bb052a11debf0cfa6f4fbc9463e28e6724e",
+    "common-jni/src/main/cpp/translation/bpe-rust/src/lib.rs": "712f33db4d38a9810db63183ff16a9c5e081da7da06865f3823fedc23d7d7de4",
     "common-jni/src/main/cpp/translation/ct2/bpe_smoke.cpp": "2496fcbaa51c9ea8e0a8b9f4fdb990053d93dafa4c2f021021255e8f37da2fc7",
     "common-jni/src/main/cpp/translation/ct2/byte_bpe.h": "69b4ab48e5d461731819c164bd5b077ba00c59990f6f7265aa3e919ca4b44d0f",
     "common-jni/src/main/cpp/translation/ct2/ct2_desktop.exports": "38a1ab9d3d3e5fab3b0d4aa5776ef82a029f0c5e26a41877d0611714448042d9",
-    "common-jni/src/main/cpp/translation/ct2/ct2_jni.cpp": "b8a325132ef18694925a3307d18c8440c69a7e89bfe5590c0f6d48d503103770",
-    "common-jni/src/main/cpp/translation/ct2/ct2_model.h": "074c4678dd603870c77ea0bd784aad460e25b94174f783230062113ea4779e5c",
+    "common-jni/src/main/cpp/translation/ct2/ct2_jni.cpp": "9c9594014fb0c392dc261b708d85d07f146945e6c00540cc50387a6066899c07",
+    "common-jni/src/main/cpp/translation/ct2/ct2_model.h": "de386ffb9fdc7536e8ca1e1bd5d26803d8391e17aa5a8554cab828cf8528a9b5",
     "common-jni/src/main/cpp/translation/ct2/ct2_smoke.cpp": "414c5beadaaafef895829347c95f17c123dc11fae511e072ddc28ad759cff4d8",
     "common-jni/src/main/cpp/translation/ct2/exports.map": "1efc7d364958477e71a6de5f8ffa014a2961f1799568157e6377b5d201a65ccf",
-    "scripts/translation/ct2/CMakeLists.txt": "586ea708763f1f3bfe184a7731877db0eb458038c13f4294acf3909c4c124acb",
     "scripts/translation/ct2/build-runtime.sh": "cc2b29dcfc20669d331b46604d51a1114a7f9f0c6ff1973c4ced8d5b661a4f6d",
-    "scripts/translation/ct2/package.py": "35758c064364a398c89a4f7b4f5cff3d63a04de8a2108f9b20b7b5f6df6fcce1",
+    "scripts/translation/ct2/CMakeLists.txt": "586ea708763f1f3bfe184a7731877db0eb458038c13f4294acf3909c4c124acb",
+    "scripts/translation/ct2/package.py": "a3e96433f982f8c400f89647ef128c0a68a639fba80daa06d1564f58854e17a4",
     "scripts/translation/ct2/patch-thread-pool.py": "4cd3b5d2079fdb17fce3bee100d8bf7fa8190306fc52610318cf4dcb7ed6e7f6",
-    "scripts/translation/ct2/runtime_sources.py": "f27f7f8a3d2d30fc116ce049eab8777709bae10927b63fe50f8e2db21a7b4d97",
-    "scripts/translation/ct2/stage-runtime.py": "f2556d3cb2544880cc8d9486f4132bec95768a2e165666bf73e82a0c50ff9525",
+    "scripts/translation/ct2/runtime_sources.py": "57f7d5aa4397737918f4543cd022d0d4b978edaafbd05dd1b47d055890ca9b15",
+    "scripts/translation/ct2/stage-runtime.py": "f74beb314d6de3b114024af8ecb08cfc69621ca88eb12b227a8732b8c2a3e8bf",
+    "scripts/translation/ct2/test_package.py": "dad89ab4d80e98e96e3df30ab0bf5ae97e40cb82eeadb69b05d8bc2b2fff931e",
     "scripts/translation/jisr/export.py": "aa3750c6a97dd3fbf0fcc4cf6de49c01f7841aa62035a824cb48f9fa815b16d1"
   },
   "binaries": {
     "arm64-v8a": {
       "name": "libtransiber_ct2.so",
-      "bytes": 5201616,
-      "sha256": "7eef9910052891a9d73e125c16a2c896141ae76f53cb6d8b5d5b098060cc6d6b",
-      "sourceSetSha256": "7d39aa3ffa1c3b07beef459a4d0912e2bf7814286260924368604ffa7b90751f"
+      "bytes": 5208416,
+      "sha256": "42cc6f1e206027aa08177ba3420a4cf80554c00093d02b5beaf8ac252cadeae0",
+      "sourceSetSha256": "2cda6e5f198ee764a2ebd032cd0d437fcfc7cc7cf587355f01364b2b05c2702d"
     }
   }
 }
