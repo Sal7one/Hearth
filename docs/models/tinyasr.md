@@ -9,8 +9,8 @@ will send text to the service you select.
 ## Try it
 
 [Desktop 1.1.0 downloads](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0)
-include TinyASR. Android requires version 0.31.0 or later. The public 0.30.6 APKs
-predate these [Android presets](../setup-bundles-and-portable-workflows.md#tinyasr-presets).
+include TinyASR. [Android 0.33.0](../installing-qa.md) includes these
+[Android presets](../setup-bundles-and-portable-workflows.md#tinyasr-presets).
 
 - **Android Play** · Open basic setup, choose **Captions → TinyASR live captions**,
   select the spoken language and install the suggested pack. Use Models for the

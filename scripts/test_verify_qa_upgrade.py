@@ -13,7 +13,7 @@ from apk_delivery import verify_delivery
 SPEC = importlib.util.spec_from_file_location("qa_upgrade", Path(__file__).with_name("verify-qa-upgrade.py"))
 upgrade = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(upgrade)
-WINDOWS_SIGNER = "c05b62733c0efb7bc0d30808b571674f7f9d964be712a1350256f70e7621c91c"
+LEGACY_SIGNER = "7a9256582e2627e5b715ef2648373e52d62c512127f40b2aff3ccbcc787d5792"
 
 
 class QaUpgradeTest(unittest.TestCase):
@@ -27,13 +27,13 @@ class QaUpgradeTest(unittest.TestCase):
         self.new = {}
         self.old = {}
         for flavor in ("play", "foss"):
-            self.old[flavor] = self.previous / f"hearth-0.30.6-{flavor}-arm64-v8a-qa.apk"
+            self.old[flavor] = self.previous / f"hearth-0.33.0-{flavor}-arm64-v8a-qa.apk"
             self.new[flavor] = self.root / f"app/build/outputs/apk/{flavor}/qa/app-{flavor}-arm64-v8a-qa.apk"
             self.new[flavor].parent.mkdir(parents=True)
-            self.old[flavor].write_bytes(f"v126 {flavor}".encode())
-            self.new[flavor].write_bytes(f"v127 {flavor}".encode())
+            self.old[flavor].write_bytes(f"v129 {flavor}".encode())
+            self.new[flavor].write_bytes(f"v130 {flavor}".encode())
         self.build = self.root / "app/build.gradle.kts"
-        self.build.write_text('applicationId = "com.sal7one.transiber"\nversionCode = 127\nversionName = "0.31.0"\n')
+        self.build.write_text('applicationId = "com.sal7one.transiber"\nversionCode = 130\nversionName = "0.33.1"\n')
         self.pins = {flavor: hashlib.sha256(apk.read_bytes()).hexdigest() for flavor, apk in self.old.items()}
         self.signers = {}
         self.verified = []
@@ -41,7 +41,7 @@ class QaUpgradeTest(unittest.TestCase):
     def tool(self, command, **kwargs):
         apk = Path(command[-1])
         if command[1] == "dump":
-            code, name = (126, "0.30.6") if apk in self.old.values() else (127, "0.31.0")
+            code, name = (129, "0.33.0") if apk in self.old.values() else (130, "0.33.1")
             output = f"package: name='com.sal7one.transiber.qa' versionCode='{code}' versionName='{name}'\n"
         else:
             self.assertEqual("verify", command[1])
@@ -62,15 +62,16 @@ class QaUpgradeTest(unittest.TestCase):
         receipt = json.loads(output.read_text())
         for flavor in ("play", "foss"):
             item = receipt[flavor]
-            self.assertEqual(("com.sal7one.transiber.qa", "0.31.0", 127, 126),
+            self.assertEqual(("com.sal7one.transiber.qa", "0.33.1", 130, 129),
                              (item["package"], item["versionName"], item["versionCode"], item["previousVersionCode"]))
+            self.assertEqual("v0.33.0", item["previousTag"])
             self.assertEqual([upgrade.SIGNER], item["signerSha256"])
             self.assertEqual(self.pins[flavor], item["previousApkSha256"])
             self.assertIs(item["upgradeIdentityVerified"], True)
 
-    def test_windows_debug_signer_on_any_apk_rejects_entire_receipt(self):
+    def test_legacy_0306_signer_on_any_apk_rejects_entire_receipt(self):
         for apk in [*self.old.values(), *self.new.values()]:
-            self.signers = {apk: WINDOWS_SIGNER}
+            self.signers = {apk: LEGACY_SIGNER}
             with self.subTest(apk=apk.name), self.assertRaisesRegex(ValueError, "published QA signer"):
                 self.check()
             self.assertFalse(self.evidence.exists())
@@ -83,7 +84,7 @@ class QaUpgradeTest(unittest.TestCase):
 
     def test_no_downgrades_package_changes_or_writes_outside_build(self):
         build = self.build.read_text()
-        for replacement in (build.replace("127", "126"), build.replace("transiber", "other")):
+        for replacement in (build.replace("130", "129"), build.replace("130", "126"), build.replace("transiber", "other")):
             self.build.write_text(replacement)
             with self.assertRaisesRegex(ValueError, "versionCode"):
                 self.check()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify both ARM64 QA upgrades against the published v0.30.6 APKs before packaging."""
+"""Verify future ARM64 QA updates against the published v0.33.0 fresh-install baseline."""
 import argparse
 import hashlib
 import json
@@ -10,12 +10,13 @@ import tempfile
 from apk_delivery import ApkIdentity, configured_identity, verify_delivery
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ApkIdentity("com.sal7one.transiber.qa", 126, "0.30.6")
-SIGNER = "7a9256582e2627e5b715ef2648373e52d62c512127f40b2aff3ccbcc787d5792"
-# Public ARM64 QA assets from https://github.com/Sal7one/Hearth/releases/tag/v0.30.6
+BASELINE = ApkIdentity("com.sal7one.transiber.qa", 129, "0.33.0")
+SIGNER = "c05b62733c0efb7bc0d30808b571674f7f9d964be712a1350256f70e7621c91c"
+# v0.33.0 changed signing certificates. No upgrade from v0.30.6 is implied.
+# Public ARM64 QA assets from https://github.com/Sal7one/Hearth/releases/tag/v0.33.0
 BASELINE_SHA256 = {
-    "play": "a410a1adcbacc72d3ef919f013c28eae180657c7c1d647dd71c07d3a7d32807c",
-    "foss": "9668fe5ff29563ba840479aea2357e551c9986fc5e74e47c558a0b8610e1f825",
+    "play": "eba017b1a7b1e791c9bba7573fa5ed8e55b8fddd1edc72fb502e7b2aa61dcfec",
+    "foss": "ba91d0bfc08485a11ac12757e51503e016856f3d33c43d65664b4d1c4a1ee367",
 }
 
 
@@ -82,7 +83,8 @@ def verify_upgrades(previous, evidence, aapt, apksigner):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--previous-dir", type=Path, required=True, help="Folder with both original v0.30.6 ARM64 QA APKs")
+    parser.add_argument("--previous-dir", type=Path, required=True,
+                        help=f"Folder with both original v{BASELINE.version_name} ARM64 QA APKs")
     parser.add_argument("--evidence-dir", type=Path, required=True, help="Same build/ subdirectory as package-android-qa.py")
     args = parser.parse_args()
     try:

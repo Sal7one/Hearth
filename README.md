@@ -22,23 +22,24 @@ brings [Telegram TinyASR](docs/models/tinyasr.md) to Windows and Mac. Choose a
 spoken language and one of 38 packs. Local captions work offline without an API key.
 Try **Presets → Spanish captions** or [follow the setup guide](docs/desktop.md#try-local-captions).
 
-**[Android 0.32.0 · build 128](docs/releases/0.32.0.md)** adds two English
-presets to **Easy setup → Local** on ARM64 phones. **Speed and accuracy**
+**[Android 0.33.0 · build 129](docs/releases/0.33.0.md)** includes three new
+optional speech models and two English presets under **Easy setup → Local**
+on ARM64 phones. **Speed and accuracy**
 keeps phrases together. **Faster captions** uses the same Parakeet 110M
 download with a shorter window. TinyASR remains available for live drafts.
-The APKs below stay on 0.30.6 until an update signed with the existing
-Android QA key is ready.
+If you have 0.30.6, read the [fresh-install notice](#download) before switching.
 
-**New in source builds** · [Parakeet and Cohere Nano Q8](docs/models/gguf-speech.md)
-run locally on ARM64 Android phones, Windows x64, Apple silicon and Quest 3/3S.
+**Local speech** · [Parakeet and Cohere Nano Q8](docs/models/gguf-speech.md)
+run in Android 0.33.0 on ARM64 phones and in source builds for Windows x64,
+Apple silicon and Quest 3/3S.
 Start with **Parakeet 110M** for English. With Patient timing it processed
 55.96 seconds of recorded speech in 3.71 seconds on a Samsung SM-S908E
 in the [Android speech tests](docs/benchmarks/2026-12-28-hex/data/production-android.md).
 For Spanish or Chinese speech on a phone or computer, try **Cohere Nano Q8**.
 Quest accepts English speech and can translate it into Spanish, Mandarin,
-Russian or Arabic. The downloads below predate these model choices.
+Russian or Arabic. The desktop and Quest downloads below predate these model choices.
 
-**Experimental Android engines** · In a source build on an ARM64 phone,
+**Experimental Android engines** · In 0.33.0 on an ARM64 phone,
 open advanced speech settings and select **tstt (experimental)**. Try
 **Parakeet 110M Q8** for English, **Conformer Small Q8** for a 14 MB download
 or **Cohere Transcribe 2 Nano Q8** for multilingual speech. These engines
@@ -51,20 +52,24 @@ In separate [speech.cpp tests](docs/benchmarks/2026-12-29-android-speech/README.
 ARM matrix instructions more than doubled warm decode throughput for
 Cohere Nano and Nemotron 3.5 with identical model files.
 
-[Download](#download) · [Android 0.30.6](#android-0306) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
+[Download](#download) · [Android 0.33.0](#android-0330) · [Quest 0.6.0](quest/README.md#download-for-quest-3-and-3s) · [Screenshots](#screenshots) · [Guides](#guides) · [Build](#build)
 
 ## Download
 
-**[Android 0.30.6 · build 126](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6)** can translate a sentence split across two speech captions as a single line.
+> **Android 0.33.0 requires a fresh install if you have the 0.30.6 GitHub APK.**
+> The signing certificate changed. Android cannot update 0.30.6 or keep both
+> installs in one profile. Removing the old app deletes its private history,
+> models, settings and keys. [Read the installation guide](docs/installing-qa.md)
+> before switching.
 
 Choose **Play** for model downloads or **FOSS** for offline imports.
 Cohere, Nemotron and QuickMT require ARM64.
 
 | Edition | Download |
 | --- | --- |
-| **Android · most phones** | **[Play ARM64 · 0.30.6](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-play-arm64-v8a-qa.apk)** |
-| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-foss-arm64-v8a-qa.apk) |
-| Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6) |
+| **Android · most phones** | **[Play ARM64 · 0.33.0](https://github.com/Sal7one/Hearth/releases/download/v0.33.0/hearth-0.33.0-play-arm64-v8a-qa.apk)** |
+| Android · offline | [FOSS ARM64 QA · no network permission](https://github.com/Sal7one/Hearth/releases/download/v0.33.0/hearth-0.33.0-foss-arm64-v8a-qa.apk) |
+| Android · other CPUs / TV | [All ten APKs and checksums](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0) |
 | **Quest 3 / 3S · Quest +** | **[Quest + APK · 0.6.0 prerelease · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-connected-debug.apk)** · local and optional cloud services |
 | Quest 3 / 3S · Offline | [Offline APK · 0.6.0 prerelease · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-offline-debug.apk) · no internet permission |
 | **Windows · x64** | **[Desktop 1.1.0 MSI](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-windows-x64.msi)** · [EXE](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/hearth-1.1.0-windows-x64.exe) |
@@ -74,7 +79,7 @@ Cohere, Nemotron and QuickMT require ARM64.
 
 - **Android** 9+. Device audio capture needs Android 10+. The APKs are debug-signed QA builds for
   sideloading. Play and FOSS share `com.sal7one.transiber.qa`, so either replaces the other.
-  **Install updates over the app** to keep your models and settings. Model weights download
+  Only builds with matching signing certificates can update in place. Model weights download
   separately. [Choosing, installing and checking an APK](docs/installing-qa.md).
 - **Android TV** uses cloud speech and translation with the TV's installed voices. Local
   models are blocked on TVs. FOSS stays offline there.
@@ -91,7 +96,12 @@ Cohere, Nemotron and QuickMT require ARM64.
 [Desktop SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/SHA256SUMS) ·
 [TinyASR source and dependencies](https://github.com/Sal7one/Hearth/releases/download/desktop-v1.1.0/tinyasr-corresponding-source.zip)
 
-## Android 0.30.6
+## Android 0.33.0
+
+For English speech and Spanish subtitles, choose **Easy setup → Local**,
+set English as the spoken language and Spanish as the translation target.
+For the new Parakeet, Conformer or Cohere engine, select **tstt (experimental)**
+in advanced speech settings.
 
 **Use sentence context** starts on for supported local speech and translation
 setups. When English or Arabic speech breaks mid-sentence, Hearth can update
@@ -124,9 +134,9 @@ median translation time fell from 254 to 89 ms for English → Arabic and from
 In the eight-speaker replay, one mixed-script caption reached the translation
 limit. Keep the original visible when wording, numbers or times matter.
 
-[Release notes](docs/releases/0.30.6.md) ·
-[Download eight presets](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/hearth-0.30.6-presets.zip) ·
-[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.30.6/SHA256SUMS) ·
+[Release notes](docs/releases/0.33.0.md) ·
+[Download 31 presets](https://github.com/Sal7one/Hearth/releases/download/v0.33.0/hearth-0.33.0-presets.zip) ·
+[SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/v0.33.0/SHA256SUMS) ·
 [Speaker models](docs/models/cohere-nemotron.md) ·
 [Live subtitle setup](docs/screen-reading.md#save-a-live-subtitle-area)
 

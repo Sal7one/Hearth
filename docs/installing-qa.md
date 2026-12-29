@@ -1,13 +1,21 @@
 # Installing Hearth on Android
 
-[Download stable Hearth 0.30.6 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6).
-Build 126 updates 0.30.5 and the 0.30.6 preview (build 125) in place.
-Android may block a downgrade to an earlier build.
+[Download Hearth 0.33.0 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0) ·
+[Build 129 release notes](releases/0.33.0.md)
 
-**Looking for the new presets?** [Android 0.32.0](releases/0.32.0.md) (build 128)
-includes Parakeet, Cohere Nano Q8 and TinyASR. An in-place update needs
-Hearth’s existing QA key. The stable 0.30.6 APK predates these presets.
-Keep your current installation so you can update it in place.
+> **Coming from 0.30.6?** The new release requires a fresh install.
+> The old and new APKs use different signing certificates and the same
+> package ID. Android blocks an in-place upgrade and a second copy in
+> the same profile. Removing the existing installation deletes private
+> history, settings, keys and downloaded models.
+
+Keep the old installation if you need data you cannot export. Before
+switching, save the exports you need outside the app, retain your model
+files and make sure you can retrieve your provider keys. A portable setup
+file saves a recipe for configuring the pipeline. It cannot restore the
+entire app. [Learn what a setup contains](setup-bundles-and-portable-workflows.md).
+If you decide to switch, remove the old app only after saving what you need,
+then install 0.33.0 and set up your models and keys again.
 
 Choose **Play ARM64 APK** for most recent phones, including the Galaxy S25 Ultra and
 S22 Ultra. Choose the Play universal APK from **Assets** for a supported TV or if
@@ -18,22 +26,20 @@ Play enables model downloads and cloud or self-hosted providers. FOSS has no
 network permissions. TVs use cloud speech and translation with installed system
 voices, so FOSS cannot provide cloud speech or translation on a TV.
 
-These are release-optimized QA builds for sideloading, signed with Hearth's
-existing QA debug certificate. They require Android 9 or later. Device audio
+These are release-optimized QA builds for sideloading, signed with a new
+QA debug certificate. They require Android 9 or later. Device audio
 capture requires Android 10 or later.
 
-## Update an existing installation
+## Install a fresh copy or a compatible update
 
 Open the downloaded APK and follow Android's installation prompt. If prompted,
 allow the browser or file manager you are using to install unknown apps.
 
-Keep the existing app installed and install the new APK over it. The GitHub QA
+For future releases with the same signing certificate and a higher build
+number, install the update over 0.33.0 to preserve local data. The GitHub QA
 builds share package `com.sal7one.transiber.qa`. Play and FOSS replace each other.
-A compatible update preserves app-private history, settings and model files. An
-APK from a different signing key cannot update the QA build. Check the signer
-and package before uninstalling, since that removes app-private data.
 
-## Set up TinyASR on a phone with 0.31.0
+## Set up TinyASR on a phone
 
 1. Open **Presets → Captions**. Choose the language you will speak and
    select **TinyASR live captions**. TinyASR listens for one language at a time.
@@ -55,5 +61,7 @@ APK against the row for its exact filename using `sha256sum <file.apk>` on Linux
 `shasum -a 256 <file.apk>` on macOS or `Get-FileHash <file.apk> -Algorithm SHA256`
 in PowerShell.
 
-The published QA signing certificate SHA-256 is
+The 0.33.0 QA signing certificate SHA-256 is
+`c05b62733c0efb7bc0d30808b571674f7f9d964be712a1350256f70e7621c91c`.
+The previous 0.30.6 release used
 `7a9256582e2627e5b715ef2648373e52d62c512127f40b2aff3ccbcc787d5792`.

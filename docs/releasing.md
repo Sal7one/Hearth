@@ -78,34 +78,46 @@ QA uses `com.sal7one.transiber.qa` and installs alongside the base-ID Release
 app. Keep the existing QA signing key for updates; never advise uninstalling as
 a routine fix because that removes app-private history, keys and models.
 
-## Android 0.33.0 upgrade check
+## Android 0.33.0 signing change
 
-Use a clean checkout of the release commit on the Mac that signed 0.30.6.
-Keep the original Android QA signing file on that machine. A CI runner or
-Windows PC can validate its own APKs with `verify-release.py`, but a different
-certificate cannot update existing installs. Never upload a key to a release.
+**Hearth 0.33.0 (build 129) requires a fresh install for users of the
+0.30.6 GitHub APKs.** The Windows build uses a different QA certificate
+with the same package ID. Android cannot install it over 0.30.6 or keep
+both versions in the same user profile.
 
-After the tests above, build and validate both editions. Retrieve both
-original ARM64 packages directly from the preceding release.
+Keep 0.30.6 installed if its local data matters. Removing it deletes private
+history, stored API keys and downloaded models. Before choosing a fresh
+install, save any needed exports outside the app, check that the files open,
+and confirm you can retrieve your credentials and models. A settings export
+does not preserve all private data. Never put keys in Git or release assets.
+
+## Verifying updates after 0.33.0
+
+For builds above version code 129, use a clean checkout and the certificate
+that signed 0.33.0. Keep the signing file securely backed up outside the
+repository. The two ARM64 APKs from 0.33.0 are the upgrade baseline for
+the next release. The verifier pins their hashes and the new certificate.
+It rejects the old 0.30.6 signer and any attempt to verify 0.33.0 as an
+upgrade to itself.
 
 ```sh
 ./gradlew :app:assemblePlayQa :app:assembleFossQa
 python3 scripts/verify-release.py
-gh release download v0.30.6 --repo Sal7one/Hearth --pattern 'hearth-0.30.6-*-arm64-v8a-qa.apk' --dir build/qa-previous
+gh release download v0.33.0 --repo Sal7one/Hearth --pattern 'hearth-0.33.0-*-arm64-v8a-qa.apk' --dir build/qa-previous
 python3 scripts/verify-qa-upgrade.py --previous-dir build/qa-previous --evidence-dir build/qa-evidence
 ```
 
 The upgrade check compares the published file hashes and signing certificate,
 checks the package name and increasing version code, then records the current
 ARM64 hashes. It does not install an APK. If the check fails, keep the last
-working download available. Once the release commit has a local `v0.33.0`
-tag, run the packaging gate on that same checkout.
+working download available. Once the release commit is tagged locally,
+run the packaging gate on that same checkout.
 
 ```sh
-python3 scripts/package-android-qa.py --tag v0.33.0 --evidence-dir build/qa-evidence
+python3 scripts/package-android-qa.py --tag "$(git describe --tags --exact-match HEAD)" --evidence-dir build/qa-evidence
 ```
 
-The resulting `build/releases/v0.33.0` folder contains all ten installable
+The resulting `build/releases/<tag>` folder contains all ten installable
 APKs, the corresponding aria2 source, validation receipts and checksums.
 When adding the [TinyASR presets](setup-bundles-and-portable-workflows.md#tinyasr-presets)
 or other assets, regenerate the checksums for the complete download set.
@@ -151,7 +163,7 @@ local build is not store approval.
 
 ## Latest published QA build
 
-The [Android 0.30.6 release](https://github.com/Sal7one/Hearth/releases/tag/v0.30.6)
+The [Android 0.33.0 release](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0)
 lists individual Play and FOSS APKs for the supported CPUs, universal APKs and
 SHA256SUMS. The [installation guide](installing-qa.md) covers choosing a build,
 updating in place and checking its checksum.

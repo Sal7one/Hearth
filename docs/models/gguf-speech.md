@@ -5,8 +5,9 @@ of these three on both test devices. Choose **Cohere Nano Q8** for Spanish or
 Chinese speech on a phone or computer. Try **Parakeet Unified English** when
 you can spare more memory and want to compare difficult English phrases.
 
-These options are in **source builds**. The Android 0.30.6 APKs, Desktop
-1.1.0 installers and Quest 0.6.0 prerelease predate this selection.
+These options are in [Android 0.33.0](../installing-qa.md) and source builds
+for desktop and Quest. The Desktop 1.1.0 installers and Quest 0.6.0
+prerelease predate this selection.
 [Build for Android](../../README.md#build) · [Build for desktop](../desktop.md#build-and-run) ·
 [Build for Quest](../../quest/README.md#build-and-verify)
 
