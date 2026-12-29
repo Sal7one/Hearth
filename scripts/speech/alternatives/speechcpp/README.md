@@ -24,6 +24,11 @@ target Android API 28 or later.
 
 ### Optional I8MM experiment
 
+This runner uses speech.cpp model exports. To reproduce Hearth’s automatic
+CPU selection with its own GGUF files, use the
+[production comparison](../../../../docs/benchmarks/2026-12-29-production-i8mm/README.md)
+and [verify the libraries in the APK](../../i8mm/PACKAGING.md).
+
 For phones that also support ARM integer matrix multiplication, build the
 experimental runner in `out-i8mm/` with
 

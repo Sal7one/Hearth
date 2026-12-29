@@ -107,6 +107,11 @@ and packaged in `assets/licenses/ocr/NOTICE.txt`.
   [implementation notes](docs/models/cohere-nemotron.md) describe the changes.
   Cohere Transcribe 2 and Nano weights are Apache-2.0. NVIDIA Nemotron 3
   Diarization weights use [OpenMDW 1.1](https://openmdw.ai/license/1-1/).
+- The Android and Quest ARM64 I8MM variants use modified encoder weight
+  loaders in the same pinned transcribe.cpp and NeMo-Speech.cpp runtimes.
+  The [build record and change notice](common-jni/src/main/assets/licenses/arm-i8mm/)
+  accompany the existing licenses in `assets/licenses/speech-expansion/`
+  and `assets/licenses/speech/`. The separately downloaded weights are unchanged.
 - [CTranslate2](https://github.com/OpenNMT/CTranslate2) 4.8.3 and
   [SentencePiece](https://github.com/google/sentencepiece) use MIT and Apache-2.0
   respectively. Ruy, cpuinfo, cpu_features, spdlog and other retained dependency

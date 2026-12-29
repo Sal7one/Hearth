@@ -112,6 +112,11 @@ int main() {
     const std::string parakeet = R"({"backend":"parakeet","model":"parakeet.gguf","frontend":"","encoder":"","decoder":"","tokenizer":"","language":"en","numThreads":4,"rightContext":3,"maxUtteranceMs":4000,"silenceMs":600,"silenceThresholdDb":-45})";
     SpeechConfig parakeetConfig(parakeet);
     check(std::string(parakeetConfig.value.model) == "parakeet.gguf");
+    check(!parakeetConfig.allowI8mm);
+    const auto withI8mm = parakeet.substr(0, parakeet.size() - 1) + R"(,"allowI8mm":)";
+    check(!SpeechConfig(withI8mm + "false}").allowI8mm);
+    check(SpeechConfig(withI8mm + "true}").allowI8mm);
+    fails([&] { SpeechConfig c(withI8mm + "1}"); }, "allowI8mm");
     for (const char* invalid : {"", "auto", "es"}) {
         auto bad = parakeet;
         bad.replace(bad.find("\"en\"") + 1, 2, invalid);

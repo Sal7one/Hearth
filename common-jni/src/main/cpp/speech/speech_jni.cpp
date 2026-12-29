@@ -51,7 +51,8 @@ JNIEXPORT jlong JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_create(
     jni::JStringGuard text(env, config);
     if (!text.valid()) return 0;
     stt::speech::SpeechConfig c(text.str());
-    auto session = std::make_unique<stt::speech::SpeechNativeSession>(stt::speech::loadBackend(c.backend, c.acceleration), c.value);
+    auto session = std::make_unique<stt::speech::SpeechNativeSession>(
+        stt::speech::loadBackend(c.backend, c.acceleration), c.value, c.allowI8mm);
     const auto handle = sessions.insert(std::move(session));
     if (!handle) throw std::runtime_error("Speech handle registry exhausted");
     return handle;

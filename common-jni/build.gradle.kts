@@ -6,7 +6,10 @@ android {
  compileSdk = 36
  ndkVersion = "27.0.12077973"
  // These checked-in plugins are already stripped. Keep their recorded SHA-256.
- packaging.jniLibs.keepDebugSymbols += setOf("**/libhearth_parakeet.so", "**/libhearth_tstt.so")
+ packaging.jniLibs.keepDebugSymbols += setOf(
+  "**/libhearth_parakeet.so", "**/libhearth_tstt.so",
+  "**/libhearth_nemotron_i8mm_q8.so", "**/libhearth_transcribe_cpp_i8mm_q8.so",
+ )
  defaultConfig {
   minSdk = 28
   // The self-instrumenting library test APK must also declare a modern target.

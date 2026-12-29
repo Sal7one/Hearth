@@ -57,7 +57,8 @@ def main():
     print(hashlib.sha256(exe.read_bytes()).hexdigest(), exe.name)
     with ZipFile(args.apk) as apk:
         # Earlier APKs predate these independent CPU engines.
-        extra = tuple(lib for lib in ("hearth_parakeet", "hearth_tstt")
+        extra = tuple(lib for lib in ("hearth_parakeet", "hearth_tstt",
+                                      "hearth_transcribe_cpp_i8mm_q8", "hearth_nemotron_i8mm_q8")
                       if f"lib/arm64-v8a/lib{lib}.so" in apk.namelist())
         for lib in LIBS + extra:
             name = f"lib{lib}.so"

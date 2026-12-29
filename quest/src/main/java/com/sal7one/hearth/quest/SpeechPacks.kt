@@ -6,8 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sal7one.common_jni.model.ModelIntegrity
 import com.sal7one.common_jni.speech.SpeechModelPackage
+import com.sal7one.common_jni.speech.SpeechOptions
 import com.sal7one.common_jni.speech.SpeechProfile
-import com.sal7one.hearth.core.models.GgufSpeechCatalog
+import com.sal7one.hearth.core.models.AndroidGgufSpeechCatalog
 import com.sal7one.hearth.core.models.GgufSpeechModel
 import java.io.File
 import java.io.InputStream
@@ -22,9 +23,18 @@ internal enum class HeadsetSpeech(val title: String, val profile: SpeechProfile?
     Vosk("Vosk Small", null, "Bundled · English drafts as you speak"),
     Small("Parakeet 110M", SpeechProfile.PARAKEET_110M, "Start here for a small English model."),
     Unified("Unified 0.6B", SpeechProfile.PARAKEET_UNIFIED_EN, "Larger English Parakeet model."),
-    Nano("Cohere Nano", SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8, "Cohere Transcribe 2 Nano · English input here.");
+    Nano("Cohere Nano", SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8, "English captions after each phrase. Runs locally."),
+    Nemotron("Nemotron 3.5", SpeechProfile.NEMOTRON_3_5_ASR_0_6B, "Live English drafts on the headset. No cloud or API key.");
 
-    val pack: GgufSpeechModel get() = checkNotNull(GgufSpeechCatalog.find(checkNotNull(profile).id))
+    val pack: GgufSpeechModel get() = checkNotNull(AndroidGgufSpeechCatalog.find(checkNotNull(profile).id))
+
+    // Nemotron owns its worker pool. SpeechRuntime rejects an explicit thread count for it.
+    val options: SpeechOptions get() = SpeechOptions(
+        sourceLanguage = "en",
+        numThreads = if (checkNotNull(profile).capabilities.configurableThreads) 4 else null,
+        maxUtteranceMs = 4_000,
+        silenceMs = 480,
+    )
 }
 
 /** The caller supplies bytes only. The model identity, size, digest and manifest come from Hearth. */

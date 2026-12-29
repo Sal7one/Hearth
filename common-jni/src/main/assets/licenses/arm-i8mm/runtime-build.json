@@ -1,0 +1,87 @@
+{
+  "abi": 2,
+  "architectures": [
+    "arm64-v8a"
+  ],
+  "ndk": "27.0.12077973",
+  "platform": "android-28",
+  "march": "armv8.2-a+dotprod+i8mm",
+  "repack": true,
+  "acceleration": "cpu",
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "file": "libhearth_transcribe_cpp_i8mm_q8.so",
+      "bytes": 3365912,
+      "sha256": "22e4997833dd9005dea183936c72ed3908bcf425f796d61ce36366d9d74d4956",
+      "dependencies": [
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 970,
+      "engine": "transcribe_cpp",
+      "sourceRepo": "https://github.com/handy-computer/transcribe.cpp.git",
+      "sourceRevision": "fcdf11ce393741db1bf7a84c9d3b6d74c6684866",
+      "compiler": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
+      "ggmlRevision": "2ca32666e16586ff4e8008b8c92f2e534b8e4f51",
+      "sources": {
+        "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
+        "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
+        "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
+        "common-jni/src/main/cpp/speech/expansion/exports.map": "850849574de21df725fa689350f9ac26e11577185fb1d98391d5cf20d15364ac",
+        "common-jni/src/main/cpp/speech/expansion/speaker_turns.h": "d687e90f0eec6ba64add6e5b5d8fc0090ef843cd20d3e0ac4ab351f24720b40c",
+        "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "32501dfccb6fc306a4f27e5b2d3731f5b8645729ed0e6d6e6286f8affcb58b97",
+        "common-jni/src/main/cpp/speech/expansion/versions.h": "5fec057047969cd2073583abb576510fc17119f0d4f657a0cb289a702933506a",
+        "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
+        "scripts/build-arm-dotprod.py": "125bd663f7574af9125fd1ccc6fc4916d01961f92582a508811cf01f4caf91bd",
+        "scripts/native_abis.py": "555995a8dfe38601a5b198fe95be9c4654f07a8a1d7e8071bdd050cc439b1652",
+        "scripts/speech/expansion/adapter.cmake": "72fb164b4b9bcf877373df7616fb6626d81b31ed89f79c286f600c7711424f67",
+        "scripts/speech/i8mm/cohere/build.py": "80ad655828658024db7565204579f94f60272f5d22e8c161d046dbf58d8a4e15",
+        "scripts/speech/i8mm/cohere/encoder-repack.h": "171c039244cef44beeae370efaa19184a9c2268f10e458541bb3d0ed1e354957",
+        "scripts/speech/transcribe-cpp.cmake": "1ecb085a2a8eb9b80a152935b56daa4d56f8afb7b03d60e2cb99816499b59547"
+      },
+      "sourceSetSha256": "141cf67d073b983f50858b46a321fe62bd738f0caea91ab3eb915720c731b777"
+    },
+    {
+      "abi": "arm64-v8a",
+      "file": "libhearth_nemotron_i8mm_q8.so",
+      "bytes": 2238424,
+      "sha256": "4fae030172e6191a7214f01419c76146b59775eebceca538b67d36dc047af46c",
+      "dependencies": [
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "minPageAlignment": 16384,
+      "dotProductInstructions": 894,
+      "engine": "nemotron",
+      "sourceRepo": "https://github.com/NVIDIA/NeMo-Speech.cpp.git",
+      "sourceRevision": "ffa38cb2408f1e832a36d46fef5e3e1e80d07e6c",
+      "compiler": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
+      "ggmlRevision": "c03b4e2bcece5134827881af90242086daf75be5",
+      "sources": {
+        "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
+        "common-jni/src/main/cpp/speech/backend_versions.h": "8fe03eb13fd17c5aff10e975aa955770fa669434854fda2ad2da4485d7733dec",
+        "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
+        "common-jni/src/main/cpp/speech/backends/exports.map": "546cdb327cca1d7b93e99fbb82304445637236c2a70ccf1e714b5e094289c4b5",
+        "common-jni/src/main/cpp/speech/backends/nemotron_backend.cpp": "072fbd0d138f387ee90a39c36949a0124f99a5b8e22898ecb13a7ce00cff8636",
+        "common-jni/src/main/cpp/speech/endpoint_budget.h": "08a23fa6da64c5d3aebf8afc92c9104a4ff53c67bd64b0a3f7e3cad6393f8201",
+        "common-jni/src/main/cpp/speech/source_language.h": "087e2ee1c3b43d6cbcd14a38349a16143856441bd1c3d2b215a5c748dbb79579",
+        "scripts/build-arm-dotprod.py": "125bd663f7574af9125fd1ccc6fc4916d01961f92582a508811cf01f4caf91bd",
+        "scripts/native_abis.py": "555995a8dfe38601a5b198fe95be9c4654f07a8a1d7e8071bdd050cc439b1652",
+        "scripts/speech/i8mm/nemo/build.py": "34e5757b92524a65e8b5f0056e0e65b8b401efa6932dc9a6bfc783009f449c56",
+        "scripts/speech/i8mm/nemo/hearth_i8mm.h": "8f75b5cafc78c097a339d103eb1a6dc60b30dc2d4fef47f8c8bbbbc683129f9a",
+        "scripts/speech/nemo-inject.cmake": "9b02fa9deb1ff24a7b32ef262ae9e198770b9a807123616d43069b021002c5bd"
+      },
+      "sourceSetSha256": "2d563adaa15d5b72fa0d5e0f56fdc1aaf59067ec4f7ac8df48934be2e6385010",
+      "sentencePieceRevision": "17d7580d6407802f85855d2cc9190634e2c95624"
+    }
+  ]
+}

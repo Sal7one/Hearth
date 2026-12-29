@@ -1,7 +1,11 @@
 # Installing Hearth on Android
 
-[Download Hearth 0.33.0 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0) ·
-[Build 129 release notes](releases/0.33.0.md)
+[Download Hearth 0.34.0 for Android](https://github.com/Sal7one/Hearth/releases/tag/v0.34.0) ·
+[Build 130 release notes](releases/0.34.0.md)
+
+**Updating from GitHub 0.33.0?** Install 0.34.0 over your current app.
+Both versions use the same QA signing certificate. Keep your existing
+installation to preserve your history, settings, keys and models.
 
 > **Coming from 0.30.6?** The new release requires a fresh install.
 > The old and new APKs use different signing certificates and the same
@@ -15,7 +19,7 @@ files and make sure you can retrieve your provider keys. A portable setup
 file saves a recipe for configuring the pipeline. It cannot restore the
 entire app. [Learn what a setup contains](setup-bundles-and-portable-workflows.md).
 If you decide to switch, remove the old app only after saving what you need,
-then install 0.33.0 and set up your models and keys again.
+then install 0.34.0 and set up your models and keys again.
 
 Choose **Play ARM64 APK** for most recent phones, including the Galaxy S25 Ultra and
 S22 Ultra. Choose the Play universal APK from **Assets** for a supported TV or if
@@ -26,7 +30,7 @@ Play enables model downloads and cloud or self-hosted providers. FOSS has no
 network permissions. TVs use cloud speech and translation with installed system
 voices, so FOSS cannot provide cloud speech or translation on a TV.
 
-These are release-optimized QA builds for sideloading, signed with a new
+These are release-optimized QA builds for sideloading, signed with a
 QA debug certificate. They require Android 9 or later. Device audio
 capture requires Android 10 or later.
 
@@ -35,9 +39,20 @@ capture requires Android 10 or later.
 Open the downloaded APK and follow Android's installation prompt. If prompted,
 allow the browser or file manager you are using to install unknown apps.
 
-For future releases with the same signing certificate and a higher build
-number, install the update over 0.33.0 to preserve local data. The GitHub QA
-builds share package `com.sal7one.transiber.qa`. Play and FOSS replace each other.
+The GitHub QA builds share package `com.sal7one.transiber.qa`. Play and FOSS
+replace each other. Choose the same edition to keep the same features.
+
+## Use faster local speech on ARM64
+
+In advanced speech settings, choose **Cohere Transcribe 2 (local)** with
+**Cohere Transcribe 2.0 Nano Q8**, or **Nemotron 3.5 (local)** with
+**Nemotron 3.5 ASR 0.6B**. Use CPU processing. Existing downloads of
+these models work with build 130.
+
+Hearth automatically uses the faster CPU instructions (I8MM) when the
+phone supports them and enough memory is available. Otherwise it uses
+the standard CPU engine. You can keep an existing Vulkan selection for
+Cohere. The separate **tstt (experimental)** model uses its own engine.
 
 ## Set up TinyASR on a phone
 
@@ -61,7 +76,7 @@ APK against the row for its exact filename using `sha256sum <file.apk>` on Linux
 `shasum -a 256 <file.apk>` on macOS or `Get-FileHash <file.apk> -Algorithm SHA256`
 in PowerShell.
 
-The 0.33.0 QA signing certificate SHA-256 is
+Versions 0.33.0 and 0.34.0 share the QA certificate with SHA-256 fingerprint
 `c05b62733c0efb7bc0d30808b571674f7f9d964be712a1350256f70e7621c91c`.
 The previous 0.30.6 release used
 `7a9256582e2627e5b715ef2648373e52d62c512127f40b2aff3ccbcc787d5792`.

@@ -1,0 +1,16 @@
+Hearth ARM64 CPU speech variants
+
+Hearth modified the encoder weight loaders to pack selected Q8 tensors for
+GGML's integer matrix multiplication kernels. The original model files stay
+unchanged. These builds contain no model weights.
+
+libhearth_transcribe_cpp_i8mm_q8.so uses transcribe.cpp and its bundled GGML
+and miniz code. See ../speech-expansion/transcribe.cpp/ for the MIT license
+and the component licenses and attributions.
+
+libhearth_nemotron_i8mm_q8.so uses NeMo-Speech.cpp, Copyright (c) 2026
+NVIDIA CORPORATION & AFFILIATES, under Apache-2.0. Its license, NOTICE and
+third-party attributions are in ../speech/nemo-speech/. GGML and SentencePiece
+notices are in ../speech/ggml/ and ../speech/sentencepiece/.
+
+The pinned source revisions and the exact file digests are in runtime-build.json.

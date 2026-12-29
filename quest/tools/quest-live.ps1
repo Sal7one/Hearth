@@ -31,7 +31,7 @@ if ($LASTEXITCODE -or $model -notmatch '^(Meta )?Quest 3S?$') { throw 'Expected 
 Write-Output "$model is authorized on this PC."
 if (!$Install) { return }
 
-$version = if ($Development) { '0.7.0-dev' } else { '0.6.0' }
+$version = if ($Development) { '0.7.0-dev' } else { '0.7.0' }
 $drop = Join-Path $PSScriptRoot "..\..\build\quest-$version"
 $name = "hearth-quest-$version-$Edition-debug.apk"
 $apk = Join-Path $drop $name

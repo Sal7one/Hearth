@@ -220,10 +220,20 @@ int run(int argc, char** argv) {
         threads, 3, 15000, 600, -45.f, "cpu", ""};
     const auto& backend = proof ? proofBackend(*proof) : loadBackend(id, "cpu");
     const auto start = ms(CLOCK_MONOTONIC);
-    SpeechNativeSession session(backend, proof ? whole : parsed->value);
+    // Benchmark-only control. The candidate uses normal production dispatch,
+    // and a fallback is never counted as an I8MM measurement.
+    const auto mode = std::getenv("HEARTH_I8MM_MODE");
+    if (mode && std::strcmp(mode, "control") && std::strcmp(mode, "require"))
+        throw std::runtime_error("Invalid HEARTH_I8MM_MODE");
+    const bool control = mode && !std::strcmp(mode, "control");
+    SpeechNativeSession session(backend, proof ? whole : parsed->value, !control);
     const auto load = ms(CLOCK_MONOTONIC) - start;
     std::fprintf(stderr, "backend=%s revision=%s execution=%s language=%s threads_requested=%d window_ms=%d\n",
         backend.id, backend.revision, session.executionInfo().c_str(), language.c_str(), threads, proof ? 0 : window);
+    const auto info = session.executionInfo();
+    if (mode && (control == (info.find("I8MM") != std::string::npos) ||
+                 (control && info.find("dot product") == std::string::npos)))
+        throw std::runtime_error("Expected CPU implementation unavailable");
     measure(ids, load, [&](const std::vector<float>& clip) { return decode(session, clip); });
     return 0;
 }

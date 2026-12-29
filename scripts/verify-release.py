@@ -4,6 +4,7 @@ from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, tempfile, zipfile
 from native_abis import ABIS, source_set_digest, verify_elf
 from apk_delivery import configured_identity, verify_delivery
+from speech.i8mm.stage import verify_pins as verify_i8mm
 if not __debug__:
     raise SystemExit("Verification requires Python assertions enabled; remove -O or PYTHONOPTIMIZE")
 
@@ -305,6 +306,9 @@ dotprod_pins = {'translation': record['llama_revision'], 'nemotron': pins['HEART
     'transcribepsy': pins['HEARTH_TRANSCRIBEPSY_REVISION'], 'transcribe_cpp': expansion_pin,
     'audar': modern_pins['audar_mtmd'], 'owsm': modern_pins['owsm']}
 assert {item['engine']: item['sourceRevision'] for item in dotprod['artifacts']} == dotprod_pins, 'ARMv8.2 engines use other sources than their baselines'
+i8mm_libs = verify_i8mm()
+for item in i8mm_libs.values():
+    assert item['sourceRevision'] == dotprod_pins[item['engine']], item['file']
 assert {(r['abi'], r['file']) for r in speech['artifacts']} == {(a, f) for a in ABIS for f in ('libhearth_qwen.so', 'libhearth_nemotron.so', 'libhearth_transcribepsy.so')}, 'Missing speech ABI'
 for artifact in speech['artifacts']:
     assert artifact['sourceSetSha256'] == source_set_digest(speech['adapterSources']), f"Speech {artifact['abi']} source snapshot is stale"
@@ -329,7 +333,7 @@ expected_libs.add('libhearth_tinyasr.so')
 # So is Whisper's ARMv8.2 build, which Gradle compiles beside libcommon_jni.
 arm64_only_libs = {
     *plugin_binaries,
-    'libhearth_whisper_dotprod.so', *dotprod_libs,
+    'libhearth_whisper_dotprod.so', *dotprod_libs, *i8mm_libs,
     'libhearth_chatterbox_jni.so', 'libhearth_chatterbox.so',
     'libhearth_magpie_jni.so', 'libhearth_magpie.so',
     'libhearth_moss_jni.so', 'libhearth_moss.so',
@@ -515,13 +519,17 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
                     assert exports == [expected_export], (file.name, exports)
             else:
                 assert not needed & {'libvulkan.so', 'libOpenCL.so'}, f'{name}: CPU load must not probe GPU drivers'
-            if file.name in dotprod_libs:
-                baseline = libroot/abi/file.name.replace('_dotprod', '')
+            if file.name in dotprod_libs or file.name in i8mm_libs:
+                baseline = libroot/abi/file.name.replace('_dotprod', '').replace('_i8mm_q8', '')
                 def exported(library):
                     symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', library], text=True)
                     return {line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)}
                 assert exported(file) == exported(baseline), f'{name}: exports differ from its baseline'
                 assert not needed & {'libcommon_jni.so', 'libonnxruntime.so'}, needed
+                if file.name in i8mm_libs:
+                    metadata = i8mm_libs[file.name]
+                    assert re.findall(r'\(SONAME\).*?\[(.*?)\]', dynamic) == [file.name]
+                    assert needed == set(metadata['dependencies']) and min(aligns) == metadata['minPageAlignment'], name
             if file.name == 'libhearth_whisper_dotprod.so':
                 symbols = subprocess.check_output([readelf, '--dyn-syms', '-W', file], text=True)
                 exports = [line.split()[-1] for line in symbols.splitlines() if re.search(r'\b(?:GLOBAL|WEAK)\s+DEFAULT\s+\d+\s+', line)]
@@ -534,7 +542,7 @@ for flavor, architecture in [(f, a) for f in ('play','foss') for a in delivery_a
         for item in phone_assets.iterdir():
             if item.is_file():
                 assert archive.read('assets/phone-setup/' + item.name) == item.read_bytes(), item.name
-        for family in ['speech', 'translation', 'whisper-vulkan', 'speech-expansion', 'speech-modern-cpu', 'ct2', 'arm-dotprod']:
+        for family in ['speech', 'translation', 'whisper-vulkan', 'speech-expansion', 'speech-modern-cpu', 'ct2', 'arm-dotprod', 'arm-i8mm']:
             name = f'assets/licenses/{family}/runtime-build.json'
             assert archive.read(name) == (root/'common-jni/src/main'/name).read_bytes(), name
             for notice in (root/'common-jni/src/main/assets/licenses'/family).rglob('*'):

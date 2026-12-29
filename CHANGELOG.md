@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 0.34.0 · build 130 and Quest 0.7.0 · build 9
+
+- Android and Quest automatically select packed ARM I8MM for verified Cohere Nano Q8 and Nemotron 3.5 Q8 CPU sessions on compatible devices. Existing models and CPU fallbacks remain available.
+- [Samsung app replays](docs/benchmarks/2026-12-29-production-i8mm/README.md) took 28% less time for Cohere and 27% less for Nemotron. Loading took longer. Nemotron made one additional error in 140 words.
+- [Quest](docs/releases/quest-0.7.0.md) adds local Nemotron 3.5 to both editions and shows the active CPU path. Headset performance is unmeasured.
+- [Android downloads and upgrade notes](docs/releases/0.34.0.md) cover in-place upgrades from 0.33.0 and the older 0.30.6 signing change.
+
 ## Android 0.33.0 · build 129 and Hearth Bench 2.2
 
 - **Fresh install required when moving from 0.30.6.** The QA signing certificate changed. [Read the installation guide](docs/installing-qa.md) before removing an existing copy. [Download 0.33.0](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0).

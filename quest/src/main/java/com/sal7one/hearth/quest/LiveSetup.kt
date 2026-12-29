@@ -39,7 +39,7 @@ internal enum class LivePreset(
     Clips("Short clips", "GPT Transcribe",
         "OpenAI receives short audio clips after speech or noise. Allow for a pause. Charges may apply.",
         SpeechProvider.OpenAI),
-    Nemotron("Nemotron", "Nemotron 3.5 ASR · 0.6B",
+    Nemotron("OpenRouter", "Nemotron 3.5 ASR · 0.6B",
         "OpenRouter and its provider receive short audio clips. This route waits for pauses. Charges may apply.",
         SpeechProvider.OpenRouter, SpeechProvider.OpenRouter.cloud.sttModels.first { it.startsWith("nvidia/nemotron-") }),
     System("Meta speech", "Horizon OS recognizer",
@@ -97,7 +97,11 @@ internal enum class LivePreset(
                 }
                 if (local) {
                     Action("Choose speech", Icons.Rounded.GraphicEq) { picking = true }
-                    Tag(if (headset.profile == null) preset.description else "Runs on the headset. Pause between phrases for captions.")
+                    Tag(when (headset) {
+                        HeadsetSpeech.Vosk -> preset.description
+                        HeadsetSpeech.Nemotron -> "English drafts appear as you speak. Translation follows each finished phrase. Audio stays on the headset."
+                        else -> "Runs on the headset. Pause between phrases for captions."
+                    })
                 } else Tag(preset.description)
                 if (!translation) Tag("Install a Live build with the bundled models.", Apricot)
                 else if (missing) Tag("Choose an installed speech model first.", Apricot)

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstring>
 #include <dlfcn.h>
+#include <fstream>
 #include <map>
 #include <limits>
 #include <set>
@@ -63,7 +64,9 @@ int intField(const JsonValue& j, const char* key, int lo, int hi) {
 SpeechConfig::SpeechConfig(const std::string& json) {
     JsonValue j; std::string error;
     if (!JsonUtils::parse(json, j, &error) || !j.isObject()) throw std::invalid_argument("Speech config: " + error);
-    if (!JsonUtils::validateObjectKeys(j, {"backend", "acceleration", "gpuCacheDirectory", "model", "frontend", "encoder", "decoder", "tokenizer", "language", "numThreads", "rightContext", "maxUtteranceMs", "silenceMs", "silenceThresholdDb"}, &error)) throw std::invalid_argument(error);
+    if (!JsonUtils::validateObjectKeys(j, {"backend", "acceleration", "allowI8mm", "gpuCacheDirectory", "model", "frontend", "encoder", "decoder", "tokenizer", "language", "numThreads", "rightContext", "maxUtteranceMs", "silenceMs", "silenceThresholdDb"}, &error)) throw std::invalid_argument(error);
+    if (const auto* option = j.find("allowI8mm"); option && !option->asBool(allowI8mm))
+        throw std::invalid_argument("Invalid speech field: allowI8mm");
     backend = stringField(j, "backend");
     acceleration = j.find("acceleration") ? stringField(j, "acceleration") : "cpu";
     backendSpec(backend, acceleration);
@@ -171,6 +174,55 @@ const HearthSpeechBackend* openBackend(const BackendSpec& spec, const std::strin
     error = std::string("Speech backend ABI/revision mismatch: ") + spec.id;
     return nullptr;
 }
+
+// Repacking needs private RAM. Require enough headroom for the model plus
+// 256 MiB of processing space. Retain the current loader if this is unknown.
+uint64_t availableRamKiB() {
+#if defined(HEARTH_TEST_I8MM_CAPABILITIES) && !defined(__ANDROID__)
+    return HEARTH_TEST_I8MM_CAPABILITIES;
+#else
+    std::ifstream input("/proc/meminfo");
+    std::string key;
+    while (input >> key) {
+        if (key == "MemAvailable:") {
+            uint64_t kib;
+            std::string unit;
+            return (input >> kib >> unit) && unit == "kB" ? kib : 0;
+        }
+        input.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    }
+    return 0;
+#endif
+}
+
+bool canPackQ8(const char* backend, const HearthSpeechConfig& config) {
+    if (!config.acceleration || std::string_view(config.acceleration) != "cpu" || !config.model ||
+        (config.encoder && *config.encoder) || (config.decoder && *config.decoder) ||
+        (config.conv_frontend && *config.conv_frontend) || (config.tokenizer && *config.tokenizer)) return false;
+    // Downloaders check the catalog digest. Imported models may use a custom
+    // manifest, and Quest renames the file. Size only filters likely candidates.
+    // The optimized plugins also reject incompatible layouts at model load.
+    const std::string_view id(backend);
+    const auto bytes = id == "cohere_v2" ? 527797280 : id == "nemotron_3_5" ? 741548352 : 0;
+    if (!bytes) return false;
+#if !defined(HEARTH_TEST_I8MM_CAPABILITIES) || defined(__ANDROID__)
+    if (!deviceRunsArmV82I8mm()) return false;
+#endif
+    struct stat info {};
+    return ::lstat(config.model, &info) == 0 && S_ISREG(info.st_mode) && info.st_size == bytes &&
+           availableRamKiB() >= (bytes + 1023u) / 1024u + 256u * 1024u;
+}
+
+const HearthSpeechBackend* packedQ8Backend(const char* id) {
+    static std::map<std::string, const HearthSpeechBackend*> loaded;
+    std::lock_guard<std::mutex> lock(backendGate);
+    if (auto it = loaded.find(id); it != loaded.end()) return it->second;
+    std::string error;
+    const auto* api = openBackend(backendSpec(id, "cpu"), "_i8mm_q8", error);
+    if (!api) LOG_W("Speech", "Using standard CPU build for %s: %s", id, error.c_str());
+    loaded.emplace(id, api);
+    return api;
+}
 }
 
 const HearthSpeechBackend& loadBackend(const std::string& id, const std::string& acceleration) {
@@ -183,11 +235,12 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
     // Avoid unloading ORT/GGML while their thread-local destructors still exist.
     static std::map<std::string, const HearthSpeechBackend*> loaded;
     std::lock_guard<std::mutex> lock(backendGate);
-    const auto key = id + ":" + acceleration;
+    const bool tryDotProduct = acceleration == "cpu" && dotProductCpu && spec.hasDotProductBuild();
+    const auto key = id + ":" + acceleration + (tryDotProduct ? ":dotprod" : "");
     if (auto it = loaded.find(key); it != loaded.end()) return *it->second;
     std::string error;
     const HearthSpeechBackend* api = nullptr;
-    if (acceleration == "cpu" && dotProductCpu && spec.hasDotProductBuild()) {
+    if (tryDotProduct) {
         api = openBackend(spec, "_dotprod", error);
         // Same pinned source, so losing it costs speed only. The user's choice of engine still holds.
         if (api) dotProductBuilds.insert(api);
@@ -198,26 +251,41 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
     loaded.emplace(key, api);
     return *api;
 }
-SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config)
-    : api_(api), dotProductBuild_(isDotProductBuild(api)) {
-    if (api_.id && std::string_view(api_.id) == "tstt") verifyTsttModel(config);
-    const int code = api_.create(&config, &instance_);
+SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config, bool allowI8mm)
+    : api_(&api), dotProductBuild_(isDotProductBuild(api)) {
+    if (api.id && std::string_view(api.id) == "tstt") verifyTsttModel(config);
+    // Only switch an automatically selected CPU build. Explicit Bench libraries,
+    // GPU paths and the portable build keep their original ABI and timing.
+    if (allowI8mm && dotProductBuild_ && canPackQ8(api.id, config)) {
+        if (const auto* fast = packedQ8Backend(api.id)) {
+            if (!fast->create(&config, &instance_) && instance_) {
+                api_ = fast;
+                packedQ8_ = true;
+                return;
+            }
+            if (instance_) fast->destroy(instance_);
+            instance_ = nullptr;
+            LOG_W("Speech", "Packed Q8 model initialization failed for %s, retrying standard CPU build", api.id);
+        }
+    }
+    const int code = api.create(&config, &instance_);
     if (code || !instance_) {
-        const std::string error = api_.last_error();
-        if (instance_) api_.destroy(instance_);
+        const std::string error = api.last_error();
+        if (instance_) api.destroy(instance_);
         instance_ = nullptr;
         throw std::runtime_error(error.empty() ? "Speech backend create returned no instance" : error);
     }
 }
-SpeechNativeSession::~SpeechNativeSession() { if (instance_) api_.destroy(instance_); }
+SpeechNativeSession::~SpeechNativeSession() { if (instance_) api_->destroy(instance_); }
 std::string SpeechNativeSession::executionInfo() const {
-    const char* info = api_.execution_info(instance_);
+    const char* info = api_->execution_info(instance_);
     if (!info || !*info || std::strlen(info) > 4096) throw std::runtime_error("Speech backend returned invalid execution information");
+    if (packedQ8_) return std::string(info) + " · ARM I8MM packed Q8";
     return dotProductBuild_ ? std::string(info) + " · ARMv8.2 dot product" : info;
 }
 void SpeechNativeSession::check(int code) {
     if (code) {
-        failure_ = api_.last_error();
+        failure_ = api_->last_error();
         if (failure_.empty()) failure_ = "Speech backend returned status " + std::to_string(code);
         throw std::runtime_error(failure_);
     }
@@ -238,7 +306,7 @@ std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t cou
         const auto value = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
         pcm_[i] = static_cast<float>((value ^ 0x8000) - 0x8000) / 32768.0f;
     }
-    check(api_.push(instance_, pcm_.data(), count));
+    check(api_->push(instance_, pcm_.data(), count));
     accepted_ += static_cast<int64_t>(count);
     return drain(true);
 }
@@ -246,24 +314,24 @@ std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t cou
 std::string SpeechNativeSession::push(const float* samples, size_t count, int64_t offset) {
     validatePush(samples, count, offset);
     if (!pcm::normalized(samples, count)) throw std::invalid_argument("Speech samples must be finite and normalized");
-    check(api_.push(instance_, samples, count));
+    check(api_->push(instance_, samples, count));
     accepted_ += static_cast<int64_t>(count);
     return drain();
 }
 std::string SpeechNativeSession::finish() {
     if (!failure_.empty()) throw std::runtime_error(failure_);
     if (finished_) throw std::logic_error("Speech input is already finished");
-    check(api_.finish(instance_)); finished_ = true; return drain();
+    check(api_->finish(instance_)); finished_ = true; return drain();
 }
 void SpeechNativeSession::reset() {
     // Reset is an explicit discontinuity and may recover a failed request.
-    check(api_.reset(instance_)); accepted_ = 0; ++utterance_; revision_ = 0; finished_ = false; failure_.clear(); lastPartialText_.clear(); lastPartialLanguage_.clear();
+    check(api_->reset(instance_)); accepted_ = 0; ++utterance_; revision_ = 0; finished_ = false; failure_.clear(); lastPartialText_.clear(); lastPartialLanguage_.clear();
 }
 std::string SpeechNativeSession::drain(bool omitEmpty) {
     JsonValue::Array events;
     for (int i = 0; i <= 64; ++i) {
         HearthSpeechResult result{}; result.size = sizeof(result); int available = 0;
-        check(api_.next(instance_, &result, &available));
+        check(api_->next(instance_, &result, &available));
         if (!available && omitEmpty && events.empty()) return {};
         if (!available) return JsonUtils::stringify(JsonValue::object({{"events", JsonValue::array(std::move(events))}, {"acceptedSamples", accepted_}}));
         if (i == 64 || result.size != sizeof(result) || !result.text || !result.language || result.audio_end_samples < 0 || result.audio_end_samples - accepted_ > 16000) {

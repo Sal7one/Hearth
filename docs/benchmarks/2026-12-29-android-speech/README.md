@@ -19,7 +19,10 @@ repacked Q8 encoder weights at load time to use the phone's ARM integer
 matrix instructions (I8MM). Each pair used exactly the same model file,
 four threads and seven English clips totaling 55.96 seconds. The order
 reversed on pass two. The optimized version finished sooner on both
-passes for both models. These builds run in the benchmark only.
+passes for both models. These ratios compare two standalone speech.cpp builds.
+Hearth adapted the packing technique to its own model files and CPU libraries.
+See the [production checks for Android and Quest](../2026-12-29-production-i8mm/README.md)
+for the comparison against Hearth’s existing CPU path.
 
 | Model | Stock decode | I8MM decode | Speed ratio | Word edits per pass | Stock → I8MM load |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -33,6 +36,15 @@ The stock Nemotron runs ended at Android thermal level 2. The runner
 waited for cooling before starting the next test. These short runs cover
 one CPU and do not establish sustained gains. [Runtime logs](speechcpp-runtime.txt)
 confirm 312 packed Cohere tensors and 288 for Nemotron.
+
+### What to test next
+
+- **TranscribePsy 250M.** [Earlier Samsung results](../2026-12-26-samsung-speech.md)
+  measured 6.04 s with dot product and 2.81 s with experimental I8MM repacking
+  in Bench. Repeat the comparison through Hearth’s loader before recommending it.
+- **Cohere Nano Q4.** Android’s Balanced translation preset uses Q4. The Q8
+  optimization skips it. Test Q4 separately with the same checkpoint on both
+  sides and report word errors, load time, decode time and peak memory.
 
 ## 100 unseen English clips
 

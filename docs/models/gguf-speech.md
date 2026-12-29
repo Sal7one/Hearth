@@ -5,9 +5,12 @@ of these three on both test devices. Choose **Cohere Nano Q8** for Spanish or
 Chinese speech on a phone or computer. Try **Parakeet Unified English** when
 you can spare more memory and want to compare difficult English phrases.
 
-These options are in [Android 0.33.0](../installing-qa.md) and source builds
-for desktop and Quest. The Desktop 1.1.0 installers and Quest 0.6.0
-prerelease predate this selection.
+These options are in [Android 0.34.0](../installing-qa.md), [Quest 0.7.0](../../quest/README.md)
+and desktop source builds. The Desktop 1.1.0 installers predate this selection.
+Android and Quest automatically try faster ARM matrix instructions for the
+official **Cohere Nano Q8** and **Nemotron 3.5 Q8** models on compatible CPUs.
+Opening the models can take longer, and individual words can change.
+[See measured startup, speed and word errors](../benchmarks/2026-12-29-production-i8mm/README.md).
 [Build for Android](../../README.md#build) · [Build for desktop](../desktop.md#build-and-run) ·
 [Build for Quest](../../quest/README.md#build-and-verify)
 
@@ -88,7 +91,8 @@ to include the Vulkan plugin alongside the CPU version.
 ### Quest 3 and 3S
 
 1. Open **Listen → Presets → On headset → Choose speech**. Pick
-   **Parakeet 110M**, **Unified 0.6B** or **Cohere Nano**.
+   **Parakeet 110M**, **Unified 0.6B**, **Cohere Nano** or
+   [**Nemotron 3.5**](../../quest/README.md#live-presets).
 2. In the connected edition, choose **Download**. Both editions also offer
    **Import GGUF**. For offline use, copy the [original GGUF](#verified-files)
    to the headset and select it in the file picker. The [USB import instructions](../../quest/README.md#live-presets)

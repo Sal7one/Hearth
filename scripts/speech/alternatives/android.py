@@ -17,6 +17,10 @@ RUNNERS = {
     "hearth-110": ("hearthbench", "parakeet-tdt_ctc-110m-Q8_0.gguf", "parakeet"),
     "hearth-nano": ("hearthbench", "cohere-transcribe-2.0-nano-Q8_0.gguf", "cohere_v2"),
     "hearth-nemo": ("hearthbench", "nemotron.gguf", "nemotron_3_5"),
+    "control-nano": ("hearthbench", "cohere-transcribe-2.0-nano-Q8_0.gguf", "cohere_v2"),
+    "auto-nano": ("hearthbench", "cohere-transcribe-2.0-nano-Q8_0.gguf", "cohere_v2"),
+    "control-nemo": ("hearthbench", "nemotron.gguf", "nemotron_3_5"),
+    "auto-nemo": ("hearthbench", "nemotron.gguf", "nemotron_3_5"),
     "tstt-110": ("hearthbench", "accurate.q8.tstt", "tstt"),
     "tstt-small": ("hearthbench", "tiny.q8.tstt", "tstt"),
     "tstt-nano": ("hearthbench", "cohere_nano.q8.tstt", "tstt"),
@@ -40,6 +44,14 @@ RUNNERS = {
     "giga-ctc-dot": ("gigabench-dotprod", "gigaam-v3-e2e-ctc-Q8_0.gguf", ""),
     "giga-rnnt-dot": ("gigabench-dotprod", "gigaam-v3-e2e-rnnt-Q8_0.gguf", ""),
 }
+
+
+def paired_library(engine):
+    if not engine.startswith(("auto-", "control-")):
+        return None
+    lib = "transcribe_cpp" if engine.endswith("-nano") else "nemotron"
+    suffix = "i8mm_q8" if engine.startswith("auto-") else "dotprod"
+    return f"libhearth_{lib}_{suffix}.so"
 
 
 def parse_tsv(output, keys):
@@ -97,6 +109,7 @@ def main():
             parser.error("I8MM benchmark requires I8MM, dot product and FP16 on all CPUs")
     models = sorted({RUNNERS[key][1] for key in args.engines})
     files = models + sorted({RUNNERS[key][0] for key in args.engines})
+    files += sorted({lib for key in args.engines if (lib := paired_library(key))})
     with args.manifest.open(encoding="utf-8-sig", newline="") as stream:
         expected = {"wavs/" + row["id"] + ".wav": row["sha256"].lower()
                     for row in csv.DictReader(stream, delimiter="\t")}
@@ -126,6 +139,10 @@ def main():
             command = " ".join(x for x in [f"./{exe}", backend, model, str(args.threads),
                                              "order.tsv", *extra] if x)
             env = f"cd {args.dir} && export LD_LIBRARY_PATH=. HEARTH_WINDOW_MS={args.window} && "
+            library = paired_library(engine)
+            if library:
+                mode = "control" if engine.startswith("control-") else "require"
+                env += f"export HEARTH_I8MM_MODE={mode} && "
             trace = args.out / f"{name}-{run}"
             print(f"Pass {run} {name} {start}", flush=True)
             with trace.with_suffix(".tsv").open("wb") as stdout, trace.with_suffix(".log").open("wb") as stderr:
@@ -159,6 +176,10 @@ def main():
                     row.update(platform=platform, engine=name, language=language, run=run,
                                model_sha256=hashes[model], executable_sha256=hashes[exe],
                                start=start, stop=stop)
+                    if library:
+                        row["library_sha256"] = hashes[library]
+                        row["protocol"] = (f"hearth-{backend}-cpu-{language}-t{args.threads}-w{args.window}"
+                                           "-frames100-pause600-rc3-warm")
                     if engine.startswith("speechcpp-"):
                         mode = "cohere-verbatim-whole" if engine.endswith("-nano") else "nemotron-100ms-chunk320"
                         row["protocol"] = f"speechcpp-cpu-{mode}-hint-{language}-t{args.threads}-warm"

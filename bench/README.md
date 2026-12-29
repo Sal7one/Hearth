@@ -47,8 +47,19 @@ describes how to test other runtimes on the same phone and measure live subtitle
 | Mode | What runs |
 | --- | --- |
 | Quick | Standard and one CPU alternative when available. tstt, Parakeet, TinyASR and ONNX engines compare four threads with two. Vosk has one configuration. |
-| CPU | All supported CPU builds and thread counts for the engine. |
+| CPU | All CPU builds and thread counts in the Bench plan for the engine. |
 | Full | The CPU sweep plus experimental Vulkan or OpenCL where available. Driver failures can interrupt a test. |
+
+### Check what Hearth actually runs
+
+The separate Bench APK [opens each speech library explicitly](src/main/cpp/bench_jni.cpp).
+Its `_i8mm_repack` experiment and Quick comparisons skip Hearth’s automatic
+CPU selection. To check that selection, run **Hearth’s built-in local benchmark**
+on CPU with Cohere Nano Q8 (GGUF) or Nemotron 3.5 Q8. Look for
+`ARM I8MM packed Q8` under [Runtime evidence](../app/src/main/java/com/sal7one/transiber/benchmark/BenchmarkResultsTable.kt).
+`ARMv8.2 dot product` indicates a fallback. See the
+[Android and Quest production checks](../docs/benchmarks/2026-12-29-production-i8mm/README.md)
+for the paired test with automatic selection enabled and disabled.
 
 ## Engine coverage
 

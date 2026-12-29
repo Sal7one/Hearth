@@ -2,7 +2,7 @@ package com.sal7one.transiber.models
 
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.speech.TsttCatalog
-import com.sal7one.hearth.core.models.GgufSpeechCatalog
+import com.sal7one.hearth.core.models.AndroidGgufSpeechCatalog
 
 /** Exact publisher artifacts understood by the on-phone installer. No extension-based guessing. */
 internal data class SpeechDownload(
@@ -22,7 +22,7 @@ internal data class SpeechDownload(
 internal object SpeechDownloads {
     private const val sherpa = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
     private fun gguf(profile: SpeechProfile): SpeechDownload {
-        val model = checkNotNull(GgufSpeechCatalog.find(profile.id))
+        val model = checkNotNull(AndroidGgufSpeechCatalog.find(profile.id))
         return SpeechDownload(profile, model.url, model.bytes, model.sha256, null, mapOf("model" to model.filename))
     }
 
@@ -127,10 +127,7 @@ internal object SpeechDownloads {
             "https://huggingface.co/qvac/TranscribePsy-250M-EU-sub-gguf/resolve/92460e0a8e7dc20f2fb126198bdd9eebb9ba2dc7/transcribepsy-250m-eu-sub.gguf", 304879584,
             "a93ef324d38e410b5e49389db95d06364eddbb890b74a69f311e482d2fda6f4b", null,
             mapOf("model" to "transcribepsy-250m-eu-sub.gguf")),
-        SpeechDownload(SpeechProfile.NEMOTRON_3_5_ASR_0_6B,
-            "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf", 741548352,
-            "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae", null,
-            mapOf("model" to "nemotron-3.5-asr-streaming-0.6b.q8_0.gguf")),
+        gguf(SpeechProfile.NEMOTRON_3_5_ASR_0_6B),
     ) + TsttCatalog.models.map { model ->
         SpeechDownload(model.profile, model.url, model.bytes, model.sha256, null, mapOf("model" to model.filename))
     }

@@ -15,8 +15,8 @@ android {
         applicationId = "com.sal7one.hearth.quest"
         minSdk = 34
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.7.0-dev"
+        versionCode = 9
+        versionName = "0.7.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "services"
@@ -34,13 +34,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging.resources.excludes += setOf("META-INF/LICENSE", "/META-INF/{AL2.0,LGPL2.1}")
-    // Keep Vosk, CT2 and the CPU adapters for Parakeet + Cohere Transcribe 2.
+    // Keep the CPU fallback chain for both Q8 adapters, including on headsets without I8MM.
     packaging.jniLibs.keepDebugSymbols += setOf(
         "**/libhearth_parakeet.so", "**/libhearth_transcribe_cpp.so", "**/libhearth_transcribe_cpp_dotprod.so",
+        "**/libhearth_transcribe_cpp_i8mm_q8.so", "**/libhearth_nemotron.so",
+        "**/libhearth_nemotron_dotprod.so", "**/libhearth_nemotron_i8mm_q8.so",
     )
     packaging.jniLibs.excludes += setOf(
         "**/libhearth_tinyasr*.so", "**/libhearth_tstt.so",
-        "**/libhearth_audar*.so", "**/libhearth_nemotron*.so", "**/libhearth_owsm*.so",
+        "**/libhearth_audar*.so", "**/libhearth_owsm*.so",
         "**/libhearth_qwen*.so", "**/libhearth_transcribepsy*.so", "**/libhearth_whisper*.so",
         "**/libhearth_*_vulkan.so", "**/libhearth_*_opencl.so", "**/libtransiber_translation*.so",
     )

@@ -5,20 +5,20 @@ The globe switches to Mandarin Chinese with simplified text and pinyin,
 Russian or Arabic. English is the prompt language. The headset remembers
 your choice.
 
-[Live presets on main](#live-presets) · [Native setup previews](../docs/screenshots/README.md#hearth-quest) · [Build both editions](#build-and-verify)
+[Live presets](#live-presets) · [Native setup previews](../docs/screenshots/README.md#hearth-quest) · [Build both editions](#build-and-verify)
 
 ## Download for Quest 3 and 3S
 
-The [0.6.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.6.0) includes
+The [0.7.0 prerelease](https://github.com/Sal7one/Hearth/releases/tag/quest-v0.7.0) includes
 two debug-signed APKs for sideloading. Both bundle Vosk and SMaLL-100,
 start offline and await headset testing.
 
 | Edition | Download |
 | --- | --- |
-| **Hearth Quest +** · local and optional cloud services | [Quest + APK · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-connected-debug.apk) |
-| **Hearth Quest Offline** · no internet permission | [Offline APK · 569 MB](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/hearth-quest-0.6.0-offline-debug.apk) |
+| **Hearth Quest +** · local and optional cloud services | [Quest + APK](https://github.com/Sal7one/Hearth/releases/download/quest-v0.7.0/hearth-quest-0.7.0-connected-debug.apk) |
+| **Hearth Quest Offline** · no internet permission | [Offline APK](https://github.com/Sal7one/Hearth/releases/download/quest-v0.7.0/hearth-quest-0.7.0-offline-debug.apk) |
 
-[USB setup and installation](#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/SHA256SUMS) · [Model notices](https://github.com/Sal7one/Hearth/releases/download/quest-v0.6.0/MODEL-NOTICES.txt)
+[USB setup and installation](#usb-testing-on-windows) · [SHA-256 checksums](https://github.com/Sal7one/Hearth/releases/download/quest-v0.7.0/SHA256SUMS) · [Model notices](https://github.com/Sal7one/Hearth/releases/download/quest-v0.7.0/MODEL-NOTICES.txt)
 
 The [interactive café simulator](showcase/README.md) runs in a browser.
 Its 3D café, family, scan sweep, day and night lighting and narrated tour
@@ -69,8 +69,7 @@ stand-in. Comfort, frame rate and heat still need headset testing.
 
 ## Live presets
 
-The **0.7.0-dev** source build adds **Listen → Presets** and **Settings → Live setup**.
-The published 0.6.0 APKs use the individual controls described [below](#live-english-to-spanish).
+Open **Listen → Presets** or **Settings → Live setup**.
 
 ![Live setup in the native Quest app with Spanish selected](../docs/screenshots/quest/preset-headset.png)
 
@@ -90,31 +89,41 @@ before capturing local speech. No PC is required.
 | Preset | Speech model | What you need |
 | --- | --- | --- |
 | On headset | Vosk Small US English 0.15 | Nothing else. Both models are bundled in Live builds. |
-| On headset → Choose speech | Parakeet 110M, Parakeet Unified English or Cohere Nano Q8 | One [verified GGUF file](../docs/models/gguf-speech.md#verified-files). Both editions accept imports. Quest + also offers a download. |
+| On headset → Choose speech | Parakeet 110M, Parakeet Unified English or Cohere Nano Q8 | One [verified GGUF file](../docs/models/gguf-speech.md#verified-files). Choose Cohere Nano (528 MB) for captions after each phrase. |
+| On headset → Choose speech → Nemotron 3.5 | [NVIDIA Nemotron 3.5 ASR 0.6B Q8](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf) | One GGUF file (742 MB) for English drafts as you speak. No API key. |
 | Live stream · Quest + | [Scribe v3 Live](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) | An [ElevenLabs key](https://elevenlabs.io/docs/overview/administration/workspaces/api-keys) with speech-to-text access. Streams microphone audio including silence. |
 | Short clips · Quest + | [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) | An [OpenAI API key](https://platform.openai.com/api-keys). Sends short audio segments. |
-| Nemotron · Quest + | [Nemotron 3.5 ASR 0.6B](https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b-20260813) | An [OpenRouter key](https://openrouter.ai/settings/keys). Hearth sends clips through OpenRouter to its provider. |
+| OpenRouter · Quest + | [Nemotron 3.5 ASR 0.6B](https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b-20260813) | An [OpenRouter key](https://openrouter.ai/settings/keys). Hearth sends clips through OpenRouter to its provider. |
 | Meta speech | Horizon OS speech recognizer | A supported headset with on-device English recognition. |
 
 For local English speech, open **Listen → Presets → On headset → Choose speech**.
-Try **Parakeet 110M** first. Choose **Download** in Quest + or **Import GGUF**
-in either edition, then **Use model → Apply preset → Start live**. These
-models produce a finished line after a pause or at the end of a speech
-window. Switch back to **Vosk Small** to see drafts while someone speaks.
-Changing speech models keeps the subtitle language separate.
+Choose **Download** in Quest + or **Import GGUF** in either edition, then
+**Use model → Apply preset → Start live**. Parakeet and Cohere show a line
+after a pause or at the end of a speech window. Vosk and Nemotron can show
+English drafts first. Translation starts when a line is final. Changing
+speech models keeps the subtitle language separate.
 
-For a headset without a file picker, copy the [original GGUF file](../docs/models/gguf-speech.md#verified-files)
-over USB after opening the app once. Keep its original name. For Quest +
-use `com.sal7one.hearth.quest.connected` in the destination path.
+On supported ARM64 CPUs with enough free memory, Hearth automatically tries
+I8MM for the verified Q8 versions of Cohere Nano and Nemotron 3.5. Look for
+**I8MM Q8** when the microphone starts. If that path is unavailable, Hearth
+tries the dot product build on compatible CPUs and keeps the baseline CPU
+build as a fallback. This happens locally in both editions.
+
+For a headset without a file picker, open the app once, then copy your chosen
+GGUF over USB. Keep the original filename. Run the command for your model.
+For Quest + use `com.sal7one.hearth.quest.connected` in the destination path.
 
 ```powershell
-adb push parakeet-tdt_ctc-110m-Q8_0.gguf /sdcard/Android/data/com.sal7one.hearth.quest/files/
+adb push nemotron-3.5-asr-streaming-0.6b.q8_0.gguf /sdcard/Android/data/com.sal7one.hearth.quest/files/
+adb push cohere-transcribe-2.0-nano-Q8_0.gguf /sdcard/Android/data/com.sal7one.hearth.quest/files/
 ```
 
 Choose the matching model and **Import GGUF**. Hearth verifies the size
-and SHA-256 before activating the local copy. No provider key is required.
+and SHA-256 before activating the local copy. Allow space for both copies
+during import. Once installed, you can remove the file you copied over USB.
+No provider key is required.
 The [phone and PC comparison](../docs/benchmarks/2026-12-28-hex/) covers
-the same weights. Headset performance still needs a Quest run.
+Parakeet and Cohere. Headset performance still needs a Quest run.
 
 Enter a key only in the matching provider’s masked field. Use a dedicated key
 with a low spending limit where available. Setup checks the format locally.
@@ -134,7 +143,7 @@ streaming are still future work. The built-in lessons work without a key.
 ## Live English to Spanish
 
 1. [Download](#download-for-quest-3-and-3s) and [install](#usb-testing-on-windows)
-   either edition. **Hearth Quest +** includes all five speech choices.
+   either edition. **Hearth Quest +** also includes the cloud speech providers.
 2. With your partner's agreement, open **Listen**, select **Spanish**,
    **Hearth · Vosk**, **SMaLL-100** and **Face follow**. For hands-free
    use, enable **Head aim** once. Aim the dot at the middle of the panel,
@@ -174,6 +183,7 @@ No face recognition, speaker isolation or body tracking is implied.
 | Speech in Listen | What happens |
 | --- | --- |
 | Hearth · Vosk | Continuous 16 kHz audio through Hearth's Android recorder and local English model. Uses neither a PC nor the OS speech service. |
+| On headset · optional models | Install Parakeet, Cohere Nano Q8 or Nemotron 3.5 Q8 under **Presets → On headset → Choose speech** for local English speech. |
 | Meta | Optional [English on-device recognition](https://developers.meta.com/vr/documentation/android-apps/speech-recognition/) on supported Horizon OS v210+ headsets. Automatically rearms between requests, so gaps are possible. |
 | OpenAI | In Quest +, select [OpenAI transcription](https://developers.openai.com/api/docs/guides/speech-to-text) and enter an OpenAI API key. Uses `gpt-transcribe`. |
 | OpenRouter | In Quest +, enter the separate [OpenRouter transcription](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) key. Choose Whisper Turbo, Whisper 1 or type another supported speech model ID. |
@@ -241,8 +251,12 @@ Run the command for your edition, then open Hearth Quest from **Unknown Sources*
 
 | Edition | Install command |
 | --- | --- |
-| Quest + | `adb install -r hearth-quest-0.6.0-connected-debug.apk` |
-| Offline | `adb install -r hearth-quest-0.6.0-offline-debug.apk` |
+| Quest + | `adb install -r hearth-quest-0.7.0-connected-debug.apk` |
+| Offline | `adb install -r hearth-quest-0.7.0-offline-debug.apk` |
+
+To keep your progress when updating from 0.6.0, use the same edition
+and leave the old app installed. If Android reports a signing mismatch,
+check that both builds came from the same source before trying again.
 
 If you have the source checkout, you can also use the Windows helper.
 From the Hearth root, the first command checks ADB and the authorized
@@ -255,7 +269,7 @@ app data, and leaves camera and microphone consent to the wearer.
 .\quest\tools\quest-live.ps1 -Install -Edition connected
 ```
 
-The helper expects the prepared APK and SHA256SUMS in `build/quest-0.6.0`.
+The helper expects the prepared APK and SHA256SUMS in `build/quest-0.7.0`.
 For a prepared development build, put the two `hearth-quest-0.7.0-dev-<edition>-debug.apk`
 files and their `SHA256SUMS` in `build/quest-0.7.0-dev` and pass `-Development`
 alongside `-Install`. The helper checks the selected file before installing it.
@@ -397,6 +411,12 @@ python -B quest/plugins/anki/package.py
 ```
 
 APKs are under `quest/build/outputs/apk/{offline,connected}/debug/`.
+To exercise the actual model importer during host tests, set
+`HEARTH_NEMOTRON_GGUF` to the NVIDIA file and `HEARTH_GGUF_SPEECH_MODELS`
+to a directory containing the three Parakeet and Cohere files named above.
+Use absolute paths. These optional tests check installation, integrity and
+removal. They do not run inference.
+
 Set `HEARTH_QUEST_PREVIEWS` to an absolute directory and rerun the host UI
 tests with `--rerun` on the test task to capture actual Compose panels.
 The tests use fake room controls and HTTP responses. The app uses
@@ -426,6 +446,9 @@ network adapter. The file importer is independent of both.
   Spanish placement with the network off. Check silence, interruptions,
   standby, removal, permission loss and severe heat. Time speech end to
   visible caption. Test cloud routes only with permission to submit audio.
+- Repeat with **Cohere Nano** and **Nemotron 3.5**. Record the CPU path
+  shown at startup, verify English drafts with Nemotron and check that
+  only final lines produce translations. Stop and switch back to Vosk.
 - Load an existing space, cancel a rescan, deny scene permission and
   complete a fresh scan. Compare the floor outline and heading with the
   real room. Check a doorway crossing and return to a saved surface.

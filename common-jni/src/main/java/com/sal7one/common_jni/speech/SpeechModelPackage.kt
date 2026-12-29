@@ -1,6 +1,7 @@
 package com.sal7one.common_jni.speech
 
 import com.sal7one.common_jni.model.ModelIntegrity
+import com.sal7one.hearth.core.models.AndroidGgufSpeechCatalog
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
 import org.json.JSONObject
@@ -14,10 +15,20 @@ class SpeechModelPackage private constructor(
     val sizeBytes: Long,
     val manifestSha256: String,
     internal val roles: Map<String, String>,
+    internal val allowI8mm: Boolean,
 ) {
     internal fun path(role: String): String = roles[role]?.let { File(root, it).absolutePath }.orEmpty()
     companion object {
         const val MANIFEST = "hearth-speech.json"
+        // Custom Nemotron exports remain valid, but only verified publisher Q8 weights
+        // may opt into the packed kernel. The manifest and filenames cannot opt in.
+        internal fun isPackedQ8(profile: SpeechProfile, bytes: Long, sha256: String): Boolean {
+            if (profile != SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8 &&
+                profile != SpeechProfile.NEMOTRON_3_5_ASR_0_6B) return false
+            val pin = AndroidGgufSpeechCatalog.find(profile.id) ?: return false
+            return bytes == pin.bytes && sha256 == pin.sha256
+        }
+
         /** IO operation. Does not download, unzip, or mutate the model directory. */
         fun verify(root: File): SpeechModelPackage {
             require(root.isDirectory && !Files.isSymbolicLink(root.toPath())) { "Speech package must be a real directory: $root" }
@@ -47,6 +58,7 @@ class SpeechModelPackage private constructor(
             val tinyPack = TinyAsrCatalog.find(profile.id)
             val pins = tinyPack?.let { mapOf(it.model.filename to it.model, TinyAsrCatalog.vad.filename to TinyAsrCatalog.vad) }
             var total = 0L
+            var allowI8mm = false
             for (i in 0 until files.length()) {
                 val entry = files.getJSONObject(i)
                 val path = safeRelative(entry.getString("path"))
@@ -80,7 +92,10 @@ class SpeechModelPackage private constructor(
                     require(!Files.isSymbolicLink(component)) { "Symbolic link in speech package: $path" }
                 }
                 require(file.isFile && file.length() == bytes) { "Speech asset missing or wrong size: $path" }
-                ModelIntegrity.inspect(file, sha)
+                val inspected = ModelIntegrity.inspect(file, sha)
+                if (path == roles["model"]) {
+                    allowI8mm = isPackedQ8(profile, inspected.sizeBytes, inspected.digest.hex)
+                }
             }
             val actual = linkedSetOf<String>()
             var visited = 0
@@ -126,7 +141,7 @@ class SpeechModelPackage private constructor(
                 File(root, roles.getValue(role)).inputStream().use { require(it.read(magic) == 4 && magic.contentEquals("GGUF".toByteArray())) { "${profile.id} requires a GGUF $role" } }
                 }
             }
-            return SpeechModelPackage(root.absoluteFile, profile, total, manifestInspection.digest.hex, roles)
+            return SpeechModelPackage(root.absoluteFile, profile, total, manifestInspection.digest.hex, roles, allowI8mm)
         }
         private fun safeRelative(path: String): String {
             require(path.isNotBlank() && path.length <= 1024 && !path.startsWith('/') && '\\' !in path && '\u0000' !in path && ':' !in path) { "Invalid relative speech asset path: $path" }

@@ -14,6 +14,8 @@ inline constexpr unsigned long kCrc32 = 1ul << 7;
 inline constexpr unsigned long kAtomics = 1ul << 8;
 inline constexpr unsigned long kRoundingDoubleMultiply = 1ul << 12;
 inline constexpr unsigned long kDotProduct = 1ul << 20;
+// AT_HWCAP2, not AT_HWCAP. The same bit in AT_HWCAP denotes something else.
+inline constexpr unsigned long kHwcap2I8mm = 1ul << 13;
 }
 
 // Everything the compiler may emit for -march=armv8.2-a+dotprod. Checking
@@ -24,6 +26,18 @@ inline constexpr unsigned long kArmV82DotProduct =
 
 inline constexpr bool runsArmV82DotProduct(unsigned long hwcap) {
     return (hwcap & kArmV82DotProduct) == kArmV82DotProduct;
+}
+
+inline constexpr bool runsArmV82I8mm(unsigned long hwcap, unsigned long hwcap2) {
+    return runsArmV82DotProduct(hwcap) && (hwcap2 & arm_hwcap::kHwcap2I8mm);
+}
+
+inline bool deviceRunsArmV82I8mm() {
+#if defined(__linux__) && defined(__aarch64__)
+    return runsArmV82I8mm(getauxval(AT_HWCAP), getauxval(AT_HWCAP2));
+#else
+    return false;
+#endif
 }
 
 inline bool deviceRunsArmV82DotProduct() {

@@ -84,6 +84,7 @@ class SpeechRuntime internal constructor(private val driver: () -> SpeechDriver)
                 native = driver()
                 val c = JSONObject().put("backend", model.profile.backend.id).put("acceleration", options.acceleration.id)
                     .put("gpuCacheDirectory", gpuCache)
+                    .put("allowI8mm", options.acceleration == SpeechAcceleration.CPU && model.allowI8mm)
                 listOf("model", "frontend", "encoder", "decoder", "tokenizer").forEach { c.put(it, model.path(it)) }
                 c.put("language", if (model.profile.backend == SpeechBackend.NEMOTRON_3_5) SpeechLanguage.nemoLocale(options.sourceLanguage) else model.profile.runtimeSourceLanguage(options.sourceLanguage))
                     .put("numThreads", options.numThreads ?: 4).put("rightContext", options.rightContext)

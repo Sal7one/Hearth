@@ -78,11 +78,47 @@ QA uses `com.sal7one.transiber.qa` and installs alongside the base-ID Release
 app. Keep the existing QA signing key for updates; never advise uninstalling as
 a routine fix because that removes app-private history, keys and models.
 
+## Production speech dispatch checks
+
+Android 0.34.0 (build 130) and Quest share the ARM64 CPU libraries for
+Cohere Transcribe 2.0 Nano Q8 and Nemotron 3.5 ASR 0.6B Q8. Check both
+the files in the APKs and the engine selected when a model opens.
+
+1. Run the speech host suite above. Check that unsupported CPUs, low
+   memory and failed initialization keep the standard CPU path. Explicit
+   GPU choices and other models must keep their existing engines.
+2. Run `python3 scripts/verify-release.py` on the full Android QA builds.
+   It checks both `_i8mm_q8.so` libraries in ARM64 and universal APKs,
+   their build records, native dependencies, exports, alignment and
+   notices. For Quest, run the [APK checks](../scripts/speech/i8mm/PACKAGING.md)
+   on both Offline and Connected. Keep both the dot-product and portable
+   CPU fallbacks in each ARM64 package.
+3. On an authorized ARM64 device with I8MM, replay the same audio through
+   production Kotlin and JNI with automatic selection and with I8MM disabled.
+   Use Python 3.11+ and a new output directory. Set `SERIAL` to the device
+   ID and `COHERE_GGUF` and `NEMOTRON_GGUF` to the pinned model paths.
+   The test APK keeps its files separate from the user's Hearth app.
+
+```sh
+./gradlew -PhearthAbis=arm64-v8a :common-jni:assembleDebugAndroidTest
+adb -s "$SERIAL" install -r -t common-jni/build/outputs/apk/androidTest/debug/common-jni-debug-androidTest.apk
+python3 scripts/speech/hex-compare/fixtures.py --hearth-only
+python3 scripts/speech/i8mm/android_smoke.py --serial "$SERIAL" \
+  --cohere "$COHERE_GGUF" --nemo "$NEMOTRON_GGUF" --out build/i8mm/qa-130
+```
+
+Check that the automatic sessions report `ARM I8MM packed Q8` and the
+controls stay on the standard CPU path. Review both summary files for
+timing, word errors and changed transcripts. On an ARM64 device without
+I8MM, add `--expect-fallback` and choose a separate output directory.
+Report these as English replay measurements with 12-second windows.
+Live caption delay and headset performance require separate measurements.
+
 ## Android 0.33.0 signing change
 
-**Hearth 0.33.0 (build 129) requires a fresh install for users of the
-0.30.6 GitHub APKs.** The Windows build uses a different QA certificate
-with the same package ID. Android cannot install it over 0.30.6 or keep
+**The 0.30.6 GitHub APKs require a fresh install to move to 0.33.0 or
+0.34.0.** The QA certificate changed with 0.33.0 while the package ID
+stayed the same. Android cannot install either build over 0.30.6 or keep
 both versions in the same user profile.
 
 Keep 0.30.6 installed if its local data matters. Removing it deletes private
@@ -93,10 +129,10 @@ does not preserve all private data. Never put keys in Git or release assets.
 
 ## Verifying updates after 0.33.0
 
-For builds above version code 129, use a clean checkout and the certificate
-that signed 0.33.0. Keep the signing file securely backed up outside the
-repository. The two ARM64 APKs from 0.33.0 are the upgrade baseline for
-the next release. The verifier pins their hashes and the new certificate.
+**0.34.0 (build 130) must update 0.33.0 (build 129) in place.** Use a
+clean checkout and the same QA certificate for both editions. Keep the
+signing file securely backed up outside the repository. The verifier pins
+the two published 0.33.0 ARM64 APK hashes and their signing certificate.
 It rejects the old 0.30.6 signer and any attempt to verify 0.33.0 as an
 upgrade to itself.
 
@@ -161,9 +197,9 @@ file belong in GitHub release assets, not committed source. Google Play publicat
 additionally requires its current store declarations and signing workflow; a passing
 local build is not store approval.
 
-## Latest published QA build
+## Android QA downloads
 
-The [Android 0.33.0 release](https://github.com/Sal7one/Hearth/releases/tag/v0.33.0)
+The [Android 0.34.0 release](https://github.com/Sal7one/Hearth/releases/tag/v0.34.0)
 lists individual Play and FOSS APKs for the supported CPUs, universal APKs and
 SHA256SUMS. The [installation guide](installing-qa.md) covers choosing a build,
 updating in place and checking its checksum.

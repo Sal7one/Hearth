@@ -2,6 +2,7 @@ package com.sal7one.common_jni.speech
 
 import com.sal7one.common_jni.createTestSymlink
 import kotlinx.coroutines.*
+import com.sal7one.hearth.core.models.AndroidGgufSpeechCatalog
 import com.sal7one.hearth.core.models.GgufSpeechCatalog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +45,23 @@ class SpeechFoundationTest {
         assertEquals(File(root, "model.gguf").absolutePath, pkg.path("model"))
         assertEquals(64, pkg.manifestSha256.length)
         assertEquals(12, pkg.sizeBytes)
+        assertFalse(pkg.allowI8mm)
+    }
+    @Test fun onlyTheTwoPublisherDigestsOptIntoPackedQ8() {
+        for (profile in listOf(SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8, SpeechProfile.NEMOTRON_3_5_ASR_0_6B)) {
+            val pin = checkNotNull(AndroidGgufSpeechCatalog.find(profile.id))
+            assertTrue(SpeechModelPackage.isPackedQ8(profile, pin.bytes, pin.sha256))
+            assertFalse(SpeechModelPackage.isPackedQ8(profile, pin.bytes, "0".repeat(64)))
+            assertFalse(SpeechModelPackage.isPackedQ8(profile, pin.bytes - 1, pin.sha256))
+            assertFalse(SpeechModelPackage.isPackedQ8(SpeechProfile.COHERE_TRANSCRIBE_2_NANO, pin.bytes, pin.sha256))
+        }
+    }
+    @Test fun customNemotronCannotEnablePackedQ8ThroughItsManifest() = withPackage { root ->
+        val json = manifest(root).put("allowI8mm", true)
+        File(root, SpeechModelPackage.MANIFEST).writeText(json.toString())
+        val driver = FakeDriver()
+        runBlocking { SpeechRuntime { driver }.open(root).close() }
+        assertFalse(driver.config!!.getBoolean("allowI8mm"))
     }
     @Test fun pinnedGgufProfilesRejectSubstitutedWeightsEvenWhenTheManifestMatches() = withPackage { root ->
         for (profile in listOf(SpeechProfile.PARAKEET_110M, SpeechProfile.PARAKEET_UNIFIED_EN,

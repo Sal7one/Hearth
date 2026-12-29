@@ -11,7 +11,6 @@ import com.sal7one.common_jni.engine.vosk.VoskEngine
 import com.sal7one.common_jni.model.LanguageConfig
 import com.sal7one.common_jni.model.SttConfig
 import com.sal7one.common_jni.speech.LiveSpeechProcessor
-import com.sal7one.common_jni.speech.SpeechOptions
 import com.sal7one.common_jni.speech.SpeechProcessorState
 import com.sal7one.common_jni.speech.SpeechRuntime
 import kotlinx.coroutines.CancellationException
@@ -132,14 +131,13 @@ internal class HearthMic(context: Context, private val choice: HeadsetSpeech = H
         val runtime = SpeechRuntime()
         val availability = runtime.availability(checkNotNull(choice.profile))
         check(availability.available) { availability.error ?: "Speech engine unavailable." }
-        val speech = runtime.open(directory, SpeechOptions(sourceLanguage = "en", numThreads = 4,
-            maxUtteranceMs = 4_000, silenceMs = 480))
+        val speech = runtime.open(directory, choice.options)
         try {
             check(speech.profile == choice.profile)
             val events = gate.await()
             val processor = LiveSpeechProcessor(speech, maxQueuedSamples = 32_000)
             try {
-                capture(events) { mic -> recognize(mic, processor, events) }
+                capture(events, speech.executionInfo) { mic -> recognize(mic, processor, events) }
             } finally {
                 withContext(NonCancellable) { processor.close() }
             }
@@ -149,7 +147,9 @@ internal class HearthMic(context: Context, private val choice: HeadsetSpeech = H
         }
     }
 
-    private suspend fun capture(events: Events, read: suspend (MicRecorder) -> Unit): Unit = coroutineScope {
+    private suspend fun capture(
+        events: Events, executionInfo: String = "", read: suspend (MicRecorder) -> Unit,
+    ): Unit = coroutineScope {
         val mic = MicRecorder(sampleRate = RATE, chunkDurationMs = FRAME_MS, useDirectBuffers = true)
         try {
             ensureActive()
@@ -169,7 +169,12 @@ internal class HearthMic(context: Context, private val choice: HeadsetSpeech = H
             try {
                 withContext(Dispatchers.Main.immediate) {
                     events.onReady()
-                    events.onStatus("Listening in English…")
+                    // Report the kernel that actually opened, never infer it from the headset model.
+                    events.onStatus(when {
+                        "ARM I8MM packed Q8" in executionInfo -> "Listening in English · I8MM Q8"
+                        "ARMv8.2 dot product" in executionInfo -> "Listening in English · Dot product"
+                        else -> "Listening in English…"
+                    })
                 }
                 read(mic)
                 ensureActive()

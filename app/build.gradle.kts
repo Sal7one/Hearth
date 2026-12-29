@@ -17,6 +17,7 @@ val stageAria2Runtime = tasks.register<Exec>("stageAria2Runtime") {
 android {
  packaging.jniLibs.keepDebugSymbols += setOf(
   "**/libhearth_aria2c.so", "**/libhearth_tinyasr.so", "**/libhearth_parakeet.so", "**/libhearth_tstt.so",
+  "**/libhearth_nemotron_i8mm_q8.so", "**/libhearth_transcribe_cpp_i8mm_q8.so",
  )
  namespace = "com.sal7one.transiber"
  compileSdk = 36
@@ -24,8 +25,8 @@ android {
   applicationId = "com.sal7one.transiber"
   minSdk = 28
   targetSdk = 36
-  versionCode = 129
-  versionName = "0.33.0"
+  versionCode = 130
+  versionName = "0.34.0"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += activeHearthAbis }
  }

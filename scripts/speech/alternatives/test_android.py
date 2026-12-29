@@ -5,6 +5,17 @@ import android
 
 
 class AndroidRunnerTest(unittest.TestCase):
+    def test_comparison_only_changes_cpu_library(self):
+        for key, name in (("nano", "transcribe_cpp"), ("nemo", "nemotron")):
+            with self.subTest(model=key):
+                config = android.RUNNERS[f"hearth-{key}"]
+                self.assertIsNone(android.paired_library(f"hearth-{key}"))
+                for variant, suffix in (("control", "dotprod"), ("auto", "i8mm_q8")):
+                    engine = f"{variant}-{key}"
+                    self.assertEqual(config, android.RUNNERS[engine])
+                    self.assertEqual(f"libhearth_{name}_{suffix}.so", android.paired_library(engine))
+        self.assertIsNone(android.paired_library("speechcpp-i8mm-nemo"))
+
     def test_preserve_empty_text_and_tabs(self):
         rows = list(android.parse_tsv(
             "a\t12.2\t11\t100\t3264\t\nb\t9\t0\t0\t2100\tuno\tdos\n", ["a", "b"]))
