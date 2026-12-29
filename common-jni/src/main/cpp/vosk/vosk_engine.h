@@ -30,6 +30,9 @@ public:
     int pushAudio(const int16_t* samples, int count, int sampleRate = 16000) override;
     int pushAudioFloat(const float* samples, int count, int sampleRate = 16000) override;
     std::string getPartial() override;
+    // Single-consumer caption API. Drain completed utterances separately
+    // from the current draft. Call with finish=true only after the last push.
+    std::string takeCaptionSnapshot(bool finish);
     std::string finalize() override;
     void reset() override;
     void release() override;

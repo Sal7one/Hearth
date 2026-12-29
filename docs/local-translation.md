@@ -1,5 +1,9 @@
 # Optional local translation bridge
 
+For proposed Android ports, live subtitle benchmarks and instructions for reviewers, see the
+[Android live translation engineering plan](research/android-live-translation/README.md).
+The plan distinguishes experiments from available models.
+
 Qwen3-ASR, Nemotron and Moonshine produce original-language speech transcripts. Translation
 is a separate text model; it never changes the ASR model's language capabilities.
 

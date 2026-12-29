@@ -1,0 +1,1091 @@
+{
+  "mode": "fixed",
+  "device": "SM-S908E",
+  "model_sha256": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae",
+  "translator": "ct2-small100-int8",
+  "translator_sha256": "24e8b51720b7267cfd8faacedce50128bf11c4327f039632a494deb5e1c421f6",
+  "window_ms": 6000,
+  "silence_ms": 600,
+  "rows": [
+    {
+      "audio_ms": 7940,
+      "last_input_ms": 7941.193747,
+      "first_source_ms": 1747.942291,
+      "first_target_ms": 2459.397134,
+      "notices": [],
+      "history": [
+        {
+          "id": 0,
+          "language": "en",
+          "source": "plants make their food from the sun by photosynthesis they also provide shade",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis también proporcionan sombra"
+        }
+      ],
+      "final_source_ms": 8035.582861,
+      "final_target_ms": 9193.180621,
+      "source": "plants make their food from the sun by photosynthesis they also provide shade",
+      "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis también proporcionan sombra",
+      "events": [
+        {
+          "at_ms": 1747.942291,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plant",
+          "translation": "",
+          "language": "en"
+        },
+        {
+          "at_ms": 2052.698332,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make",
+          "translation": "",
+          "language": "en"
+        },
+        {
+          "at_ms": 2432.940051,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their fo",
+          "translation": "",
+          "language": "en"
+        },
+        {
+          "at_ms": 2459.397134,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their fo",
+          "translation": "Las plantas hacen",
+          "language": "en"
+        },
+        {
+          "at_ms": 2750.111249,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from",
+          "translation": "Las plantas hacen",
+          "language": "en"
+        },
+        {
+          "at_ms": 2989.111457,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the",
+          "translation": "Las plantas hacen",
+          "language": "en"
+        },
+        {
+          "at_ms": 3512.991717,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the",
+          "translation": "Las plantas hacen sus alimentos de la",
+          "language": "en"
+        },
+        {
+          "at_ms": 3650.418436,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun",
+          "translation": "Las plantas hacen sus alimentos de la",
+          "language": "en"
+        },
+        {
+          "at_ms": 4017.031404,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun",
+          "translation": "Las plantas hacen sus alimentos del sol",
+          "language": "en"
+        },
+        {
+          "at_ms": 4290.275363,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by",
+          "translation": "Las plantas hacen sus alimentos del sol",
+          "language": "en"
+        },
+        {
+          "at_ms": 4680.662237,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosy",
+          "translation": "Las plantas hacen sus alimentos del sol",
+          "language": "en"
+        },
+        {
+          "at_ms": 4813.762081,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosy",
+          "translation": "Las plantas hacen sus alimentos del sol por el",
+          "language": "en"
+        },
+        {
+          "at_ms": 4989.943071,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthes",
+          "translation": "Las plantas hacen sus alimentos del sol por el",
+          "language": "en"
+        },
+        {
+          "at_ms": 5265.921664,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis",
+          "translation": "Las plantas hacen sus alimentos del sol por el",
+          "language": "en"
+        },
+        {
+          "at_ms": 5993.898904,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis",
+          "language": "en"
+        },
+        {
+          "at_ms": 5998.198018,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis. They also",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis",
+          "language": "en"
+        },
+        {
+          "at_ms": 6336.37906,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis. They also provi",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis",
+          "language": "en"
+        },
+        {
+          "at_ms": 6575.680726,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis. They also provide",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis",
+          "language": "en"
+        },
+        {
+          "at_ms": 7190.278539,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis. They also provide shade",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis",
+          "language": "en"
+        },
+        {
+          "at_ms": 7540.32557,
+          "line": -1,
+          "settled_source": false,
+          "source": "Plants make their food from the sun by photosynthesis. They also provide shade",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis. También proporcionan",
+          "language": "en"
+        },
+        {
+          "at_ms": 8035.582861,
+          "line": 0,
+          "settled_source": true,
+          "source": "plants make their food from the sun by photosynthesis they also provide shade",
+          "translation": "",
+          "language": "en",
+          "preview_translation": "Las plantas hacen sus alimentos del sol por fotosíntesis"
+        },
+        {
+          "at_ms": 9193.180621,
+          "line": 0,
+          "settled_source": true,
+          "source": "plants make their food from the sun by photosynthesis they also provide shade",
+          "translation": "Las plantas hacen sus alimentos del sol por fotosíntesis también proporcionan sombra",
+          "language": "en"
+        }
+      ],
+      "id": "fleurs-en-1746",
+      "expected": "en",
+      "source_setting": "en",
+      "target": "es",
+      "execution": "CPU · NeMo GGML · ARM I8MM packed Q8",
+      "source_status": [
+        "en"
+      ],
+      "language_match": true,
+      "translated_all": true
+    },
+    {
+      "audio_ms": 7260,
+      "last_input_ms": 7261.702914,
+      "first_source_ms": 1756.566823,
+      "first_target_ms": 3150.214322,
+      "notices": [],
+      "history": [
+        {
+          "id": 0,
+          "language": "ru",
+          "source": "Растения питаются от Солнца при помощи фотосинтеза Кроме того они отбрасывают тень",
+          "translation": "Plants feed from the sun by photosynthesis."
+        }
+      ],
+      "final_source_ms": 7528.373331,
+      "final_target_ms": 8427.861768,
+      "source": "Растения питаются от Солнца при помощи фотосинтеза Кроме того они отбрасывают тень",
+      "translation": "Plants feed from the sun by photosynthesis.",
+      "events": [
+        {
+          "at_ms": 1756.566823,
+          "line": -1,
+          "settled_source": false,
+          "source": "Ра",
+          "translation": "",
+          "language": "ru"
+        },
+        {
+          "at_ms": 2056.517864,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения",
+          "translation": "",
+          "language": "ru"
+        },
+        {
+          "at_ms": 2351.602083,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питают",
+          "translation": "",
+          "language": "ru"
+        },
+        {
+          "at_ms": 2714.230468,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются",
+          "translation": "",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3057.502343,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солн",
+          "translation": "",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3150.214322,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солн",
+          "translation": "Plants eat",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3348.395207,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца",
+          "translation": "Plants eat",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3731.529582,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи",
+          "translation": "Plants eat",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3811.706457,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи",
+          "translation": "Plants eat from the sun",
+          "language": "ru"
+        },
+        {
+          "at_ms": 3935.069009,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фо",
+          "translation": "Plants eat from the sun",
+          "language": "ru"
+        },
+        {
+          "at_ms": 4347.739842,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотоси",
+          "translation": "Plants eat from the sun",
+          "language": "ru"
+        },
+        {
+          "at_ms": 4752.718436,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза",
+          "translation": "Plants eat from the sun",
+          "language": "ru"
+        },
+        {
+          "at_ms": 5393.800415,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кро",
+          "translation": "Plants eat from the sun",
+          "language": "ru"
+        },
+        {
+          "at_ms": 5543.430102,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кро",
+          "translation": "Plants feed from the sun through photosynthesis",
+          "language": "ru"
+        },
+        {
+          "at_ms": 5556.103175,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того",
+          "translation": "Plants feed from the sun through photosynthesis",
+          "language": "ru"
+        },
+        {
+          "at_ms": 5961.841925,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того, о",
+          "translation": "Plants feed from the sun through photosynthesis",
+          "language": "ru"
+        },
+        {
+          "at_ms": 6197.605519,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того, о",
+          "translation": "Plants feed from the sun by photosynthesis.",
+          "language": "ru"
+        },
+        {
+          "at_ms": 6216.350883,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того, они отбра",
+          "translation": "Plants feed from the sun by photosynthesis.",
+          "language": "ru"
+        },
+        {
+          "at_ms": 6584.842654,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того, они отбрасывают",
+          "translation": "Plants feed from the sun by photosynthesis.",
+          "language": "ru"
+        },
+        {
+          "at_ms": 6883.735883,
+          "line": -1,
+          "settled_source": false,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза. Кроме того, они отбрасывают тень",
+          "translation": "Plants feed from the sun by photosynthesis.",
+          "language": "ru"
+        },
+        {
+          "at_ms": 7528.373331,
+          "line": 0,
+          "settled_source": true,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза Кроме того они отбрасывают тень",
+          "translation": "",
+          "language": "ru",
+          "preview_translation": "Plants feed from the sun through photosynthesis"
+        },
+        {
+          "at_ms": 8427.861768,
+          "line": 0,
+          "settled_source": true,
+          "source": "Растения питаются от Солнца при помощи фотосинтеза Кроме того они отбрасывают тень",
+          "translation": "Plants feed from the sun by photosynthesis.",
+          "language": "ru"
+        }
+      ],
+      "id": "fleurs-ru-1746",
+      "expected": "ru",
+      "source_setting": "ru",
+      "target": "en",
+      "execution": "CPU · NeMo GGML · ARM I8MM packed Q8",
+      "source_status": [
+        "ru"
+      ],
+      "language_match": true,
+      "translated_all": true
+    },
+    {
+      "audio_ms": 5640,
+      "last_input_ms": 5642.11031,
+      "first_source_ms": 1089.892499,
+      "first_target_ms": 1791.477708,
+      "notices": [],
+      "history": [
+        {
+          "id": 0,
+          "language": "ar",
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+          "translation": "Plants make their food from the sun through photovoltaic as they provide shade"
+        }
+      ],
+      "final_source_ms": 6092.70156,
+      "final_target_ms": 6815.392029,
+      "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+      "translation": "Plants make their food from the sun through photovoltaic as they provide shade",
+      "events": [
+        {
+          "at_ms": 1089.892499,
+          "line": -1,
+          "settled_source": false,
+          "source": "ت",
+          "translation": "",
+          "language": "ar"
+        },
+        {
+          "at_ms": 1405.385416,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع الن",
+          "translation": "",
+          "language": "ar"
+        },
+        {
+          "at_ms": 1791.477708,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع الن",
+          "translation": "Made by N",
+          "language": "ar"
+        },
+        {
+          "at_ms": 1797.865051,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات",
+          "translation": "",
+          "language": "ar"
+        },
+        {
+          "at_ms": 2090.593697,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعام",
+          "translation": "",
+          "language": "ar"
+        },
+        {
+          "at_ms": 2266.762134,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعام",
+          "translation": "Make the plants.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 2335.117707,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من",
+          "translation": "Make the plants.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 2848.822186,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس",
+          "translation": "Make the plants.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3002.623905,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من",
+          "translation": "Make the plants.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3390.081874,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من",
+          "translation": "Plants make their food from the sun.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3396.069894,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال",
+          "translation": "Plants make their food from the sun.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3755.249217,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل",
+          "translation": "Plants make their food from the sun.",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3920.774634,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل",
+          "translation": "Plants make their food from the sun through",
+          "language": "ar"
+        },
+        {
+          "at_ms": 3965.278228,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضو",
+          "translation": "Plants make their food from the sun through",
+          "language": "ar"
+        },
+        {
+          "at_ms": 4344.707811,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي",
+          "translation": "Plants make their food from the sun through",
+          "language": "ar"
+        },
+        {
+          "at_ms": 4607.675311,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما",
+          "translation": "Plants make their food from the sun through",
+          "language": "ar"
+        },
+        {
+          "at_ms": 5100.098592,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوف",
+          "translation": "Plants make their food from the sun through",
+          "language": "ar"
+        },
+        {
+          "at_ms": 5195.985519,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوف",
+          "translation": "Plants make their food from the sun through photovoltaic",
+          "language": "ar"
+        },
+        {
+          "at_ms": 5249.968644,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون",
+          "translation": "Plants make their food from the sun through photovoltaic",
+          "language": "ar"
+        },
+        {
+          "at_ms": 5632.391508,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+          "translation": "Plants make their food from the sun through photovoltaic",
+          "language": "ar"
+        },
+        {
+          "at_ms": 6068.931768,
+          "line": -1,
+          "settled_source": false,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+          "translation": "Plants make their food from the sun through photovoltaic as they provide",
+          "language": "ar"
+        },
+        {
+          "at_ms": 6092.70156,
+          "line": 0,
+          "settled_source": true,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+          "translation": "",
+          "language": "ar",
+          "preview_translation": "Plants make their food from the sun through photovoltaic as they provide"
+        },
+        {
+          "at_ms": 6815.392029,
+          "line": 0,
+          "settled_source": true,
+          "source": "تصنع النباتات طعامها من الشمس من خلال التمثيل الضوئي كما يوفرون الظل",
+          "translation": "Plants make their food from the sun through photovoltaic as they provide shade",
+          "language": "ar"
+        }
+      ],
+      "id": "fleurs-ar-1746",
+      "expected": "ar",
+      "source_setting": "ar",
+      "target": "en",
+      "execution": "CPU · NeMo GGML · ARM I8MM packed Q8",
+      "source_status": [
+        "ar"
+      ],
+      "language_match": true,
+      "translated_all": true
+    },
+    {
+      "audio_ms": 8760,
+      "last_input_ms": 8760.949737,
+      "first_source_ms": 1750.027239,
+      "first_target_ms": 2118.315416,
+      "notices": [],
+      "history": [
+        {
+          "id": 0,
+          "language": "es",
+          "source": "el alimento de las plantas se genera con la energía solar gracias a la fotosíntesis además ellas nos ofrecen sombra",
+          "translation": "The food of plants is generated with solar energy thanks to photosynthesis and they offer us shade"
+        }
+      ],
+      "final_source_ms": 7907.904945,
+      "final_target_ms": 9804.608486,
+      "source": "el alimento de las plantas se genera con la energía solar gracias a la fotosíntesis además ellas nos ofrecen sombra",
+      "translation": "The food of plants is generated with solar energy thanks to photosynthesis and they offer us shade",
+      "events": [
+        {
+          "at_ms": 1750.027239,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento",
+          "translation": "",
+          "language": "es"
+        },
+        {
+          "at_ms": 2118.315416,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento",
+          "translation": "The food",
+          "language": "es"
+        },
+        {
+          "at_ms": 2122.594531,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plan",
+          "translation": "The food",
+          "language": "es"
+        },
+        {
+          "at_ms": 2332.938072,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas",
+          "translation": "The food",
+          "language": "es"
+        },
+        {
+          "at_ms": 2609.741458,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 2694.775364,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se gen",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 3044.679062,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 3357.988801,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la ener",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 3792.820676,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la ener",
+          "translation": "Plant food is generated with energy",
+          "language": "es"
+        },
+        {
+          "at_ms": 3797.778228,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía so",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 4064.71552,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 4289.325467,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 4662.436821,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a",
+          "translation": "The food of plants",
+          "language": "es"
+        },
+        {
+          "at_ms": 4793.225103,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 5111.936353,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la foto",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 5349.544582,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosínte",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 5557.262654,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 6198.380571,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 6632.844477,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas",
+          "translation": "Plant food is generated by solar energy thanks",
+          "language": "es"
+        },
+        {
+          "at_ms": 6859.61505,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas",
+          "translation": "Plant food is generated by solar energy thanks to photosynthesis",
+          "language": "es"
+        },
+        {
+          "at_ms": 6868.203539,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas nos",
+          "translation": "Plant food is generated by solar energy thanks to photosynthesis",
+          "language": "es"
+        },
+        {
+          "at_ms": 7264.6563,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas nos ofrecen",
+          "translation": "Plant food is generated by solar energy thanks to photosynthesis",
+          "language": "es"
+        },
+        {
+          "at_ms": 7534.084737,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas nos ofrecen som",
+          "translation": "Plant food is generated by solar energy thanks to photosynthesis",
+          "language": "es"
+        },
+        {
+          "at_ms": 7805.695049,
+          "line": -1,
+          "settled_source": false,
+          "source": "El alimento de las plantas se genera con la energía solar gracias a la fotosíntesis. Además, ellas nos ofrecen som",
+          "translation": "The food of plants is generated by solar energy thanks to photosynthesis.",
+          "language": "es"
+        },
+        {
+          "at_ms": 7907.904945,
+          "line": 0,
+          "settled_source": true,
+          "source": "el alimento de las plantas se genera con la energía solar gracias a la fotosíntesis además ellas nos ofrecen sombra",
+          "translation": "",
+          "language": "es",
+          "preview_translation": "Plant food is generated by solar energy thanks to photosynthesis"
+        },
+        {
+          "at_ms": 9804.608486,
+          "line": 0,
+          "settled_source": true,
+          "source": "el alimento de las plantas se genera con la energía solar gracias a la fotosíntesis además ellas nos ofrecen sombra",
+          "translation": "The food of plants is generated with solar energy thanks to photosynthesis and they offer us shade",
+          "language": "es"
+        }
+      ],
+      "id": "fleurs-es-1746",
+      "expected": "es",
+      "source_setting": "es",
+      "target": "en",
+      "execution": "CPU · NeMo GGML · ARM I8MM packed Q8",
+      "source_status": [
+        "es"
+      ],
+      "language_match": true,
+      "translated_all": true
+    },
+    {
+      "audio_ms": 6300,
+      "last_input_ms": 6302.65531,
+      "first_source_ms": 2060.321509,
+      "first_target_ms": 2780.588072,
+      "notices": [],
+      "history": [
+        {
+          "id": 0,
+          "language": "zh",
+          "source": "植物通过光合作用从阳光户去养分 他们还能提供音量",
+          "translation": "Plants are able to feed from sunlight through cooperation with light and they can also provide sound."
+        }
+      ],
+      "final_source_ms": 6581.505622,
+      "final_target_ms": 7393.31432,
+      "source": "植物通过光合作用从阳光户去养分 他们还能提供音量",
+      "translation": "Plants are able to feed from sunlight through cooperation with light and they can also provide sound.",
+      "events": [
+        {
+          "at_ms": 2060.321509,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通",
+          "translation": "",
+          "language": "zh"
+        },
+        {
+          "at_ms": 2346.92828,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光",
+          "translation": "",
+          "language": "zh"
+        },
+        {
+          "at_ms": 2729.017811,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作",
+          "translation": "",
+          "language": "zh"
+        },
+        {
+          "at_ms": 2780.588072,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作",
+          "translation": "Plant through light.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3002.413488,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用",
+          "translation": "Plant through light.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3208.262238,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用",
+          "translation": "Plant cooperation through light",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3349.223124,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳",
+          "translation": "Plant cooperation through light",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3683.827811,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光",
+          "translation": "Plant cooperation through light",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3860.699634,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光",
+          "translation": "Plant cooperation through light from the sun",
+          "language": "zh"
+        },
+        {
+          "at_ms": 3945.709738,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去",
+          "translation": "Plant cooperation through light from the sun",
+          "language": "zh"
+        },
+        {
+          "at_ms": 4399.417967,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去",
+          "translation": "Plant works through light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 4426.977134,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养",
+          "translation": "Plant works through light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 4752.550206,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他",
+          "translation": "Plant works through light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 4996.269165,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他",
+          "translation": "Plant is cultivated by light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 4999.53104,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他们还能",
+          "translation": "Plant is cultivated by light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 5267.491508,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他们还能提供",
+          "translation": "Plant is cultivated by light through sunlight.",
+          "language": "zh"
+        },
+        {
+          "at_ms": 5795.349268,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他们还能提供",
+          "translation": "Plants are able to feed from sunlight through cooperation, and they can",
+          "language": "zh"
+        },
+        {
+          "at_ms": 5906.389425,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他们还能提供音",
+          "translation": "Plants are able to feed from sunlight through cooperation, and they can",
+          "language": "zh"
+        },
+        {
+          "at_ms": 6240.607914,
+          "line": -1,
+          "settled_source": false,
+          "source": "植物通过光合作用从阳光户去养分, 他们还能提供音量",
+          "translation": "Plants are able to feed from sunlight through cooperation, and they can",
+          "language": "zh"
+        },
+        {
+          "at_ms": 6581.505622,
+          "line": 0,
+          "settled_source": true,
+          "source": "植物通过光合作用从阳光户去养分 他们还能提供音量",
+          "translation": "",
+          "language": "zh",
+          "preview_translation": "Plant is cultivated by light through sunlight."
+        },
+        {
+          "at_ms": 7393.31432,
+          "line": 0,
+          "settled_source": true,
+          "source": "植物通过光合作用从阳光户去养分 他们还能提供音量",
+          "translation": "Plants are able to feed from sunlight through cooperation with light and they can also provide sound.",
+          "language": "zh"
+        }
+      ],
+      "id": "fleurs-zh-1746",
+      "expected": "zh",
+      "source_setting": "zh",
+      "target": "en",
+      "execution": "CPU · NeMo GGML · ARM I8MM packed Q8",
+      "source_status": [
+        "zh"
+      ],
+      "language_match": true,
+      "translated_all": true
+    }
+  ],
+  "start": {
+    "thermal": 0,
+    "battery_C": 34.1
+  },
+  "stop": {
+    "thermal": 0,
+    "battery_C": 35.0
+  }
+}

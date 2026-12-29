@@ -50,8 +50,8 @@
     {
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron_i8mm_q8.so",
-      "bytes": 2238424,
-      "sha256": "4fae030172e6191a7214f01419c76146b59775eebceca538b67d36dc047af46c",
+      "bytes": 2238584,
+      "sha256": "245bf5531efcb5211ed4d46ea01b08fa250a892aa180fdfbdd627c02db0cf80a",
       "dependencies": [
         "liblog.so",
         "libm.so",
@@ -76,11 +76,12 @@
         "common-jni/src/main/cpp/speech/source_language.h": "087e2ee1c3b43d6cbcd14a38349a16143856441bd1c3d2b215a5c748dbb79579",
         "scripts/build-arm-dotprod.py": "125bd663f7574af9125fd1ccc6fc4916d01961f92582a508811cf01f4caf91bd",
         "scripts/native_abis.py": "555995a8dfe38601a5b198fe95be9c4654f07a8a1d7e8071bdd050cc439b1652",
-        "scripts/speech/i8mm/nemo/build.py": "34e5757b92524a65e8b5f0056e0e65b8b401efa6932dc9a6bfc783009f449c56",
+        "scripts/speech/i8mm/nemo/build.py": "fc03df965f6363b427496e225d218ceffe860ad592b23abb2405800b5fadd173",
         "scripts/speech/i8mm/nemo/hearth_i8mm.h": "8f75b5cafc78c097a339d103eb1a6dc60b30dc2d4fef47f8c8bbbbc683129f9a",
+        "scripts/speech/i8mm/nemo/interim.cmake": "507f255974a560f6c94c40811d21c7034b5c02259c10dc63665fb25169ad4c54",
         "scripts/speech/nemo-inject.cmake": "9b02fa9deb1ff24a7b32ef262ae9e198770b9a807123616d43069b021002c5bd"
       },
-      "sourceSetSha256": "2d563adaa15d5b72fa0d5e0f56fdc1aaf59067ec4f7ac8df48934be2e6385010",
+      "sourceSetSha256": "f0277ed30d997b873b3fb984e66744ed9e27c597bcde8c8d5a9cb9c34e54e160",
       "sentencePieceRevision": "17d7580d6407802f85855d2cc9190634e2c95624"
     }
   ]

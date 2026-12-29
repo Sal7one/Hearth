@@ -1,0 +1,531 @@
+{
+  "device": "SM-S908E",
+  "model_sha256": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
+  "translator": "ct2-small100-int8",
+  "context": true,
+  "translator_sha256": "24e8b51720b7267cfd8faacedce50128bf11c4327f039632a494deb5e1c421f6",
+  "window_ms": 6000,
+  "silence_ms": 600,
+  "drafts": true,
+  "rows": [
+    {
+      "audio_ms": 8640,
+      "last_input_ms": 8643.787809,
+      "first_source_ms": 1428.301562,
+      "first_target_ms": 3726.268123,
+      "final_source_ms": 6493.615518,
+      "final_target_ms": 7245.612341,
+      "source": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+      "translation": "Sin necesidad de decir, si conoces un idioma romántico, será más fácil para ti aprender portugués.",
+      "events": [
+        {
+          "at_ms": 1428.301562,
+          "line": -1,
+          "settled_source": false,
+          "source": "Needless.",
+          "translation": ""
+        },
+        {
+          "at_ms": 3100.144009,
+          "line": -1,
+          "settled_source": false,
+          "source": "Needless to say, if you know a lot",
+          "translation": ""
+        },
+        {
+          "at_ms": 3726.268123,
+          "line": -1,
+          "settled_source": false,
+          "source": "Needless to say, if you know a lot",
+          "translation": "No hay que decir, si sabes mucho"
+        },
+        {
+          "at_ms": 5394.919581,
+          "line": -1,
+          "settled_source": false,
+          "source": "Needless to say, if you know a romance language, it will be easier for",
+          "translation": ""
+        },
+        {
+          "at_ms": 6271.597966,
+          "line": -1,
+          "settled_source": false,
+          "source": "Needless to say, if you know a romance language, it will be easier for",
+          "translation": "Sin necesidad de decir, si conoces un idioma romántico, será más fácil para"
+        },
+        {
+          "at_ms": 6493.615518,
+          "line": 0,
+          "settled_source": true,
+          "source": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "translation": ""
+        },
+        {
+          "at_ms": 7245.612341,
+          "line": 0,
+          "settled_source": true,
+          "source": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "translation": "Sin necesidad de decir, si conoces un idioma romántico, será más fácil para ti aprender portugués."
+        }
+      ],
+      "id": "fleurs-en-1994",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 8280,
+      "last_input_ms": 8283.827184,
+      "first_source_ms": 2992.844686,
+      "first_target_ms": 3566.629113,
+      "final_source_ms": 8438.809476,
+      "final_target_ms": 8445.710049,
+      "source": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would. no match for it.",
+      "translation": "También atacó cualquier cosa que entró en el agua, incluso un dinosaurio gigante como T Rex. No hay partido para ello.",
+      "events": [
+        {
+          "at_ms": 2992.844686,
+          "line": -1,
+          "settled_source": false,
+          "source": "It also attacked anything that",
+          "translation": ""
+        },
+        {
+          "at_ms": 3566.629113,
+          "line": -1,
+          "settled_source": false,
+          "source": "It also attacked anything that",
+          "translation": "También atacaron cualquier cosa que"
+        },
+        {
+          "at_ms": 5284.132862,
+          "line": -1,
+          "settled_source": false,
+          "source": "It also attacked anything that entered the water, even a giant dinosaur such",
+          "translation": "También atacaron cualquier cosa que"
+        },
+        {
+          "at_ms": 6447.096195,
+          "line": 0,
+          "settled_source": true,
+          "source": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would.",
+          "translation": ""
+        },
+        {
+          "at_ms": 7274.157184,
+          "line": 0,
+          "settled_source": true,
+          "source": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would.",
+          "translation": "También atacó cualquier cosa que entró en el agua, incluso un dinosaurio gigante como T Rex."
+        },
+        {
+          "at_ms": 7320.779528,
+          "line": -1,
+          "settled_source": false,
+          "source": "no match for it.",
+          "translation": ""
+        },
+        {
+          "at_ms": 7835.543174,
+          "line": -1,
+          "settled_source": false,
+          "source": "no match for it.",
+          "translation": "No hay partido para ello."
+        },
+        {
+          "at_ms": 8438.809476,
+          "line": 1,
+          "settled_source": true,
+          "source": "no match for it.",
+          "translation": ""
+        },
+        {
+          "at_ms": 8445.710049,
+          "line": 1,
+          "settled_source": true,
+          "source": "no match for it.",
+          "translation": "No hay partido para ello."
+        }
+      ],
+      "id": "fleurs-en-1738",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 7140,
+      "last_input_ms": 7142.592237,
+      "first_source_ms": 2993.46828,
+      "first_target_ms": 3668.377186,
+      "final_source_ms": 6524.785831,
+      "final_target_ms": 7546.721924,
+      "source": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+      "translation": "En el norte, la región está limitada por el Sahel y en el sur y oeste por el Océano Atlántico.",
+      "events": [
+        {
+          "at_ms": 2993.46828,
+          "line": -1,
+          "settled_source": false,
+          "source": "In the north the region is bounded by the sea",
+          "translation": ""
+        },
+        {
+          "at_ms": 3668.377186,
+          "line": -1,
+          "settled_source": false,
+          "source": "In the north the region is bounded by the sea",
+          "translation": "En el norte la región está rodeada por el mar"
+        },
+        {
+          "at_ms": 5298.541352,
+          "line": -1,
+          "settled_source": false,
+          "source": "In the north, the region is bounded by the Sahil and in the south and west by the atmosphere.",
+          "translation": ""
+        },
+        {
+          "at_ms": 6524.785831,
+          "line": 0,
+          "settled_source": true,
+          "source": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "translation": ""
+        },
+        {
+          "at_ms": 7546.721924,
+          "line": 0,
+          "settled_source": true,
+          "source": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "translation": "En el norte, la región está limitada por el Sahel y en el sur y oeste por el Océano Atlántico."
+        }
+      ],
+      "id": "fleurs-en-1897",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 5940,
+      "last_input_ms": 5943.537238,
+      "first_source_ms": 1320.766718,
+      "first_target_ms": 1779.560677,
+      "final_source_ms": 6504.818383,
+      "final_target_ms": 6788.824685,
+      "source": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+      "translation": "Hoy en día, los únicos insectos que no pueden arrastrar sus alas son las flechas de dragón y las flechas de madura.",
+      "events": [
+        {
+          "at_ms": 1320.766718,
+          "line": -1,
+          "settled_source": false,
+          "source": "Today, the only",
+          "translation": ""
+        },
+        {
+          "at_ms": 1779.560677,
+          "line": -1,
+          "settled_source": false,
+          "source": "Today, the only",
+          "translation": "Hoy, el único"
+        },
+        {
+          "at_ms": 3000.989322,
+          "line": -1,
+          "settled_source": false,
+          "source": "Today, the only insects that cannot fold back up.",
+          "translation": "Hoy, el único"
+        },
+        {
+          "at_ms": 3796.610728,
+          "line": -1,
+          "settled_source": false,
+          "source": "Today, the only insects that cannot fold back up.",
+          "translation": "Hoy en día, los únicos insectos que no pueden volverse atrás."
+        },
+        {
+          "at_ms": 5295.903384,
+          "line": -1,
+          "settled_source": false,
+          "source": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "translation": ""
+        },
+        {
+          "at_ms": 6504.818383,
+          "line": 0,
+          "settled_source": true,
+          "source": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "translation": ""
+        },
+        {
+          "at_ms": 6788.824685,
+          "line": 0,
+          "settled_source": true,
+          "source": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "translation": "Hoy en día, los únicos insectos que no pueden arrastrar sus alas son las flechas de dragón y las flechas de madura."
+        }
+      ],
+      "id": "fleurs-en-1677",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 3600,
+      "last_input_ms": 3602.029894,
+      "first_source_ms": 1319.263958,
+      "first_target_ms": 1856.33953,
+      "final_source_ms": 3836.039061,
+      "final_target_ms": 3842.859946,
+      "source": "Fellow wrestlers also paid tribute to Luna.",
+      "translation": "Los combatientes también han dado homenaje a Luna.",
+      "events": [
+        {
+          "at_ms": 1319.263958,
+          "line": -1,
+          "settled_source": false,
+          "source": "Fellow wrestlers",
+          "translation": ""
+        },
+        {
+          "at_ms": 1856.33953,
+          "line": -1,
+          "settled_source": false,
+          "source": "Fellow wrestlers",
+          "translation": "Fútbol de los Combatentes"
+        },
+        {
+          "at_ms": 2994.112551,
+          "line": -1,
+          "settled_source": false,
+          "source": "Fellow wrestlers also paid tribute to Luna.",
+          "translation": "Fútbol de los Combatentes"
+        },
+        {
+          "at_ms": 3683.370832,
+          "line": -1,
+          "settled_source": false,
+          "source": "Fellow wrestlers also paid tribute to Luna.",
+          "translation": "Los combatientes también han dado homenaje a Luna."
+        },
+        {
+          "at_ms": 3836.039061,
+          "line": 0,
+          "settled_source": true,
+          "source": "Fellow wrestlers also paid tribute to Luna.",
+          "translation": ""
+        },
+        {
+          "at_ms": 3842.859946,
+          "line": 0,
+          "settled_source": true,
+          "source": "Fellow wrestlers also paid tribute to Luna.",
+          "translation": "Los combatientes también han dado homenaje a Luna."
+        }
+      ],
+      "id": "fleurs-en-1747",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 6720,
+      "last_input_ms": 6721.422497,
+      "first_source_ms": 1323.251197,
+      "first_target_ms": 1830.886666,
+      "final_source_ms": 6343.631612,
+      "final_target_ms": 7796.405518,
+      "source": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+      "translation": "La ciudad está en contratos fuertes con el resto de las ciudades del país porque es más de una flaira árabe que de una africana.",
+      "events": [
+        {
+          "at_ms": 1323.251197,
+          "line": -1,
+          "settled_source": false,
+          "source": "The city is in",
+          "translation": ""
+        },
+        {
+          "at_ms": 1830.886666,
+          "line": -1,
+          "settled_source": false,
+          "source": "The city is in",
+          "translation": "La ciudad está en"
+        },
+        {
+          "at_ms": 3011.196301,
+          "line": -1,
+          "settled_source": false,
+          "source": "The city is in stark contracts to the rest of the country's city.",
+          "translation": "La ciudad está en"
+        },
+        {
+          "at_ms": 3857.376821,
+          "line": -1,
+          "settled_source": false,
+          "source": "The city is in stark contracts to the rest of the country's city.",
+          "translation": "La ciudad está en contratos sólidos con el resto de la ciudad del país."
+        },
+        {
+          "at_ms": 5307.340831,
+          "line": -1,
+          "settled_source": false,
+          "source": "The city is in stark contracts to the rest of the country's cities because it's more of an Arabic flair than",
+          "translation": ""
+        },
+        {
+          "at_ms": 6343.631612,
+          "line": 0,
+          "settled_source": true,
+          "source": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "translation": ""
+        },
+        {
+          "at_ms": 7796.405518,
+          "line": 0,
+          "settled_source": true,
+          "source": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "translation": "La ciudad está en contratos fuertes con el resto de las ciudades del país porque es más de una flaira árabe que de una africana."
+        }
+      ],
+      "id": "fleurs-en-1958",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    },
+    {
+      "audio_ms": 15640,
+      "last_input_ms": 15641.238223,
+      "first_source_ms": 1772.152187,
+      "first_target_ms": 2269.971301,
+      "final_source_ms": 15907.929525,
+      "final_target_ms": 16044.885098,
+      "source": "While no one knows for certain who wrote it, it is known that early in its life a large parchment document It measures twenty nine free force inches by twenty four half. half inches was rolled up for storage.",
+      "translation": "Aunque nadie sabe con certeza quién lo escribió, se sabe que a principios de su vida un gran documento de parchamento Mide veinte nueve pulgadas de fuerza libre por veinte y cuatro mitad. La mitad de pulgadas se volvió para almacenamiento.",
+      "events": [
+        {
+          "at_ms": 1772.152187,
+          "line": -1,
+          "settled_source": false,
+          "source": "Well, no one knows",
+          "translation": ""
+        },
+        {
+          "at_ms": 2269.971301,
+          "line": -1,
+          "settled_source": false,
+          "source": "Well, no one knows",
+          "translation": "Bueno, nadie sabe"
+        },
+        {
+          "at_ms": 3438.024582,
+          "line": -1,
+          "settled_source": false,
+          "source": "While no one knows for certain who Roe is",
+          "translation": ""
+        },
+        {
+          "at_ms": 4032.046248,
+          "line": -1,
+          "settled_source": false,
+          "source": "While no one knows for certain who Roe is",
+          "translation": "Aunque nadie sabe con certeza quién es Roe"
+        },
+        {
+          "at_ms": 5738.346039,
+          "line": -1,
+          "settled_source": false,
+          "source": "While no one knows for certain who wrote it, it is known that early in its life the Lord",
+          "translation": ""
+        },
+        {
+          "at_ms": 6918.644737,
+          "line": 0,
+          "settled_source": true,
+          "source": "While no one knows for certain who wrote it, it is known that early in its life a large parchment document",
+          "translation": ""
+        },
+        {
+          "at_ms": 7801.111351,
+          "line": 0,
+          "settled_source": true,
+          "source": "While no one knows for certain who wrote it, it is known that early in its life a large parchment document",
+          "translation": "Aunque nadie sabe con certeza quién lo escribió, se sabe que a principios de su vida un gran documento de parchamento"
+        },
+        {
+          "at_ms": 7804.444528,
+          "line": -1,
+          "settled_source": false,
+          "source": "message.",
+          "translation": ""
+        },
+        {
+          "at_ms": 9446.084007,
+          "line": -1,
+          "settled_source": false,
+          "source": "It measures twenty nine free forces.",
+          "translation": ""
+        },
+        {
+          "at_ms": 10146.552704,
+          "line": -1,
+          "settled_source": false,
+          "source": "It measures twenty nine free forces.",
+          "translation": "Es una fuerza de veinte y nueve fuerzas libres."
+        },
+        {
+          "at_ms": 11737.188172,
+          "line": -1,
+          "settled_source": false,
+          "source": "It measures twenty nine free force inches by twenty four and a half.",
+          "translation": ""
+        },
+        {
+          "at_ms": 12559.049057,
+          "line": 1,
+          "settled_source": true,
+          "source": "It measures twenty nine free force inches by twenty four half.",
+          "translation": ""
+        },
+        {
+          "at_ms": 13437.792911,
+          "line": 1,
+          "settled_source": true,
+          "source": "It measures twenty nine free force inches by twenty four half.",
+          "translation": "Mide veinte nueve pulgadas de fuerza libre por veinte y cuatro mitad."
+        },
+        {
+          "at_ms": 13461.935724,
+          "line": -1,
+          "settled_source": false,
+          "source": "half inches with",
+          "translation": ""
+        },
+        {
+          "at_ms": 13930.376296,
+          "line": -1,
+          "settled_source": false,
+          "source": "half inches with",
+          "translation": "medio pulgón con"
+        },
+        {
+          "at_ms": 15206.990775,
+          "line": -1,
+          "settled_source": false,
+          "source": "half inches was rolled up for storage.",
+          "translation": ""
+        },
+        {
+          "at_ms": 15907.929525,
+          "line": 2,
+          "settled_source": true,
+          "source": "half inches was rolled up for storage.",
+          "translation": ""
+        },
+        {
+          "at_ms": 16044.885098,
+          "line": 2,
+          "settled_source": true,
+          "source": "half inches was rolled up for storage.",
+          "translation": "La mitad de pulgadas se volvió para almacenamiento."
+        }
+      ],
+      "id": "fleurs-en-1682",
+      "execution": "Parakeet TDT-CTC 110M / primary compute: cpu / live drafts + utterance finals"
+    }
+  ],
+  "start": {
+    "thermal": 0,
+    "battery_C": 32.4
+  },
+  "stop": {
+    "thermal": 0,
+    "battery_C": 33.1
+  }
+}

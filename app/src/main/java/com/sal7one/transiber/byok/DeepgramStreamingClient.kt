@@ -15,7 +15,7 @@ import org.json.JSONObject
  *  - Authorization: Token <secret key>, enforced before the WS upgrade
  *  - client frames: raw binary PCM16 LE audio; KeepAlive/CloseStream text
  *  - Results cover a segment. Preserve each is_final segment, and use
- *    speech_final to publish the utterance.
+ *    speech_final or a matching UtteranceEnd to publish the utterance.
  *  - NET-0001 drops the socket when no frame arrives within 10 s of open
  *    and NET-0002 on prolonged silence — an idle timer streams 100 ms
  *    silence frames whenever capture is quiet (playback capture before
@@ -59,8 +59,9 @@ class DeepgramStreamingClient(
     private fun receive(text: String, ending: Boolean) {
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (json.optString("type")) {
-            "Results" -> {
-                val update = transcript.accept(json)
+            "Results", "UtteranceEnd" -> {
+                val update = if (json.optString("type") == "Results") transcript.accept(json)
+                    else transcript.utteranceEnd(json) ?: return
                 update.final?.let { onFinal?.invoke(it) }
                 onInterim?.invoke(update.interim)
             }

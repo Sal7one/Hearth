@@ -93,7 +93,7 @@ class CaptionSpeechTimingAccessTest {
         }
         compose.onNodeWithContentDescription(context.getString(R.string.ui_caption_settings_da0c8)).assertIsDisplayed().performClick()
         compose.onNodeWithText(context.getString(R.string.ui_cc_translation_508d4)).assertIsDisplayed().performClick()
-        awaitPreset()
+        expandTiming()
         val before = config.value
         compose.onNodeWithTag(tag(SpeechTuning.EAGER)).performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(15_000) { timingChanges.get() == 1 && persisted() == SpeechTuning.EAGER }
@@ -117,7 +117,7 @@ class CaptionSpeechTimingAccessTest {
                 if (visible.value) CaptionHome({}, {}, {})
             } }
         }
-        awaitPreset()
+        expandTiming()
         assertEquals(SetupMode.BASIC, SetupModeStore.current(context))
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(15_000) {
@@ -142,11 +142,15 @@ class CaptionSpeechTimingAccessTest {
 
     private fun tag(tuning: SpeechTuning) = "speech-timing-${profile.id}-preset-${tuning.maxUtteranceMs}"
     private fun persisted() = runBlocking { SpeechTuningStore.current(context, profile.id) }
-    private fun awaitPreset() {
+    private fun expandTiming() {
+        val adjust = "speech-timing-${profile.id}-adjust"
         compose.waitUntil(15_000) {
-            compose.onAllNodesWithTag(tag(SpeechTuning.STANDARD)).fetchSemanticsNodes().any {
+            compose.onAllNodesWithTag(adjust).fetchSemanticsNodes().any {
                 !it.config.contains(SemanticsProperties.Disabled)
             }
         }
+        compose.onNodeWithTag("speech-timing-${profile.id}-auto").assertIsSelected()
+        compose.onNodeWithTag(tag(SpeechTuning.EAGER)).assertDoesNotExist()
+        compose.onNodeWithTag(adjust).performScrollTo().assertIsDisplayed().performClick()
     }
 }

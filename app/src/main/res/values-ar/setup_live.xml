@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_live_auto">تلقائي</string>
+    <string name="setup_live_detect">التعرّف على اللغة المنطوقة تلقائيًا</string>
+    <string name="setup_live_auto_help">يمكنك التبديل بين الإنجليزية والعربية والإسبانية والروسية والصينية. إذا أخطأ التطبيق في تحديد اللغة، فاخترها أعلاه.</string>
+    <string name="setup_live_parakeet">ترجمة مباشرة من الإنجليزية</string>
+    <string name="setup_live_parakeet_multi">ترجمة مباشرة من الإنجليزية · مترجم متعدد اللغات</string>
+    <string name="setup_live_parakeet_detail">اقرأ اللغتين أثناء التحدث. قد يتغيّر النص الأولي حتى يتوقف المتحدث لمدة %2$s ثانية أو يستمر في الكلام لمدة %1$s ثانية.</string>
+    <string name="setup_live_multilingual">ترجمة مباشرة · لغات متعددة</string>
+    <string name="setup_live_multilingual_detail">تابع الحديث باللغتين. قد يتغيّر النص الأولي مع اكتمال الجملة. استخدم النموذجين نفسيهما للإنجليزية والعربية والإسبانية والروسية والصينية.</string>
+    <string name="setup_live_sentence">ترجمة العبارات المكتملة</string>
+    <string name="setup_live_sentence_detail">مترجم أكبر ينتظر اكتمال كل عبارة. قد تستغرق الترجمة وقتًا أطول. اختر اللغة المنطوقة.</string>
+</resources>

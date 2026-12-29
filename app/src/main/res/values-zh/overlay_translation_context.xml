@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caption_sentence_context">使用句子上下文</string>
+    <string name="caption_sentence_context_help">Hearth 会逐段翻译，并根据后续内容更新同一句话的译文。原文字幕的显示时间不受影响。</string>
+    <string name="caption_sentence_context_off">Hearth 会单独翻译每条字幕。如果一句话分成了多条字幕，可以开启此选项。</string>
+    <string name="caption_sentence_context_auto">%1$s支持上下文翻译。若无法自动识别语言，请手动选择所说的语言。</string>
+    <string name="caption_sentence_context_voice">朗读时可能会稍等片刻，等下一段话出现。</string>
+</resources>

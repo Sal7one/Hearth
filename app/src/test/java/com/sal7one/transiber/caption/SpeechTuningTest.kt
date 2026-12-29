@@ -25,6 +25,8 @@ class SpeechTuningTest {
         }
         for (profile in supported) {
             SpeechTuning.writeInto(written, profile.id, SpeechTuning.STANDARD)
+            assertEquals(SpeechTuning.STANDARD, SpeechTuning.fromPreferences(written, profile.id))
+            SpeechTuning.writeInto(written, profile.id, null)
             assertNull(SpeechTuning.fromPreferences(written, profile.id))
         }
         assertEquals(patient, SpeechTuning.fromPreferences(written, SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id))
@@ -33,7 +35,7 @@ class SpeechTuningTest {
     private fun prefs(vararg pairs: Pair<String, Int>): MutablePreferences =
         mutablePreferencesOf(*pairs.map { androidx.datastore.preferences.core.intPreferencesKey(it.first) to it.second }.toTypedArray())
 
-    @Test fun presetsMatchThemselvesAndStandardIsTheRuntimeDefault() {
+    @Test fun presetsMatchThemselvesAndStandardKeepsItsOriginalTiming() {
         SpeechTuning.PRESETS.forEach { preset ->
             assertTrue(preset.matches(SpeechTuning(preset.maxUtteranceMs, preset.silenceMs)))
             assertEquals(preset, preset.preset)
@@ -56,18 +58,43 @@ class SpeechTuningTest {
         assertFalse(SpeechTuning.isValid(4000, 610))
     }
 
-    @Test fun preferencesRoundTripPerProfileAndStandardIsStoredAsAbsent() {
+    @Test fun explicitStandardAndAutomaticRemainDistinctPerProfile() {
         val written = prefs()
         SpeechTuning.writeInto(written, "phonon-2", SpeechTuning.RESPONSIVE)
         assertEquals(SpeechTuning.RESPONSIVE, SpeechTuning.fromPreferences(written, "phonon-2"))
         assertNull(SpeechTuning.fromPreferences(written, "moonshine-tiny-en-v2"))
 
         SpeechTuning.writeInto(written, "moonshine-tiny-en-v2", SpeechTuning.STANDARD)
-        assertNull("standard is the default, stored as absent", SpeechTuning.fromPreferences(written, "moonshine-tiny-en-v2"))
+        assertEquals(SpeechTuning.STANDARD, SpeechTuning.fromPreferences(written, "moonshine-tiny-en-v2"))
         assertEquals(SpeechTuning.RESPONSIVE, SpeechTuning.fromPreferences(written, "phonon-2"))
 
         SpeechTuning.writeInto(written, "phonon-2", null)
         assertNull(SpeechTuning.fromPreferences(written, "phonon-2"))
+        assertEquals(SpeechTuning.STANDARD, SpeechTuning.fromPreferences(written, "moonshine-tiny-en-v2"))
+    }
+
+    @Test fun legacyValuesStayManualUntilResetAndAutomaticDoesNotPinTheRecommendation() {
+        val profile = SpeechProfile.PARAKEET_110M
+        val saved = prefs("${profile.id}.window" to 3660, "${profile.id}.silence" to 480)
+        fun effective() = SpeechDeliveryPolicy.effective(profile, SpeechTuning.fromPreferences(saved, profile.id))
+        assertEquals(SpeechTuning(3660, 480), effective())
+        for (preset in listOf(SpeechTuning.PATIENT, SpeechTuning.EAGER, SpeechTuning.STANDARD)) {
+            SpeechTuning.writeInto(saved, profile.id, preset)
+            assertEquals(preset, effective())
+        }
+        SpeechTuning.writeInto(saved, profile.id, null)
+        assertEquals(SpeechDeliveryPolicy.recommended(profile), effective())
+        assertTrue(saved.asMap().isEmpty())
+    }
+
+    @Test fun invalidManualWriteKeepsThePreviousPair() {
+        val written = prefs()
+        val id = SpeechProfile.PARAKEET_110M.id
+        SpeechTuning.writeInto(written, id, SpeechTuning.PATIENT)
+        assertThrows(IllegalArgumentException::class.java) {
+            SpeechTuning.writeInto(written, id, SpeechTuning(4000, 610))
+        }
+        assertEquals(SpeechTuning.PATIENT, SpeechTuning.fromPreferences(written, id))
     }
 
     @Test fun corruptOrOutOfRangeStoredValuesFallBackToDefault() {

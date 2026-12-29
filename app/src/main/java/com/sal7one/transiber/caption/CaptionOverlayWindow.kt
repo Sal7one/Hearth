@@ -181,14 +181,12 @@ fun CaptionOverlayWindow(
     val context = LocalContext.current
     val television = remember(context) { TvControls.isTvDevice(context) }
     val liveHistory = remember(state.history) { state.history.takeLast(CaptionReading.MAX_HISTORY) }
-    val live = remember(liveHistory, state.partial, state.partialTranslation, state.partialRole, cfg.showPartial) {
+    val live = remember(liveHistory, state.partial, state.partialTranslation, state.partialRole, state.partialLanguage, cfg.showPartial) {
         CaptionReading.snapshot(state, cfg.showPartial, liveHistory)
     }
     if (television) {
-        val content = live
-        // Keep real errors visible, without rendering the phone's status/control chrome.
-        val message = state.error ?: state.historyError?.let { uiText(UiR.string.caption_history_error, it) }
-            ?: state.translationNotice ?: tvCaptionText(content, cfg)
+        val historyNotice = state.historyError?.let { uiText(UiR.string.caption_history_error, it) }
+        val message = state.error ?: tvCaptionText(live, cfg, historyNotice, state.translationNotice)
         TvOverlayText(message, cfg, Modifier.fillMaxWidth().height(availableHeightDp.coerceAtLeast(1f).dp))
         return
     }
@@ -482,7 +480,7 @@ private fun CaptionBody(
         if (reading) emptyList() else CaptionLiveText.paragraphs(lines, partial, cfg)
     }
     val hasVisibleCaptions = lines.isNotEmpty() || !partial.empty
-    LaunchedEffect(content, reading, scrollState.maxValue) {
+    LaunchedEffect(paragraphs, reading, scrollState.maxValue) {
         if (!reading && !scrollState.isScrollInProgress) scrollState.scrollTo(scrollState.maxValue)
     }
     Column(
@@ -508,7 +506,13 @@ private fun CaptionBody(
                 })
             }, color = palette.onSurface, fontSize = 14.sp)
         }
-        // Keep diagnostic counters above the text: live scrolling must land on captions.
+        // A slow translator or a failed history write must never scroll live CC off screen.
+        state.historyError?.let {
+            Text(uiText(UiR.string.caption_history_error, it), color = palette.accent, fontSize = 12.sp)
+        }
+        state.translationNotice?.let {
+            Text(it, color = palette.accent, fontSize = 12.sp)
+        }
         state.localTranslationMetrics?.takeUnless { minimal }?.let {
             Text(it, color = palette.onSurfaceMuted, fontSize = 11.sp)
         }
@@ -524,12 +528,14 @@ private fun CaptionBody(
             if (!partial.empty) LinePair(partial, cfg, palette, false)
         } else {
             paragraphs.forEach { paragraph ->
-                val text = buildAnnotatedString {
-                    paragraph.chunks.forEachIndexed { index, chunk ->
-                        if (index != 0) append(" ")
-                        val color = captionTextColor(cfg, palette, paragraph.translated, chunk.faded)
-                        withStyle(SpanStyle(color = color, shadow = captionTextShadow(color, cfg))) {
-                            append(chunk.text)
+                val text = remember(paragraph, cfg, palette) {
+                    buildAnnotatedString {
+                        paragraph.chunks.forEachIndexed { index, chunk ->
+                            if (index != 0) append(" ")
+                            val color = captionTextColor(cfg, palette, paragraph.translated, chunk.faded)
+                            withStyle(SpanStyle(color = color, shadow = captionTextShadow(color, cfg))) {
+                                append(chunk.text)
+                            }
                         }
                     }
                 }
@@ -547,12 +553,6 @@ private fun CaptionBody(
             }
         }
         state.error?.takeIf { hasVisibleCaptions }?.let {
-            Text(it, color = palette.accent, fontSize = 12.sp)
-        }
-        state.historyError?.let {
-            Text(uiText(UiR.string.caption_history_error, it), color = palette.accent, fontSize = 12.sp)
-        }
-        state.translationNotice?.let {
             Text(it, color = palette.accent, fontSize = 12.sp)
         }
     }

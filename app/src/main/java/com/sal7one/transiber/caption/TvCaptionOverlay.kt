@@ -17,16 +17,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A current subtitle replaces the previous utterance; panel mode retains selected history. */
-internal fun tvCaptionText(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): String {
+/** Keep captions at the bottom of the viewport even when related services report a problem. */
+internal fun tvCaptionText(
+    content: CaptionReadingSnapshot,
+    config: CaptionOverlayConfig,
+    historyNotice: String? = null,
+    translationNotice: String? = null,
+): String {
     val partial = CaptionPresentation.partial(content, config).text
     val finals = CaptionPresentation.finals(content, config, reading = false)
-    if (config.tvSubtitleMode) {
-        return partial.ifBlank { finals.lastOrNull()?.let { CaptionPresentation.line(it, config).text }.orEmpty() }
-    }
     return buildList {
-        finals.forEach { add(CaptionPresentation.line(it, config).text) }
-        if (partial.isNotBlank()) add(partial)
+        historyNotice?.let { add(it) }
+        translationNotice?.let { add(it) }
+        if (config.tvSubtitleMode) {
+            add(partial.ifBlank { finals.lastOrNull()?.let { CaptionPresentation.line(it, config).text }.orEmpty() })
+        } else {
+            finals.forEach { add(CaptionPresentation.line(it, config).text) }
+            add(partial)
+        }
     }.filter { it.isNotBlank() }.joinToString("\n")
 }
 

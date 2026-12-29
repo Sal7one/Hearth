@@ -6,6 +6,7 @@ internal data class CaptionReadingSnapshot(
     val partial: String,
     val partialTranslation: String?,
     val partialRole: CaptionTextRole = CaptionTextRole.SOURCE,
+    val partialLanguage: String? = null,
 )
 
 internal object CaptionReading {
@@ -18,6 +19,7 @@ internal object CaptionReading {
         if (showPartial) state.partial else "",
         if (showPartial) state.partialTranslation else null,
         if (showPartial) state.partialRole else CaptionTextRole.SOURCE,
+        if (showPartial) state.partialLanguage else null,
     )
 
     // The latest final remains visible while the next partial starts, even at zero history.

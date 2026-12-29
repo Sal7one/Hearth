@@ -10,6 +10,7 @@ import com.sal7one.common_jni.model.TranscriptResult
 import com.sal7one.common_jni.model.LanguageConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -24,11 +25,8 @@ import kotlin.math.sqrt
  * NETWORK CODE — play distribution only; see [ByokPolicy]. The capture
  * pipeline is unchanged: audio chunks stream in, this engine slices them
  * into utterances ([UtteranceBuffer] + an RMS gate) and uploads each as
- * WAV to the user's OpenAI-compatible endpoint with the user's key. Each
- * completed upload REPLACES the published partial — the caption
- * controller's existing promotion logic sees a fresh non-prefix utterance
- * and finalizes the previous line automatically, so history/translation
- * behave exactly like the on-path engines.
+ * WAV to the user's OpenAI-compatible endpoint with the user's key.
+ * Each response publishes one final. The provider has no interim text.
  *
  * Compared to on-device whisper this trades latency-per-utterance
  * (~1-2 s round trip) for model quality — e.g. hearing Chinese and
@@ -48,7 +46,12 @@ class RemoteWhisperEngine(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var config: SttConfig? = null
     private val buffer = UtteranceBuffer(sampleRate = TARGET_SAMPLE_RATE, maxMs = 4_000)
-    private val requests = Channel<ShortArray>(capacity = 2)
+    private data class Request(val samples: ShortArray, val generation: Long)
+    private val inputLock = Any()
+    private val requests = Channel<Request>(capacity = 2)
+    private var generation = 0L
+    private var inputEnded = false
+    private var worker: Job? = null
     private val finals = ConcurrentLinkedQueue<String>()
     private val changed = Channel<Unit>(Channel.CONFLATED)
     internal suspend fun awaitChange() = changed.receive()
@@ -68,37 +71,64 @@ class RemoteWhisperEngine(
         if (!ByokPolicy.FEATURE_BYOK) {
             return Result.failure(IllegalStateException(NETWORK_DISABLED_MESSAGE))
         }
-        this.config = config
-        initialized = true
-        scope.launch {
-            for (pcm in requests) {
-                if (!initialized) break
-                val cfg = this@RemoteWhisperEngine.config ?: break
-                try {
-                    val wav = WavEncoder.encodePcm16(pcm, TARGET_SAMPLE_RATE)
-                    val text = if (cfg.translateToEnglish) client.translateToEnglish(wav)
-                        else client.transcribe(wav, languageCode(cfg.language))
-                    if (initialized && text.isNotBlank()) {
-                        finals.add(text)
-                        changed.trySend(Unit)
-                    }
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) {
-                    if (initialized) {
-                        lastError = "Cloud STT: ${e.message}"
-                        changed.trySend(Unit)
-                    }
+        synchronized(inputLock) {
+            if (inputEnded || initialized) return Result.failure(IllegalStateException("Speech session already used"))
+            this.config = config
+            initialized = true
+            worker = scope.launch {
+                for (request in requests) upload(request, config)
+                // The tail stays in the existing buffer until the queue drains.
+                // It must never evict an older accepted utterance from a full queue.
+                val tail = synchronized(inputLock) {
+                    if (initialized) buffer.flush()?.let { Request(it, generation) } else null
                 }
+                if (tail != null) upload(tail, config)
             }
         }
         return Result.success(Unit)
     }
 
-    override suspend fun pushAudioChunk(chunk: AudioChunk): Result<Unit> {
-        if (!initialized) return Result.failure(IllegalStateException("Not initialized"))
+    private fun upload(request: Request, config: SttConfig) {
+        synchronized(inputLock) { if (!initialized || request.generation != generation) return }
+        try {
+            val wav = WavEncoder.encodePcm16(request.samples, TARGET_SAMPLE_RATE)
+            val text = if (config.translateToEnglish) client.translateToEnglish(wav)
+                else client.transcribe(wav, languageCode(config.language))
+            synchronized(inputLock) {
+                if (initialized && request.generation == generation && text.isNotBlank()) {
+                    finals.add(text)
+                    changed.trySend(Unit)
+                }
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            synchronized(inputLock) {
+                if (initialized && request.generation == generation) {
+                    lastError = "Cloud STT: ${e.message}"
+                    changed.trySend(Unit)
+                }
+            }
+        }
+    }
+
+    override suspend fun pushAudioChunk(chunk: AudioChunk): Result<Unit> = synchronized(inputLock) {
+        if (!initialized || inputEnded) return Result.failure(IllegalStateException("Speech input unavailable"))
         val utterance = buffer.push(chunk.samples, chunk.sampleRate, isVoiceActive(chunk))
-        if (utterance != null) enqueue(utterance)
-        return Result.success(Unit)
+        if (utterance != null) enqueue(Request(utterance, generation))
+        Result.success(Unit)
+    }
+
+    /** Graceful source end only. CaptionDrainPolicy owns the bounded wait. */
+    internal fun onCaptureEnded() {
+        synchronized(inputLock) {
+            if (!initialized || inputEnded) return
+            inputEnded = true
+            requests.close()
+        }
+    }
+
+    internal val awaitingEndOfAudio: Boolean get() = synchronized(inputLock) {
+        initialized && inputEnded && (worker?.isCompleted == false || finals.isNotEmpty() || lastError != null)
     }
 
     override suspend fun getPartialTranscript(): PartialTranscript? = null
@@ -110,17 +140,19 @@ class RemoteWhisperEngine(
      * turns non-null into an overlay notice). Errors are consumed once —
      * they are already non-sticky for inference itself.
      */
-    fun takeLastErrorForUi(): String? = lastError?.also { lastError = null }
+    fun takeLastErrorForUi(): String? = synchronized(inputLock) { lastError.also { lastError = null } }
 
     /** Drains a non-fatal notice (e.g. translation-endpoint fallback). */
     fun takeLastNoticeForUi(): String? = lastNotice?.also { lastNotice = null }
 
     override suspend fun finalize(): Result<TranscriptResult> {
-        buffer.flush()?.let { enqueue(it) }
+        onCaptureEnded()
+        worker?.join()
+        lastError?.let { return Result.failure(IllegalStateException(it)) }
         return Result.success(
             TranscriptResult(
                 segments = emptyList(),
-                fullText = published,
+                fullText = finals.joinToString(" ").ifEmpty { published },
                 language = null,
                 processingTimeMs = 0,
                 engineUsed = engineType,
@@ -128,24 +160,32 @@ class RemoteWhisperEngine(
         )
     }
 
-    override suspend fun reset(): Result<Unit> {
+    override suspend fun reset(): Result<Unit> = synchronized(inputLock) {
+        generation++
+        while (requests.tryReceive().isSuccess) { /* discard queued audio from the previous timeline */ }
         buffer.clear()
         published = ""
         finals.clear()
         lastError = null
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
-    override suspend fun release() {
-        initialized = false
-        requests.close()
+    /** Pause, clear and privacy changes discard the tail without submitting it. */
+    internal fun cancelInput() {
+        synchronized(inputLock) {
+            initialized = false
+            inputEnded = true
+            requests.cancel()
+            finals.clear()
+            buffer.clear()
+            published = ""
+            lastError = null
+        }
         client.cancel()
         scope.cancel()
-        finals.clear()
-        buffer.clear()
-        published = ""
-        lastError = null
     }
+
+    override suspend fun release() = cancelInput()
 
     override suspend fun transcribeBatch(
         samples: ShortArray,
@@ -175,11 +215,11 @@ class RemoteWhisperEngine(
         }
     }
 
-    private fun enqueue(pcm: ShortArray) {
-        if (requests.trySend(pcm).isFailure) {
+    private fun enqueue(request: Request) {
+        if (requests.trySend(request).isFailure) {
             // Drop queued stale work, never accumulate seconds indefinitely.
             requests.tryReceive()
-            requests.trySend(pcm)
+            requests.trySend(request)
             lastError = "Cloud STT cannot keep up. Skipped queued audio."
             changed.trySend(Unit)
         }
@@ -201,8 +241,6 @@ class RemoteWhisperEngine(
         is LanguageConfig.Specific -> language.code.takeIf { it.isNotBlank() && it != "auto" }
         else -> null
     }
-
-    private fun now() = System.currentTimeMillis()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.openai.com/v1"

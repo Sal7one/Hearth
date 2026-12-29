@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caption_sentence_context">استخدام سياق الجملة</string>
+    <string name="caption_sentence_context_help">يترجم Hearth كل مقطع فور وصوله ويحدّث الترجمة مع استمرار الجملة. يبقى توقيت ظهور النص الأصلي كما هو.</string>
+    <string name="caption_sentence_context_off">يترجم Hearth كل مقطع على حدة. فعّل هذا الخيار إذا امتدت الجملة عبر عدة مقاطع.</string>
+    <string name="caption_sentence_context_auto">تدعم ميزة سياق الجملة %1$s. اختر لغة الكلام إذا تعذّر اكتشافها تلقائيًا.</string>
+    <string name="caption_sentence_context_voice">قد تنتظر القراءة الصوتية قليلًا حتى يصل المقطع التالي.</string>
+</resources>

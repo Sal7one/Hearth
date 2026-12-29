@@ -174,8 +174,11 @@ class CaptionSpeechModelPickerUiTest {
         compose.onNodeWithContentDescription(context.getString(R.string.ui_caption_settings_da0c8)).performClick()
         compose.onNodeWithText(context.getString(R.string.ui_cc_translation_508d4)).performClick()
         val toggle = compose.onNodeWithText(context.getString(R.string.caption_sentence_context))
-        toggle.performScrollTo().assertIsOn().performClick()
-        toggle.assertIsOff()
+        val voiceHint = compose.onNodeWithText(context.getString(R.string.caption_sentence_context_voice))
+        toggle.performScrollTo().assertIsOn().assertTextContains(context.getString(R.string.caption_sentence_context_help))
+        voiceHint.assertDoesNotExist()
+        toggle.performClick()
+        toggle.assertIsOff().assertTextContains(context.getString(R.string.caption_sentence_context_off))
         compose.runOnIdle {
             assertFalse(saved.value.useSentenceContext)
             assertEquals("ct2-quickmt-en-ar", saved.value.localTranslationModelId)
@@ -183,8 +186,17 @@ class CaptionSpeechModelPickerUiTest {
         }
         toggle.performClick()
         toggle.assertIsOn()
+        compose.runOnIdle { saved.value = saved.value.copy(speakCaptions = true) }
+        voiceHint.assertExists()
+        // QuickMT English → Arabic limits the choices even on a multilingual recognizer.
+        val autoHint = compose.onNodeWithText(context.getString(R.string.caption_sentence_context_auto, "English"))
+        autoHint.assertDoesNotExist()
+        compose.runOnIdle { saved.value = saved.value.copy(engine = CaptionEngineChoice.QWEN, streamLanguage = "auto") }
+        autoHint.assertExists()
         compose.runOnIdle { saved.value = saved.value.copy(mode = CaptionMode.CAPTIONS) }
         toggle.assertDoesNotExist()
+        voiceHint.assertDoesNotExist()
+        autoHint.assertDoesNotExist()
     }
 
     @Test fun cohereOverlayRepairsSavedAutoAndOnlyOffersExplicitLanguages() {

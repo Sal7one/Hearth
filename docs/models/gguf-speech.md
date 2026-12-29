@@ -34,9 +34,10 @@ models accept **English speech only**. Russian, Mandarin, Spanish and Arabic
 are translation targets there.
 
 All three return a finished line after a pause or when a speech window closes.
-For drafts while someone is speaking, try [TinyASR](tinyasr.md) on Android or
-desktop, or the bundled Vosk Small on Quest. For numbered speakers see the
-separate [Cohere Nano and Nemotron package](cohere-nemotron.md).
+Current Android source builds can also preview words with either NVIDIA
+Parakeet model. For streaming drafts, try [TinyASR](tinyasr.md) on Android
+or desktop, or the bundled Vosk Small on Quest. For numbered speakers see
+the separate [Cohere Nano and Nemotron package](cohere-nemotron.md).
 
 ## Install and select a model
 
@@ -47,9 +48,15 @@ Use an ARM64 build on an ARM64 phone. Android TV blocks local models.
 On an ARM64 phone, open **Easy Setup → Captions** and choose English.
 For English speech with Spanish subtitles, use the translation setup and
 select English as the spoken language and Spanish as the translation.
-**Recommended · Speed and accuracy** uses Parakeet 110M with Patient timing.
-**Faster captions · Standard** uses the same download with a shorter maximum
-window. Review the model and storage requirements before applying a preset.
+
+- **Current source builds** offer **Recommended · Auto timing** for
+  Parakeet 110M and **Parakeet Unified · Auto** for the larger model.
+  The maximum phrase lengths are six and eight seconds respectively.
+  **Shorter phrases · 4 s** uses the same 110M download. If a card shows
+  **Saved timing**, select the Auto card explicitly to replace the override.
+- **Android 0.34.0** offers **Recommended · Speed and accuracy** for
+  Parakeet 110M with Patient timing and **Faster captions · Standard**
+  for shorter phrases. These APKs show completed Parakeet phrases only.
 
 To pick the files yourself, use the model browser.
 
@@ -63,9 +70,11 @@ To pick the files yourself, use the model browser.
 3. Select the installed model, check **Spoken language (CC)** and start
    captions. Parakeet uses the CPU. Cohere uses the existing Transcribe 2
    engine, which can also offer Vulkan on supported devices.
-4. Try **Patient** under caption delivery when a sentence gets cut in two.
-   This allows up to 12 seconds of uninterrupted speech. Standard allows
-   four seconds. Both finish the line after 600 ms of silence.
+4. Start with **Auto** where available. If names or sentences get cut in
+   two, try **Patient** under caption delivery. It allows up to 12 seconds of
+   uninterrupted speech. Standard allows four seconds. Both request a
+   600 ms pause to finish a line early. See the [Android overlay timing
+   guide](../android-overlay-timing.md) for the limits on early drafts.
 
 ### Windows x64 and Apple silicon
 
@@ -107,11 +116,11 @@ or to start without downloading a model. See [Quest Live setup](../../quest/READ
 
 ## What we measured
 
-For English on a phone, start with **Parakeet 110M → Patient** if preserving
-long phrases matters. In the [production Android tests](../benchmarks/2026-12-28-hex/data/production-android.md)
-it made 13 word errors in 140 reference words, down from 24 on Standard.
-It finished the same 55.96 seconds of audio in 3.71 seconds. Standard is
-useful when you want lines to appear sooner during uninterrupted speech.
+In the [production Android tests](../benchmarks/2026-12-28-hex/data/production-android.md),
+**Parakeet 110M → Patient** made 13 word errors in 140 reference words,
+down from 24 on Standard. It processed 55.96 seconds of recorded speech in
+3.71 seconds. That measurement predates live previews and excludes the
+time a listener spends waiting for a caption.
 
 On the [Windows build with Vulkan](../benchmarks/2026-12-28-hex/README.md#checks-after-integration),
 110M processed those recordings in 0.284 seconds on an RTX 5070. Cohere

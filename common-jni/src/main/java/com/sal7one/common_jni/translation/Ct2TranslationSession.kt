@@ -42,8 +42,20 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
         .filter { spec.supports(it, target) }
         .map { TranslationDirection(it, target) }.toSet()
     override val executionInfo get() = "CPU · CTranslate2 4.8.3 · Ruy · ${if(spec.quickMtInt8 || spec.tokenizerMode in 1..3) "INT8_FLOAT32" else "FLOAT32"} · 2 threads · greedy" + if (spec.tokenizerMode==2 || spec.tokenizerMode==4) " · $arabicDialect" else ""
-    override suspend fun translate(text: String, direction: TranslationDirection): String = withContext(Dispatchers.IO) {
+    override suspend fun translate(text: String, direction: TranslationDirection): String {
         require(spec.supports(direction.source,direction.target)) { "${spec.label} does not support ${direction.source} → ${direction.target}" }
+        return decode(text, direction.target)
+    }
+
+    /** SMaLL-100 takes a target prefix and the original text. Its input contains no
+     * source tag. Only the live draft worker can use it before ASR reports a language. */
+    internal suspend fun translateUnidentifiedDraft(text: String, target: String): String {
+        require(spec.id == "ct2-small100-int8" && spec.tokenizerMode == 1 && target in spec.targets)
+        require(text.isNotBlank() && text.length <= 240)
+        return decode(text, target)
+    }
+
+    private suspend fun decode(text: String, targetLanguage: String): String = withContext(Dispatchers.IO) {
         val current=handle.get();check(current!=0L) { "CT2 session is closed" }
         val context=currentCoroutineContext()
         fun ensureRunning() {
@@ -54,7 +66,7 @@ class Ct2TranslationSession private constructor(private val spec: Ct2ModelSpec, 
         if (text.length <= Ct2TextTranslation.MAX_REQUEST_CHARACTERS && text.isStandaloneDecoration()) {
             return@withContext text
         }
-        val normalized=TranslationLanguages.normalize(direction.target)
+        val normalized=TranslationLanguages.normalize(targetLanguage)
         val target=when { spec.tokenizerMode==2 || spec.tokenizerMode==4 -> arabicDialect; spec.tokenizerMode==1 && normalized=="fil" -> "tl"; else -> normalized }
         val targetBytes=target.toByteArray(Charsets.UTF_8)
         try {

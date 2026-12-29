@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_live_auto">自动</string>
+    <string name="setup_live_detect">自动识别说话语言</string>
+    <string name="setup_live_auto_help">可在英语、阿拉伯语、西班牙语、俄语和中文之间切换。如有误判，请在上方指定说话语言。</string>
+    <string name="setup_live_parakeet">英语实时翻译</string>
+    <string name="setup_live_parakeet_multi">英语实时翻译 · 多语言翻译模型</string>
+    <string name="setup_live_parakeet_detail">边听边看双语字幕。暂定字幕会随语音更新，停顿 %2$s 秒或连续说话 %1$s 秒后定稿。</string>
+    <string name="setup_live_multilingual">多语言实时翻译</string>
+    <string name="setup_live_multilingual_detail">双语字幕会随着语句的展开而更新。这组模型可用于英语、阿拉伯语、西班牙语、俄语和中文。</string>
+    <string name="setup_live_sentence">翻译完整短语</string>
+    <string name="setup_live_sentence_detail">较大的翻译模型会等待每个短语结束，翻译可能稍慢。请指定说话语言。</string>
+</resources>

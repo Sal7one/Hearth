@@ -27,6 +27,38 @@ class DeepgramTranscriptTest {
         assertNull(transcript.finish())
     }
 
+    @Test fun silenceEndpointCommitsOnlyStableWordsPreservingTheNextDraft() {
+        val transcript = DeepgramTranscript()
+        transcript.accept(stable("Hello", 0.3))
+        transcript.accept(stable("there", 1.4))
+        transcript.accept(result("next"))
+        assertNull(transcript.utteranceEnd(endpoint(-1.0)))
+        assertNull(transcript.utteranceEnd(JSONObject()))
+        assertNull(transcript.utteranceEnd(endpoint(0.3)))
+        assertEquals(DeepgramTranscript.Update("next", "Hello there"), transcript.utteranceEnd(endpoint(1.4000001)))
+        assertNull(transcript.utteranceEnd(endpoint(1.4)))
+        assertEquals(DeepgramTranscript.Update("next"), transcript.accept(stable("there", 1.4, end = true)))
+        assertEquals("next", transcript.accept(stable("next", 2.6, end = true)).final)
+        assertNull(transcript.finish())
+    }
+
+    @Test fun outOfOrderEndpointWaitsForMatchingFinalAndIgnoresStaleBoundaries() {
+        val transcript = DeepgramTranscript()
+        transcript.accept(result("maybe"))
+        assertNull(transcript.utteranceEnd(endpoint(1.0)))
+        assertEquals("yes", transcript.accept(stable("yes", 1.0)).final)
+        transcript.accept(stable("yes", 2.0))
+        assertNull(transcript.utteranceEnd(endpoint(1.0)))
+        assertEquals("yes", transcript.utteranceEnd(endpoint(2.0))?.final)
+        assertNull(transcript.finish())
+    }
+
+    private fun endpoint(time: Double) = JSONObject().put("last_word_end", time)
+    private fun stable(text: String, time: Double, end: Boolean = false) = result(text, stable = true, end = end).also {
+        it.getJSONObject("channel").getJSONArray("alternatives").getJSONObject(0)
+            .put("words", JSONArray().put(JSONObject().put("end", time)))
+    }
+
     private fun result(text: String, stable: Boolean = false, end: Boolean = false): JSONObject = JSONObject()
         .put("is_final", stable)
         .put("speech_final", end)

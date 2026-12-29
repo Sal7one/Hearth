@@ -35,6 +35,17 @@ class TvCaptionPresentationTest {
         assertEquals("Current\nحالي", tvCaptionText(content, config.copy(tvSubtitleMode = false, historyLines = 0)))
     }
 
+    @Test fun nonfatalNoticesKeepTheSelectedCaptionsVisibleAtTheBottom() {
+        val spoken = content.copy(partial = "Next source")
+        val cc = config.copy(mode = CaptionMode.CAPTIONS)
+        assertEquals("Save failed\nOffline\nNext source", tvCaptionText(spoken, cc, "Save failed", "Offline"))
+        assertEquals("Offline\nEarlier\nCurrent\nNext source",
+            tvCaptionText(spoken, cc.copy(tvSubtitleMode = false), translationNotice = "Offline"))
+        val strict = config.copy(display = CaptionDisplay.TRANSLATED)
+        assertEquals("Offline\nحالي", tvCaptionText(spoken, strict, translationNotice = "Offline"))
+        assertEquals("Offline", tvCaptionText(spoken.copy(history = emptyList()), strict, translationNotice = "Offline"))
+    }
+
     @Test fun temporaryOriginalChoiceAppliesToTvSubtitlesAndPanelAndReplacesItOnArrival() {
         val translated = config.copy(display = CaptionDisplay.TRANSLATED, historyLines = 0)
         val enabled = translated.copy(showOriginalWhileTranslating = true)

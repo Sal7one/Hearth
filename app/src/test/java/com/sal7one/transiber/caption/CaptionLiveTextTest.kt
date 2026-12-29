@@ -46,7 +46,23 @@ class CaptionLiveTextTest {
         val paragraphs = CaptionLiveText.paragraphs(content, translated.copy(display = CaptionDisplay.BOTH))
         assertEquals(listOf("Older original", "ترجمة قديمة طويلة", "Newest source partial"), paragraphs.map { it.text })
         assertEquals(listOf(false, true, false), paragraphs.map { it.translated })
-        assertFalse(paragraphs.last().chunks.single().faded)
+        assertEquals(listOf(true, false, false), paragraphs.map { it.chunks.single().faded })
+    }
+
+    @Test fun translationCatchingUpHighlightsBothTracksWithoutMovingTheNewestSource() {
+        val config = translated.copy(display = CaptionDisplay.BOTH)
+        val first = CaptionLine("First", "Primero", id = 1)
+        val second = CaptionLine("Second", id = 2)
+        val pending = CaptionReadingSnapshot(listOf(first, second), "Third", null)
+        val before = CaptionLiveText.paragraphs(pending, config).flatMap { it.chunks }
+        assertEquals(listOf("Primero", "Third"), before.filterNot { it.faded }.map { it.text })
+        val updated = pending.copy(history = listOf(first, second.copy(translation = "Segundo")))
+        val after = CaptionLiveText.paragraphs(updated, config).flatMap { it.chunks }
+        assertEquals(listOf("First", "Primero", "Second", "Segundo", "Third"), after.map { it.text })
+        assertEquals(listOf("Segundo", "Third"), after.filterNot { it.faded }.map { it.text })
+        val targetOnly = updated.copy(partial = "", partialTranslation = "Tercero")
+        val reversed = CaptionLiveText.paragraphs(targetOnly, config).flatMap { it.chunks }
+        assertEquals(listOf("Second", "Tercero"), reversed.filterNot { it.faded }.map { it.text })
     }
 
     @Test fun translationOnlyPreservesLastTargetWhilePendingAndFailedSourcesStayHidden() {

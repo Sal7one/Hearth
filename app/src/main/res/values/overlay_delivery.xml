@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_delivery_auto">Auto · Recommended</string>
+    <string name="overlay_delivery_use_auto">Use Auto · %1$s s max</string>
+    <string name="overlay_delivery_summary">Up to %1$s s per phrase · %2$s s pause</string>
+    <string name="overlay_delivery_manual">Manual · Up to %1$s s per phrase · %2$s s pause</string>
+    <string name="overlay_delivery_adjust">Adjust timing</string>
+    <string name="overlay_delivery_hide">Hide options</string>
+    <string name="overlay_delivery_streaming">Live drafts can change as you speak. The engine decides when a phrase is final.</string>
+    <string name="overlay_delivery_preview">Drafts can appear while you speak if the device keeps up. A pause or the phrase limit triggers a final pass.</string>
+    <string name="overlay_delivery_finals">Captions appear after a pause or at the phrase limit. Shorter phrases can lose context.</string>
+    <string name="overlay_delivery_tradeoff">Short windows can split words. Changing timing restarts recognition and clears the current text.</string>
+    <string name="overlay_delivery_hidden">Live drafts are hidden. Only final captions appear.</string>
+    <string name="overlay_delivery_enable_drafts">Show live drafts</string>
+    <string name="overlay_delivery_batch">This provider receives short audio clips. Choose a streaming service for live drafts.</string>
+</resources>

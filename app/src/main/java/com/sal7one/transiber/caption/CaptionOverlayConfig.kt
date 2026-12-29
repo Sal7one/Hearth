@@ -94,7 +94,7 @@ enum class CaptionEngineChoice(val label: String, val explanation: String) {
         "OpenAI-compatible Whisper API with your own key: top accuracy, " +
             "any language, needs network (play distribution only).",
     ),
-    PARAKEET("NVIDIA Parakeet (local)", "English only. Choose 110M with Patient for accuracy or Standard for faster captions."),
+    PARAKEET("NVIDIA Parakeet (local)", "English only. Start with 110M and Auto timing. Shorter windows can split phrases."),
     TSTT("tstt (experimental)", "ARM64 CPU. Parakeet and Conformer recognize English. Cohere Nano supports 14 spoken languages. Captions appear after each phrase."),
 }
 

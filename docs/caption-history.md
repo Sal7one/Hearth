@@ -18,8 +18,8 @@ Android's document picker.
 | Structured provider with independent source and translation runs (Soniox) | Separate run identities; no invented sentence/word alignment. Source-only and translated-only entries remain recognizable. |
 | Error, empty final, audio or live partial | No transcript invented. Existing valid text remains; actual errors stay visible. |
 
-The saved pair is independent of the overlay's Original/Translated/Both display
-filter, font/height, visible-line count and optional TTS. Known language tags and
+The saved pair is independent of the overlay's language display, temporary
+original captions, font size, visible-line count and read-aloud. Known language tags and
 engine/input-source metadata are retained per line. Unknown source language is
 null; the translation target never becomes an assumed source language.
 
@@ -30,22 +30,29 @@ switch it off while captions are running. Open the floating overlay settings
 and choose **CC & translation**. The same switch appears next to the
 translator in advanced caption setup. Saving history remains off by default.
 
-This option works with local speech models such as Cohere Nano and a local
-text translator. Hearth looks for unfinished English or Arabic phrases.
-For example, if one caption ends with “Can you give me” and the next starts
-with “a hand with these boxes?”, Hearth can translate the whole question.
-The first caption appears immediately. The next part updates the same row.
+This option works with a supported local speech model and a local text
+translator. If a caption ends with “Can you give me” and the next starts
+with “a hand with these boxes?”, Hearth can revise the translation of the
+first phrase into the whole question. Original captions follow the speech
+model's [own timing](android-overlay-timing.md).
 
-Hearth considers only the next final caption, within five seconds and up to
-320 characters combined. It skips language changes, mixed scripts and changes
-in speaker number. Without speaker labels it can mistake a new voice for the
-same speaker. Clear or pause captions to start fresh. Cloud connections keep
-their existing behavior.
+- **Android 0.34.0** can join an unfinished English or Arabic phrase to the
+  next final caption.
+- **Current Android source builds** can combine up to four consecutive
+  final captions in English, Arabic, Spanish, Chinese or Russian. Only an
+  unfinished phrase can take another fragment. A complete sentence closes
+  the group.
 
-When read-aloud is on, Hearth shortens the window to 1.2 seconds to limit
-speech delay. It speaks a settled translation once. If you save history,
-Hearth updates the original in place and saves the settled translation.
-Sentence context works without saved history.
+The limits are five seconds from the first final caption and 320 characters
+combined. Read-aloud shortens the limit to 1.2 seconds and speaks a settled
+translation once. Hearth skips language changes, mixed scripts and changes
+in speaker number. Without speaker labels it can mistake a new voice for
+the same speaker. Clear or pause captions to start fresh.
+
+Sentence context works without saved history. If you enable saving, Hearth
+updates the original in place and saves the settled translation. Temporary
+drafts stay out of history. Cloud speech and cloud text translation use
+their own timing.
 
 ## Consent, ordering and ownership
 

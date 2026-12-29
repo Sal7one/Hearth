@@ -20,6 +20,10 @@
 #include "whisper/whisper_engine.h"
 #endif
 
+#if WITH_VOSK
+#include "vosk/vosk_engine.h"
+#endif
+
 #if WITH_FFMPEG
 #include "ffmpeg/ffmpeg_pipeline.h"
 #endif
@@ -697,6 +701,26 @@ Java_com_sal7one_common_1jni_engine_vosk_VoskEngine_nativeGetPartialVosk(JNIEnv*
     std::string result = engine->getPartial();
     return result.empty() ? nullptr : jni::utf8ToJString(env, result);
 
+    JNI_TRY_CATCH_END(env, nullptr)
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_sal7one_common_1jni_engine_vosk_VoskEngine_nativeTakeVoskCaptions(
+    JNIEnv* env, jobject, jlong handle, jboolean finish
+) {
+    JNI_TRY_CATCH_BEGIN
+#if WITH_VOSK
+    auto lease = EngineRouter::getInstance().getEngine(handle, EngineType::VOSK);
+    auto* engine = lease ? dynamic_cast<stt::VoskEngine*>(lease.operator->()) : nullptr;
+    if (!engine) {
+        jni::throwIllegalStateException(env, "Invalid Vosk handle");
+        return nullptr;
+    }
+    return jni::utf8ToJString(env, engine->takeCaptionSnapshot(finish == JNI_TRUE));
+#else
+    jni::throwIllegalStateException(env, "Vosk is unavailable");
+    return nullptr;
+#endif
     JNI_TRY_CATCH_END(env, nullptr)
 }
 

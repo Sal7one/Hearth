@@ -2,7 +2,9 @@ package com.sal7one.transiber.caption
 
 import android.content.Context
 import android.util.Log
+import com.sal7one.common_jni.speech.SpeechLanguage
 import com.sal7one.common_jni.engine.SttEngine
+import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.common_jni.translation.TranslationTiming
 import com.sal7one.common_jni.engine.SttPcmInput
 import com.sal7one.transiber.byok.ApiKeyStore
@@ -53,6 +55,9 @@ data class CaptionLine(
     val primaryRole: CaptionTextRole = CaptionTextRole.SOURCE,
     val speaker: Int? = null,
     val speakerName: String? = null,
+    /** Display only. Never persisted or read aloud while the final translation is pending. */
+    val previewTranslation: String? = null,
+    val sourceLanguage: String? = null,
 )
 
 /** Grace after a Whisper voice-end (partial cleared) before promoting. */
@@ -245,6 +250,10 @@ class CaptionEngineController(
         // picker: Arabic vs English Vosk, tiny vs base Whisper, ...).
         val availableModels: List<ModelOption> = emptyList(),
         val partialRole: CaptionTextRole = CaptionTextRole.SOURCE,
+        val partialLanguage: String? = null,
+        /** Recent translations for this partial only, newest first. A corrected ending
+         * can still share a shorter, already translated beginning. */
+        val translatedPrefixes: List<Pair<String, String>> = emptyList(),
     )
 
     private val scope = externalScope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -261,6 +270,15 @@ class CaptionEngineController(
     private val cloudCaptionIds = linkedMapOf<Long, Pair<Long, Long>>()
     private var localTranslationBridge: com.sal7one.common_jni.translation.CaptionTranslationBridge? = null
     private var sentenceContext: CaptionSentenceContext? = null
+    private val draftTranslation = CaptionDraftTranslation(scope) { text, translation ->
+        _state.update { state ->
+            if (state.status != Status.ERROR && CaptionDraftTranslation.compatible(text, state.partial))
+                state.copy(partialTranslation = translation,
+                    translatedPrefixes = listOf(text to translation) + state.translatedPrefixes.take(2))
+            else state
+        }
+    }
+    private var firstVisibleLineId = 0L
     private var translationCleanup: Job? = null
     private var translationGeneration = 0L
 
@@ -339,6 +357,8 @@ class CaptionEngineController(
         config.mode == CaptionMode.TRANSLATE && activeRoute.secondStage
 
     private var pollJob: Job? = null
+    @Volatile private var finishVosk = false
+    private var legacyPreviewJob: Job? = null
     private var audioJob: Job? = null
     @Volatile private var audioQueue = CaptionAudioQueue()
 
@@ -377,7 +397,7 @@ class CaptionEngineController(
             stopping = false
             val generation = ++sessionGeneration
             lastActivityMs = System.currentTimeMillis()
-            stopInternal(promotePending = false)
+            stopInternal()
             translationScope = CoroutineScope(SupervisorJob() + translationDispatcher)
             audioQueue.cancel()
             audioQueue = CaptionAudioQueue()
@@ -406,6 +426,8 @@ class CaptionEngineController(
                     }
                     engine = loaded.legacy
                     localSpeech = loaded.speech
+                    // A live preference may have changed while weights were being loaded.
+                    localSpeech?.setParakeetDraftsEnabled(currentConfig.showPartial)
                     if (preparingTranslation) {
                         // Preserve a preparation error if the translator failed before ASR finished.
                         _state.update { it.copy(status = Status.RUNNING) }
@@ -421,14 +443,14 @@ class CaptionEngineController(
                 } catch (e: CancellationException) { throw e }
                 catch (e: LinkageError) {
                     if (generation == sessionGeneration) {
-                        stopInternal(promotePending = false)
+                        stopInternal()
                         reportError(e.toString())
                         onComplete(false)
                     }
                 }
                 catch (e: Exception) {
                     if (generation == sessionGeneration) {
-                        stopInternal(promotePending = false)
+                        stopInternal()
                         reportError(e.message ?: e.javaClass.simpleName)
                         onComplete(false)
                     }
@@ -437,8 +459,18 @@ class CaptionEngineController(
         }
     }
 
+    private fun State.withoutPreviews(clearPartial: Boolean = false) = copy(
+        history = if (history.none { it.previewTranslation != null }) history else history.map {
+            if (it.previewTranslation == null) it else it.copy(previewTranslation = null)
+        },
+        partial = if (clearPartial) "" else partial,
+        partialLanguage = if (clearPartial) null else partialLanguage,
+        partialTranslation = null,
+        translatedPrefixes = emptyList(),
+    )
+
     fun reportError(message: String) {
-        _state.update { it.copy(status = Status.ERROR, error = message) }
+        _state.update { it.withoutPreviews().copy(status = Status.ERROR, error = message) }
     }
 
     /** Stop processing immediately; the service retains consent for Resume. */
@@ -446,7 +478,7 @@ class CaptionEngineController(
         ++sessionGeneration
         stopping = true
         audioQueue.cancel()
-        stopInternal(promotePending = false)
+        stopInternal()
     }
 
     /** Config mutations that do not need an engine restart apply live. */
@@ -463,11 +495,24 @@ class CaptionEngineController(
             sentenceContext?.finish(readAloud = previous.speakCaptions && config.speakCaptions && !config.paused)
         }
         currentConfig = config
+        val changedSource = previous.streamLanguage != config.streamLanguage || previous.source != config.source
+        if (config.paused || !config.showPartial || previous.useSentenceContext != config.useSentenceContext ||
+            previous.display != config.display || previous.target != config.target || changedSource) {
+            draftTranslation.reset()
+            resetOpportunistic()
+            _state.update { it.withoutPreviews(clearPartial = config.paused || !config.showPartial || changedSource) }
+        }
         if (previous.inferSpeakerNames && !config.inferSpeakerNames) {
             speakerNames.clear()
             _state.update { state -> state.copy(history = state.history.map { it.copy(speakerName = null) }) }
         }
-        if (!config.speakCaptions || previous.speakerChoice != config.speakerChoice) releaseSpeaker()
+        if (!config.speakCaptions || previous.speakerChoice != config.speakerChoice ||
+            previous.mode != config.mode || previous.target != config.target ||
+            previous.textTranslationProviderId != config.textTranslationProviderId ||
+            previous.localTranslationModelId != config.localTranslationModelId) releaseSpeaker()
+        if (previous.showPartial != config.showPartial) {
+            localSpeech?.setParakeetDraftsEnabled(config.showPartial)
+        }
         val localOnlyChange = previous.effectiveEngine.speechBackend != null &&
             previous.speechSelectionRevision == config.speechSelectionRevision &&
             previous.effectiveEngine == config.effectiveEngine && previous.modelId == config.modelId &&
@@ -499,7 +544,11 @@ class CaptionEngineController(
         }
     }
 
-    private fun configureLocalTranslation(config: CaptionOverlayConfig) {
+    internal fun configureLocalTranslation(
+        config: CaptionOverlayConfig,
+        openTranslator: (() -> CancellableTextTranslator)? = null,
+    ) {
+        draftTranslation.reset()
         sentenceContext?.finish(readAloud = false)
         sentenceContext = null
         val previous = localTranslationBridge
@@ -508,7 +557,13 @@ class CaptionEngineController(
         val cleanup = translationCleanup
         translationCleanup = cleanupScope.launch { cleanup?.join(); previous?.awaitClosed() }
         val generation = ++translationGeneration
-        _state.update { it.copy(translationNotice = null, localTranslationMetrics = null) }
+        _state.update { state ->
+            state.copy(translationNotice = null, localTranslationMetrics = null, partialTranslation = null,
+                translatedPrefixes = emptyList(), history = state.history.map {
+                    if (it.translation == null && it.previewTranslation == null) it
+                    else it.copy(translation = null, previewTranslation = null)
+                })
+        }
         if (activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return
         if (config.localTranslationModelId.isBlank() && config.textTranslationProviderId in setOf("", "local")) {
             _state.update { it.copy(translationNotice = "Import and select a local translation model in Models to translate captions.") }
@@ -523,11 +578,15 @@ class CaptionEngineController(
             _state.update { it.copy(translationNotice = e.message ?: e.toString()) }; return
         }
         fun showTranslation(id: Long, text: String, stages: TranslationTiming, preview: Boolean) {
-            if (generation != translationGeneration || activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return
+            if (generation != translationGeneration || id < firstVisibleLineId ||
+                activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return
             if (!preview) historyRecorder?.translation(id, text, config.target.languageTag)
             if (_state.value.history.none { it.id == id }) return
             lastActivityMs = System.currentTimeMillis()
-            _state.update { it.copy(history = attachTranslationById(it.history, id, text),
+            // The target of a sentence in progress may be replaced under its original ID.
+            _state.update { it.copy(history = it.history.map { line ->
+                if (line.id == id) line.copy(translation = text, previewTranslation = null) else line
+            },
                 translationNotice = null, localTranslationMetrics =
                     "${snapshot.label} · load ${stages.preparationMs} ms · queue ${stages.queueMs} ms · infer ${stages.inferenceMs} ms") }
             if (!preview) speakLine(currentConfig, text)
@@ -538,7 +597,7 @@ class CaptionEngineController(
             open = {
                 pendingCleanup?.join()
                 CaptionDiagnostics.record(context, "${snapshot.label}: preparing text translation")
-                snapshot.open(context).also { opened ->
+                (openTranslator?.invoke() ?: snapshot.open(context)).also { opened ->
                     opened.executionInfo?.let { CaptionDiagnostics.record(context, "${snapshot.label}: $it") }
                 }
             },
@@ -553,9 +612,18 @@ class CaptionEngineController(
         )
         localTranslationBridge = bridge
         if (snapshot.cloud == null && config.effectiveEngine.speechBackend != null) {
-            sentenceContext = CaptionSentenceContext(scope, bridge, ::showTranslation) { id, text, readAloud ->
-                historyRecorder?.translation(id, text, config.target.languageTag)
-                if (readAloud) speakLine(currentConfig, text)
+            sentenceContext = CaptionSentenceContext(scope, bridge, ::showTranslation,
+                isCurrent = { generation == translationGeneration && activeRoute == CaptionTranslationRoute.TEXT_TRANSLATOR },
+                onFailedRevision = { id ->
+                    _state.update { state -> state.copy(history = state.history.map { line ->
+                        if (line.id == id) line.copy(translation = null, previewTranslation = null) else line
+                    }) }
+                },
+            ) { id, text, readAloud ->
+                if (generation == translationGeneration && id >= firstVisibleLineId) {
+                    historyRecorder?.translation(id, text, config.target.languageTag)
+                    if (readAloud) speakLine(currentConfig, text)
+                }
             }
         }
     }
@@ -564,7 +632,21 @@ class CaptionEngineController(
         if (activeRoute != CaptionTranslationRoute.TEXT_TRANSLATOR) return
         // Explicit user source overrides uncertain/mixed recognition metadata; never use target as source.
         val source = captionTranslationSource(resolvedSpokenLanguage, sourceLanguage)
-        localTranslationBridge?.offer(lineId, text, source)
+        val bridge = localTranslationBridge
+        if (_state.value.history.lastOrNull()?.let { it.id == lineId && it.previewTranslation != null } != true) {
+            bridge?.offer(lineId, text, source)
+            return
+        }
+        // A speculative prefix must disappear even if the bridge is closing or the queue is full.
+        val generation = translationGeneration
+        fun dropPreview() {
+            if (generation == translationGeneration) _state.update { state ->
+                state.copy(history = state.history.map { line ->
+                    if (line.id == lineId) line.copy(previewTranslation = null) else line
+                })
+            }
+        }
+        if (bridge?.offer(lineId, text, source, onFailure = { scope.launch { dropPreview() } }) != true) dropPreview()
     }
 
     private fun translationNoticeFor(config: CaptionOverlayConfig): String? = when (activeRoute) {
@@ -612,6 +694,7 @@ class CaptionEngineController(
                     sourceLanguage = spokenLanguage,
                     maxUtteranceMs = tuning.maxUtteranceMs,
                     silenceMs = tuning.silenceMs,
+                    parakeetDrafts = SpeechDeliveryPolicy.output(model.profile, tuning) == SpeechDeliveryOutput.PREVIEWS,
                     acceleration = acceleration,
                     gpuCacheDirectory = java.io.File(context.cacheDir, "speech-opencl"),
                 ),
@@ -850,8 +933,42 @@ class CaptionEngineController(
         }
     }
 
+    private fun recognizedLanguage(detected: String?) =
+        knownCaptionHistoryLanguage(captionTranslationSource(resolvedSpokenLanguage, detected)?.let(SpeechLanguage::normalize))
+
+    private fun State.prefixesFor(text: String, language: String?): List<Pair<String, String>> {
+        if (translatedPrefixes.isEmpty() || partialLanguage != language ||
+            partialRole != CaptionTextRole.SOURCE) return emptyList()
+        return translatedPrefixes.filter { (prefix, _) -> CaptionDraftTranslation.compatible(prefix, text) }
+    }
+
+    /** Publish the source and its compatible translated prefix in a single frame. */
+    private fun publishLocalDraft(text: String, detected: String?, metrics: String?, headroom: Boolean) {
+        val live = currentConfig
+        val shown = if (live.showPartial && !live.paused) text else ""
+        val role = primaryTextRole()
+        val language = if (shown.isNotBlank() && role == CaptionTextRole.SOURCE) recognizedLanguage(detected) else null
+        // Only a missing language tag can use SMaLL-100 without a source.
+        // A mixed-language result must drop any pending or visible guess.
+        val mixed = language == null && detected == "mul"
+        _state.update { state ->
+            if (!mixed && state.partial == shown && state.partialRole == role && state.partialLanguage == language &&
+                (metrics == null || metrics == state.localSpeechMetrics)) state
+            else {
+                val prefixes = if (mixed) emptyList() else state.prefixesFor(shown, language)
+                state.copy(partial = shown, partialRole = role, partialLanguage = language,
+                    partialTranslation = prefixes.firstOrNull()?.second,
+                    translatedPrefixes = prefixes, localSpeechMetrics = metrics ?: state.localSpeechMetrics)
+            }
+        }
+        if (live.mode == CaptionMode.TRANSLATE) {
+            draftTranslation.update(shown, language, live, localTranslationBridge, headroom && !mixed)
+        }
+    }
+
     private fun startPolling() {
         pollJob?.cancel()
+        finishVosk = false
         lastPartial = ""
         displayedPartial = ""
         lastPartialAtMs = System.currentTimeMillis()
@@ -861,12 +978,14 @@ class CaptionEngineController(
         pollJob = scope.launch {
             var localRevision = -1L
             var lastMetricsNanos: Long? = null
+            var checkHeadroom = false
             while (isActive) {
                 val config = currentConfig
                 val speech = localSpeech
-                // Model events wake immediately. The timeout only refreshes queue/compute metrics.
+                // Model events wake immediately. Catch-up alone doesn't signal a new transcript,
+                // so recheck a draft briefly after a queue spike instead of waiting for metrics.
                 val local = if (speech != null) {
-                    withTimeoutOrNull(500L) { speech.awaitChange(localRevision) }
+                    withTimeoutOrNull(if (checkHeadroom) 80L else 500L) { speech.awaitChange(localRevision) }
                     // Drain outside the timeout: cancellation must never discard a delivered final.
                     speech.snapshot()
                 } else {
@@ -875,7 +994,8 @@ class CaptionEngineController(
                     when (val remote = engine) {
                         is com.sal7one.transiber.byok.StreamingCloudEngine -> withTimeoutOrNull(1_000L) { remote.awaitChange() }
                         is RemoteWhisperEngine -> withTimeoutOrNull(1_000L) { remote.awaitChange() }
-                        else -> delay(if (config.effectiveEngine == CaptionEngineChoice.VOSK) 500L else 100L)
+                        is VoskEngine -> delay(VoskEngine.CAPTION_POLL_MS)
+                        else -> delay(100L)
                     }
                     null
                 }
@@ -899,17 +1019,29 @@ class CaptionEngineController(
                             local.pendingSamples / 16000.0,
                             local.realTimeFactor?.let { String.format(java.util.Locale.ROOT, "%.2f×", it) } ?: "measuring…")
                     } else null
-                    val shown = if (currentConfig.showPartial) text else ""
-                    val role = primaryTextRole()
-                    _state.update {
-                        if (it.partial == shown && it.partialTranslation == null && it.partialRole == role &&
-                            (metrics == null || metrics == it.localSpeechMetrics)) it
-                        else it.copy(partial = shown, partialTranslation = null, partialRole = role,
-                            localSpeechMetrics = metrics ?: it.localSpeechMetrics)
-                    }
+                    val fastEnough = (local.realTimeFactor ?: 1.0) < 0.7
+                    checkHeadroom = changed && fastEnough && local.pendingSamples > 3_200 &&
+                        localTranslationBridge != null && text.isNotBlank() && currentConfig.showPartial
+                    publishLocalDraft(text, local.partial?.sourceLanguage, metrics,
+                        headroom = fastEnough && local.pendingSamples <= 3_200)
                     continue
                 }
                 val current = engine ?: break
+                if (current is VoskEngine) {
+                    // Drain actual recognizer endpoints, including consecutive identical sentences.
+                    // An interim hypothesis is never a final, even if it sits unchanged.
+                    val ending = finishVosk
+                    val vosk = try { current.takeCaptionSnapshot(finish = ending) }
+                        catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { reportError("Transcription: ${e.message}"); break }
+                    if (!isActive) break
+                    vosk.finals.forEach { promoteFinal(it) }
+                    val shown = if (currentConfig.showPartial && !currentConfig.paused) vosk.partial else ""
+                    if (shown.isNotBlank() && shown != _state.value.partial) lastActivityMs = System.currentTimeMillis()
+                    _state.update { it.copy(partial = shown, partialTranslation = null, partialRole = primaryTextRole()) }
+                    if (ending) break
+                    continue
+                }
                 val streaming = current as? com.sal7one.transiber.byok.StreamingCloudEngine
                 val snapshot = streaming?.takeSnapshot()
                 val partial = try { snapshot?.partial ?: current.getPartialTranscript()?.text?.trim().orEmpty() }
@@ -945,13 +1077,11 @@ class CaptionEngineController(
                     // into history (word-by-word display). Providers emit
                     // the accumulated utterance (or replace it in place), so
                     // the raw interim is already safe to render as-is.
-                    lastPartial = partial
-                    lastPartialAtMs = now
-                    displayedPartial = partial
+                    val live = currentConfig
                     _state.update { current ->
                         current.copy(
-                            partial = if (config.showPartial && !config.paused) partial else "",
-                            partialTranslation = snapshot?.translation?.takeIf { it.isNotBlank() && config.showPartial },
+                            partial = if (live.showPartial && !live.paused) partial else "",
+                            partialTranslation = snapshot?.translation?.takeIf { it.isNotBlank() && live.showPartial && !live.paused },
                             partialRole = primaryTextRole(),
                         )
                     }
@@ -1136,23 +1266,33 @@ class CaptionEngineController(
         val joined = sentences?.continueWith(text, contextLanguage, speaker, endSamples)
         val name = if (config.inferSpeakerNames && speaker != null) speakerNames.observe(speaker, text) else null
         if (joined != null) {
-            val combined = joined.text + " " + text
-            _state.update { state -> state.copy(history = state.history.map { line ->
-                if (line.id != joined.id) line else line.copy(original = combined, translation = null, speakerName = name)
+            val combined = joined.combinedWith(text)
+            _state.update { state -> state.copy(partial = "", partialTranslation = null, partialLanguage = null,
+                translatedPrefixes = emptyList(), history = state.history.map { line ->
+                if (line.id != joined.id) line else line.copy(original = combined, speakerName = name)
             }) }
             val display = if (speaker == null) combined else "[S$speaker] $combined"
             recordHistoryText(joined.id, display, promotedAtMs, sourceLanguage)
+            draftTranslation.reset()
             return
         }
         val display = if (speaker == null) text else "[S$speaker] $text"
         val lineId = nextLineId.getAndIncrement()
+        val role = primaryTextRole()
+        val language = if (role == CaptionTextRole.SOURCE) recognizedLanguage(sourceLanguage) else null
         _state.update { current ->
+            val preview = if (speaker == null && language != null && language != config.target.languageTag)
+                current.prefixesFor(text, language).firstOrNull()?.second else null
             current.copy(
+                partial = "",
+                partialTranslation = null,
+                partialLanguage = null,
+                translatedPrefixes = emptyList(),
                 history = buildList(minOf(current.history.size + 1, MAX_HISTORY)) {
                     val start = (current.history.size + 1 - MAX_HISTORY).coerceAtLeast(0)
                     for (i in start until current.history.size) add(current.history[i])
-                    add(CaptionLine(original = text, id = lineId, primaryRole = primaryTextRole(),
-                        speaker = speaker, speakerName = name))
+                    add(CaptionLine(original = text, id = lineId, primaryRole = role,
+                        speaker = speaker, speakerName = name, previewTranslation = preview, sourceLanguage = language))
                 },
             )
         }
@@ -1160,6 +1300,8 @@ class CaptionEngineController(
         if (contextLanguage != null && sentences != null && CaptionFragment.unfinished(text, contextLanguage)) {
             sentences.preview(lineId, text, contextLanguage, speaker, endSamples, config.speakCaptions)
         } else enqueueLocalTranslation(lineId, text, sourceLanguage)
+        // Offer first so the idle translator can reuse a matching in-flight draft.
+        draftTranslation.reset()
         val marianPending = needsSecondStage(config) || activeRoute == CaptionTranslationRoute.TEXT_TRANSLATOR
         if (!marianPending) speakLine(config, text, sourceLanguage)
         if (needsSecondStage(config)) {
@@ -1350,7 +1492,9 @@ class CaptionEngineController(
                 return
             }
             displayedPartial = display
-            _state.update { it.copy(partial = display, partialTranslation = null, partialRole = primaryTextRole()) }
+            _state.update { it.copy(partial = display,
+                partialTranslation = if (it.partial == display) it.partialTranslation else null,
+                partialRole = primaryTextRole()) }
         }
     }
 
@@ -1372,9 +1516,10 @@ class CaptionEngineController(
         opportunisticTranslation = null
         val target = config.target
         val generation = sessionGeneration
-        translationScope.launch {
+        legacyPreviewJob?.cancel()
+        legacyPreviewJob = translationScope.launch {
             val result = translationLayer.translate(text, target)
-            if (generation != sessionGeneration) return@launch
+            if (!isActive || generation != sessionGeneration || opportunisticText != text) return@launch
             when (result) {
                 is TranslationResult.Translated -> {
                     opportunisticTranslation = result.text
@@ -1391,6 +1536,8 @@ class CaptionEngineController(
     }
 
     private fun resetOpportunistic() {
+        legacyPreviewJob?.cancel()
+        legacyPreviewJob = null
         opportunisticText = null
         opportunisticTranslation = null
     }
@@ -1436,6 +1583,9 @@ class CaptionEngineController(
 
     fun clearTranscript() {
         if (clearingTranscript) return
+        (engine as? RemoteWhisperEngine)?.cancelInput()
+        draftTranslation.reset()
+        firstVisibleLineId = nextLineId.get()
         sentenceContext?.finish(readAloud = false)
         speakerNames.clear()
         historyRecorder?.boundary()
@@ -1445,7 +1595,8 @@ class CaptionEngineController(
         partialSinceMs = null
         resetOpportunistic()
         releaseSpeaker()
-        _state.update { it.copy(history = emptyList(), partial = "", partialTranslation = null,
+        _state.update { it.copy(history = emptyList(), partial = "", partialTranslation = null, partialLanguage = null,
+            translatedPrefixes = emptyList(),
             partialRole = CaptionTextRole.SOURCE, translationNotice = null, localTranslationMetrics = null) }
         // Cloud reset() only clears its UI queue: old server audio can still return.
         // A new connection/request worker is the reliable boundary between videos.
@@ -1508,25 +1659,48 @@ class CaptionEngineController(
             audioJob?.join()
             if (gen != sessionGeneration) return@launch
             localSpeech?.finish()
+            if (engineAtStop is VoskEngine) {
+                // The poller owns the only endpoint cursor, including the final tail.
+                finishVosk = true
+                if (withTimeoutOrNull(DRAIN_MAX_MS) { pollJob?.join(); true } == null && gen == sessionGeneration)
+                    reportError("Vosk timed out while finishing the last caption")
+                if (gen != sessionGeneration) return@launch
+            }
+            val batchAtStop = engineAtStop as? RemoteWhisperEngine
+            batchAtStop?.onCaptureEnded()
             val cloudAtStop = engineAtStop as? com.sal7one.transiber.byok.StreamingCloudEngine
             cloudAtStop?.onCaptureEnded()
             val started = System.currentTimeMillis()
             while (CaptionDrainPolicy.shouldWait(System.currentTimeMillis(), started, lastActivityMs,
                 localSpeech?.state?.value == com.sal7one.common_jni.speech.SpeechProcessorState.Running ||
-                    cloudAtStop?.awaitingEndOfAudio == true,
+                    cloudAtStop?.awaitingEndOfAudio == true || batchAtStop?.awaitingEndOfAudio == true,
                 localTranslationBridge?.hasPendingWork == true, DRAIN_QUIET_MS, DRAIN_MAX_MS)
             ) {
                 delay(400)
             }
             if (gen != sessionGeneration) return@launch  // a new session took over
-            if (cloudAtStop?.awaitingEndOfAudio == true) reportError("Cloud speech timed out while finishing the last caption")
-            stopInternal(promotePending = true)
+            if (cloudAtStop?.awaitingEndOfAudio == true || batchAtStop?.awaitingEndOfAudio == true)
+                reportError("Cloud speech timed out while finishing the last caption")
+            // Only the legacy Whisper adapter uses a hypothesis as its last endpoint.
+            // Streaming interims must never enter settled captions or saved history.
+            if (engineAtStop is WhisperEngine && lastPartial.isNotBlank()) {
+                pollJob?.cancel()
+                promotePartial()
+                while (gen == sessionGeneration && System.currentTimeMillis() - started < DRAIN_MAX_MS &&
+                    (localTranslationBridge?.hasPendingWork == true ||
+                        translationScope.coroutineContext[Job]?.children?.any { it.isActive } == true)) delay(50)
+                if (gen != sessionGeneration) return@launch
+            }
+            stopInternal()
             _state.update { if (it.status == Status.ERROR) it else it.copy(status = Status.STOPPED) }
             onDrained?.invoke()
         }
     }
 
-    private fun stopInternal(promotePending: Boolean) {
+    private fun stopInternal() {
+        draftTranslation.reset()
+        _state.update { it.withoutPreviews(clearPartial = true) }
+        resetOpportunistic()
         sentenceContext?.finish(readAloud = false)
         sentenceContext = null
         speakerNames.clear()
@@ -1545,10 +1719,10 @@ class CaptionEngineController(
         audioJob = null
         audioQueue.cancel()
         val stale = engine
+        (stale as? RemoteWhisperEngine)?.cancelInput()
         val staleSpeech = localSpeech
         engine = null
         localSpeech = null
-        if (promotePending) promotePartial()
         if (stale != null || staleSpeech != null) {
             engineCleanup = cleanupScope.launch { try { stale?.release() } finally { staleSpeech?.close() } }
         }
@@ -1563,7 +1737,7 @@ class CaptionEngineController(
     fun shutdown() {
         shutDown = true
         ++sessionGeneration
-        stopInternal(promotePending = false)
+        stopInternal()
         audioQueue.cancel()
         cleanupScope.launch { onnxTranslator.release() }
         if (externalScope == null) scope.cancel()

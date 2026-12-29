@@ -1,0 +1,423 @@
+{
+  "pass": 2,
+  "device": "SM-S908E",
+  "model": "ct2-small100-int8",
+  "model_sha256": "24e8b51720b7267cfd8faacedce50128bf11c4327f039632a494deb5e1c421f6",
+  "source": "en",
+  "target": "es",
+  "cadence_ms": 900,
+  "runs": [
+    {
+      "context": true,
+      "open_and_warmup_ms": 832.526563,
+      "inputs": [
+        {
+          "id": 1,
+          "input": "Can you give me",
+          "at_ms": 834.429635,
+          "cc_ms": 5.267864000000031,
+          "source": "Can you give me"
+        },
+        {
+          "id": 1,
+          "input": "a hand?",
+          "at_ms": 1744.45453,
+          "cc_ms": 11.835260999999946,
+          "source": "Can you give me a hand?"
+        },
+        {
+          "id": 2,
+          "input": "I left my",
+          "at_ms": 2659.741301,
+          "cc_ms": 8.117396000000099,
+          "source": "I left my"
+        },
+        {
+          "id": 2,
+          "input": "keys on the",
+          "at_ms": 3572.064946,
+          "cc_ms": 8.316615000000183,
+          "source": "I left my keys on the"
+        },
+        {
+          "id": 2,
+          "input": "kitchen table.",
+          "at_ms": 4484.0063,
+          "cc_ms": 10.133490000000165,
+          "source": "I left my keys on the kitchen table."
+        },
+        {
+          "id": 3,
+          "input": "Please turn off the",
+          "at_ms": 5395.653748,
+          "cc_ms": 8.860000000000582,
+          "source": "Please turn off the"
+        },
+        {
+          "id": 3,
+          "input": "light.",
+          "at_ms": 6307.644424,
+          "cc_ms": 10.44296899999972,
+          "source": "Please turn off the light."
+        },
+        {
+          "id": 4,
+          "input": "I need to",
+          "at_ms": 7220.673955,
+          "cc_ms": 8.634374999999636,
+          "source": "I need to"
+        },
+        {
+          "id": 4,
+          "input": "book a",
+          "at_ms": 8134.655726,
+          "cc_ms": 7.3198959999999715,
+          "source": "I need to book a"
+        },
+        {
+          "id": 4,
+          "input": "table for two.",
+          "at_ms": 9045.293121,
+          "cc_ms": 9.571823000000222,
+          "source": "I need to book a table for two."
+        }
+      ],
+      "translations": [
+        {
+          "id": 1,
+          "revision": 1,
+          "at_ms": 1018.743697,
+          "after_input_ms": 184.31406200000004,
+          "source": "Can you give me",
+          "translation": "¿Me puedes dar"
+        },
+        {
+          "id": 1,
+          "revision": 2,
+          "at_ms": 2039.832863,
+          "after_input_ms": 295.3783330000001,
+          "source": "Can you give me a hand?",
+          "translation": "¿Me puedes dar una mano?"
+        },
+        {
+          "id": 2,
+          "revision": 1,
+          "at_ms": 2820.674217,
+          "after_input_ms": 160.9329160000002,
+          "source": "I left my",
+          "translation": "Dejo mi"
+        },
+        {
+          "id": 2,
+          "revision": 2,
+          "at_ms": 3852.337707,
+          "after_input_ms": 280.2727610000002,
+          "source": "I left my keys on the",
+          "translation": "Dejo las llaves en el"
+        },
+        {
+          "id": 2,
+          "revision": 3,
+          "at_ms": 4884.105414,
+          "after_input_ms": 400.09911399999964,
+          "source": "I left my keys on the kitchen table.",
+          "translation": "Dejo las llaves en la mesa de cocina."
+        },
+        {
+          "id": 3,
+          "revision": 1,
+          "at_ms": 5625.597133,
+          "after_input_ms": 229.9433850000005,
+          "source": "Please turn off the",
+          "translation": "Por favor apague el"
+        },
+        {
+          "id": 3,
+          "revision": 2,
+          "at_ms": 6582.583591,
+          "after_input_ms": 274.93916699999954,
+          "source": "Please turn off the light.",
+          "translation": "Por favor apague la luz."
+        },
+        {
+          "id": 4,
+          "revision": 1,
+          "at_ms": 7428.648538,
+          "after_input_ms": 207.97458300000017,
+          "source": "I need to",
+          "translation": "Necesitamos que"
+        },
+        {
+          "id": 4,
+          "revision": 2,
+          "at_ms": 8389.493746,
+          "after_input_ms": 254.83802000000014,
+          "source": "I need to book a",
+          "translation": "Necesito reservar una"
+        },
+        {
+          "id": 4,
+          "revision": 3,
+          "at_ms": 9395.099111,
+          "after_input_ms": 349.8059899999989,
+          "source": "I need to book a table for two.",
+          "translation": "Necesito hacer una mesa para dos."
+        }
+      ],
+      "finals": [
+        {
+          "id": 1,
+          "source": "Can you give me a hand?",
+          "translation": "¿Me puedes dar una mano?",
+          "revisions": 2
+        },
+        {
+          "id": 2,
+          "source": "I left my keys on the kitchen table.",
+          "translation": "Dejo las llaves en la mesa de cocina.",
+          "revisions": 3
+        },
+        {
+          "id": 3,
+          "source": "Please turn off the light.",
+          "translation": "Por favor apague la luz.",
+          "revisions": 2
+        },
+        {
+          "id": 4,
+          "source": "I need to book a table for two.",
+          "translation": "Necesito hacer una mesa para dos.",
+          "revisions": 3
+        }
+      ]
+    },
+    {
+      "context": false,
+      "open_and_warmup_ms": 778.845469,
+      "inputs": [
+        {
+          "id": 1,
+          "input": "Can you give me",
+          "at_ms": 782.962812,
+          "cc_ms": 3.6926560000000563,
+          "source": "Can you give me"
+        },
+        {
+          "id": 2,
+          "input": "a hand?",
+          "at_ms": 1689.569687,
+          "cc_ms": 5.97151000000008,
+          "source": "a hand?"
+        },
+        {
+          "id": 3,
+          "input": "I left my",
+          "at_ms": 2599.848593,
+          "cc_ms": 5.7983329999997295,
+          "source": "I left my"
+        },
+        {
+          "id": 4,
+          "input": "keys on the",
+          "at_ms": 3511.000051,
+          "cc_ms": 5.60192700000016,
+          "source": "keys on the"
+        },
+        {
+          "id": 5,
+          "input": "kitchen table.",
+          "at_ms": 4419.546665,
+          "cc_ms": 5.8467710000004445,
+          "source": "kitchen table."
+        },
+        {
+          "id": 6,
+          "input": "Please turn off the",
+          "at_ms": 5328.939008,
+          "cc_ms": 6.048280999999406,
+          "source": "Please turn off the"
+        },
+        {
+          "id": 7,
+          "input": "light.",
+          "at_ms": 6238.092029,
+          "cc_ms": 5.84197899999981,
+          "source": "light."
+        },
+        {
+          "id": 8,
+          "input": "I need to",
+          "at_ms": 7146.664841,
+          "cc_ms": 5.975989000000482,
+          "source": "I need to"
+        },
+        {
+          "id": 9,
+          "input": "book a",
+          "at_ms": 8055.624997,
+          "cc_ms": 6.470728999999665,
+          "source": "book a"
+        },
+        {
+          "id": 10,
+          "input": "table for two.",
+          "at_ms": 8964.263798,
+          "cc_ms": 8.218073000000004,
+          "source": "table for two."
+        }
+      ],
+      "translations": [
+        {
+          "id": 1,
+          "revision": 1,
+          "at_ms": 965.362135,
+          "after_input_ms": 182.39932299999998,
+          "source": "Can you give me",
+          "translation": "¿Me puedes dar"
+        },
+        {
+          "id": 2,
+          "revision": 1,
+          "at_ms": 1889.231457,
+          "after_input_ms": 199.66177000000016,
+          "source": "a hand?",
+          "translation": "¿Una mano?"
+        },
+        {
+          "id": 3,
+          "revision": 1,
+          "at_ms": 2770.04177,
+          "after_input_ms": 170.19317699999965,
+          "source": "I left my",
+          "translation": "Dejo mi"
+        },
+        {
+          "id": 4,
+          "revision": 1,
+          "at_ms": 3703.614998,
+          "after_input_ms": 192.61494700000003,
+          "source": "keys on the",
+          "translation": "Claves en el"
+        },
+        {
+          "id": 5,
+          "revision": 1,
+          "at_ms": 4623.167706,
+          "after_input_ms": 203.62104100000033,
+          "source": "kitchen table.",
+          "translation": "Mesa de cocina."
+        },
+        {
+          "id": 6,
+          "revision": 1,
+          "at_ms": 5556.234112,
+          "after_input_ms": 227.2951039999998,
+          "source": "Please turn off the",
+          "translation": "Por favor apague el"
+        },
+        {
+          "id": 7,
+          "revision": 1,
+          "at_ms": 6390.314737,
+          "after_input_ms": 152.22270799999933,
+          "source": "light.",
+          "translation": "luz."
+        },
+        {
+          "id": 8,
+          "revision": 1,
+          "at_ms": 7350.62958,
+          "after_input_ms": 203.964739,
+          "source": "I need to",
+          "translation": "Necesitamos que"
+        },
+        {
+          "id": 9,
+          "revision": 1,
+          "at_ms": 8219.897393,
+          "after_input_ms": 164.2723959999994,
+          "source": "book a",
+          "translation": "Libro A"
+        },
+        {
+          "id": 10,
+          "revision": 1,
+          "at_ms": 9173.275257,
+          "after_input_ms": 209.01145899999938,
+          "source": "table for two.",
+          "translation": "Mesa para dos."
+        }
+      ],
+      "finals": [
+        {
+          "id": 1,
+          "source": "Can you give me",
+          "translation": "¿Me puedes dar",
+          "revisions": 1
+        },
+        {
+          "id": 2,
+          "source": "a hand?",
+          "translation": "¿Una mano?",
+          "revisions": 1
+        },
+        {
+          "id": 3,
+          "source": "I left my",
+          "translation": "Dejo mi",
+          "revisions": 1
+        },
+        {
+          "id": 4,
+          "source": "keys on the",
+          "translation": "Claves en el",
+          "revisions": 1
+        },
+        {
+          "id": 5,
+          "source": "kitchen table.",
+          "translation": "Mesa de cocina.",
+          "revisions": 1
+        },
+        {
+          "id": 6,
+          "source": "Please turn off the",
+          "translation": "Por favor apague el",
+          "revisions": 1
+        },
+        {
+          "id": 7,
+          "source": "light.",
+          "translation": "luz.",
+          "revisions": 1
+        },
+        {
+          "id": 8,
+          "source": "I need to",
+          "translation": "Necesitamos que",
+          "revisions": 1
+        },
+        {
+          "id": 9,
+          "source": "book a",
+          "translation": "Libro A",
+          "revisions": 1
+        },
+        {
+          "id": 10,
+          "source": "table for two.",
+          "translation": "Mesa para dos.",
+          "revisions": 1
+        }
+      ]
+    }
+  ],
+  "start": {
+    "thermal": 0,
+    "battery_C": 32.2
+  },
+  "stop": {
+    "thermal": 0,
+    "battery_C": 32.4
+  }
+}

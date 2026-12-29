@@ -1,5 +1,7 @@
 package com.sal7one.transiber.caption
 
+import com.sal7one.common_jni.speech.SpeechLanguage
+
 /** Provenance of the engine's primary text, independent of the selected display mode. */
 enum class CaptionTextRole { SOURCE, TARGET, INTERMEDIATE }
 
@@ -33,8 +35,34 @@ internal object CaptionPresentation {
         )
     }
 
+    // A speaker in an Auto session can already be speaking the target language.
+    // Keep that line readable once, without inventing a translation or a history entry.
+    private fun visible(
+        original: String, translated: String?, role: CaptionTextRole, language: String?,
+        config: CaptionOverlayConfig,
+    ): CaptionVisiblePair {
+        val selection = display(config)
+        val auto = selection != CaptionDisplay.ORIGINAL && role == CaptionTextRole.SOURCE &&
+            config.effectiveEngine == CaptionEngineChoice.NEMOTRON && config.streamLanguage == "auto" &&
+            config.localTranslationEnabled && (config.textTranslationProviderId.isBlank() || config.textTranslationProviderId == "local")
+        if (auto && selection == CaptionDisplay.BOTH && language == null &&
+            original.isNotBlank() && translated?.trim().equals(original.trim(), ignoreCase = true)) {
+            return CaptionVisiblePair(original = original)
+        }
+        if (auto && language != null && SpeechLanguage.normalize(language) == config.target.languageTag && original.isNotBlank()) {
+            return if (selection == CaptionDisplay.TRANSLATED) CaptionVisiblePair(translation = original)
+            else CaptionVisiblePair(original = original)
+        }
+        return pair(original, translated, role, selection, config.showOriginalWhileTranslating)
+    }
+
+    private fun visible(line: CaptionLine, config: CaptionOverlayConfig) = visible(
+        line.original, line.translation ?: line.previewTranslation.takeIf { config.showPartial },
+        line.primaryRole, line.sourceLanguage, config,
+    )
+
     fun line(line: CaptionLine, config: CaptionOverlayConfig, includeName: Boolean = config.inferSpeakerNames): CaptionVisiblePair {
-        val visible = pair(line.original, line.translation, line.primaryRole, display(config), config.showOriginalWhileTranslating)
+        val visible = visible(line, config)
         val speaker = line.speaker ?: return visible
         if (visible.empty) return visible
         val name = line.speakerName?.takeIf { includeName }
@@ -44,15 +72,14 @@ internal object CaptionPresentation {
     }
 
     fun partial(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): CaptionVisiblePair =
-        pair(content.partial, content.partialTranslation, content.partialRole, display(config), config.showOriginalWhileTranslating)
+        visible(content.partial, content.partialTranslation, content.partialRole, content.partialLanguage, config)
 
     fun finals(content: CaptionReadingSnapshot, config: CaptionOverlayConfig, reading: Boolean): List<CaptionLine> {
         val limit = if (reading) content.history.size else config.historyLines.coerceIn(0, 8) + 1
         val selected = ArrayList<CaptionLine>(limit)
-        val display = display(config)
         for (index in content.history.indices.reversed()) {
             val item = content.history[index]
-            if (pair(item.original, item.translation, item.primaryRole, display, config.showOriginalWhileTranslating).empty) continue
+            if (visible(item, config).empty) continue
             selected.add(item)
             if (selected.size == limit) break
         }
@@ -66,7 +93,10 @@ internal object CaptionPresentation {
             .filter(String::isNotBlank).joinToString("\n")
 
     fun emptyText(content: CaptionReadingSnapshot, config: CaptionOverlayConfig): CaptionEmptyText {
-        val hasText = content.history.any { it.original.isNotBlank() || !it.translation.isNullOrBlank() } ||
+        val hasText = content.history.any {
+            it.original.isNotBlank() || !it.translation.isNullOrBlank() ||
+                (config.showPartial && !it.previewTranslation.isNullOrBlank())
+        } ||
             content.partial.isNotBlank() || !content.partialTranslation.isNullOrBlank()
         return when {
             !hasText -> CaptionEmptyText.LISTENING

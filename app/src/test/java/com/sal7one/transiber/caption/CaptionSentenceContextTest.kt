@@ -5,8 +5,12 @@ import com.sal7one.common_jni.speech.TranslationDirection
 import com.sal7one.common_jni.translation.CancellableTextTranslator
 import com.sal7one.common_jni.translation.CaptionTranslationBridge
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.*
@@ -62,22 +66,182 @@ class CaptionSentenceContextTest {
         assertFalse(fragment.joins(text, "en", 2, 150_000, 1300))
         assertFalse(fragment.joins(text, "en", 2, 65_000, 6600))
         assertFalse(fragment.joins("Yes, fine.", "en", 2, 65_000, 1300))
+        assertFalse(fragment.joins("Can you give me a hand?", "en", 2, 65_000, 1300))
+        assertFalse(CaptionFragment(13, "We are done!", "en", 2, 1, 0)
+            .joins("One more.", "en", 2, 65_000, 1300))
         assertFalse(fragment.joins("I saw أحمد", "en", 2, 65_000, 1300))
         assertFalse(fragment.joins("a".repeat(320), "en", 2, 65_000, 1300))
         assertTrue(CaptionFragment(13, "وصلنا إلى", "ar", null, 1, 0)
             .joins("المطار.", "ar", null, 16_001, 1000))
     }
 
-    private class Translator : CancellableTextTranslator {
+    @Test fun supportsExplicitAndDetectedSpokenLanguagesWithoutCrossingScriptsOrTargets() {
+        for ((tag, phrase, full) in listOf(
+            Triple("es-ES", "Necesito un", "Necesito un billete."),
+            Triple("ru-RU", "Можно пройти на", "Можно пройти на вокзал?"),
+            Triple("zh-CN", "请把", "请把门打开。"),
+        )) {
+            val language = tag.substringBefore('-')
+            assertTrue(local.canUseSentenceContext(tag))
+            assertEquals(language, sentenceLanguage(tag, language, "ar"))
+            assertNull(sentenceLanguage(tag, "en", "ar"))
+            assertNull(sentenceLanguage(tag, language, language))
+            assertTrue(CaptionFragment.unfinished(phrase, language))
+            assertFalse(CaptionFragment.unfinished(full, language))
+            val fragment = CaptionFragment(1, phrase, language, null, 0, 0)
+            val next = full.removePrefix(phrase).trimStart()
+            assertTrue(fragment.joins(next, language, null, 1, 1))
+            assertEquals(full, fragment.combinedWith(next))
+            assertFalse(fragment.joins("مرحبا", language, null, 1, 1))
+        }
+        assertFalse(CaptionFragment(1, "请把", "zh", null, 0, 0).joins("你好", "zh", null, 1, 1))
+    }
+
+    @Test fun rollingRevisionsCannotResetTheAudioOrWallClockDeadline() {
+        val head = CaptionFragment(1, "I want to", "en", 3, 10_000, 1_000)
+        val middle = head.extend("go to the", 60_000)
+        assertTrue(middle.joins("airport", "en", 3, 90_000, 6_000))
+        assertFalse(middle.joins("airport", "en", 3, 90_001, 5_000))
+        assertFalse(middle.joins("airport", "en", 3, 80_000, 6_001))
+        assertFalse(middle.joins("go to the", "en", 3, 80_000, 5_000))
+        assertFalse(middle.joins("airport", "en", 3, 60_000, 5_000))
+        assertFalse(middle.joins("airport", "en", 4, 80_000, 5_000))
+    }
+
+    private class Translator(private val response: (String) -> String = { "MT $it" }) : CancellableTextTranslator {
         override val id = "context-fixture"
         override val directions = setOf(TranslationDirection("en", "ar"))
         val calls = Channel<String>(Channel.UNLIMITED)
         override suspend fun translate(text: String, direction: TranslationDirection): String {
             calls.send(text)
-            return "MT $text"
+            return response(text)
         }
         override fun cancel() = Unit
         override fun close() = Unit
+    }
+
+    @Test fun fourFragmentsDuringStartupUseOneSlotAndOneSettledTranslation() = runBlocking {
+        val fake = Translator()
+        val load = CompletableDeferred<Unit>()
+        val final = Channel<Pair<Long, String>>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { load.await(); fake },
+            { id, text, _ -> final.trySend(id to text) }, {}, capacity = 1)
+        val context = CaptionSentenceContext(this, bridge, { _, _, _, _ -> fail("Obsolete preview") }) { _, _, _ ->
+            fail("Only the completed translation should settle")
+        }
+        try {
+            context.preview(7, "I want to", "en", 1, 16_000, false)
+            for ((index, part) in listOf("go to the", "store with", "my sister and").withIndex()) {
+                assertEquals(7L, context.continueWith(part, "en", 1, (index + 2) * 16_000L)?.id)
+            }
+            assertNull(context.continueWith("friends", "en", 1, 80_000))
+            load.complete(Unit)
+            val all = "I want to go to the store with my sister and"
+            assertEquals(7L to "MT $all", withTimeout(3000) { final.receive() })
+            assertEquals(all, fake.calls.receive())
+            assertTrue(fake.calls.tryReceive().isFailure)
+        } finally {
+            load.complete(Unit)
+            context.finish()
+            bridge.close()
+            bridge.awaitClosed()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun previewsAppearBeforeTheSpeechDeadlineAndOnlyTheLastRevisionIsRead() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        val main = CoroutineScope(StandardTestDispatcher(clock))
+        val visible = mutableListOf<String>()
+        val settled = mutableListOf<Pair<String, Boolean>>()
+        val bridge = CaptionTranslationBridge(this, "ar", { Translator() }, { _, _, _ -> fail() }, {})
+        val context = CaptionSentenceContext(main, bridge, { _, text, _, preview ->
+            assertTrue(preview)
+            visible.add(text)
+        }, now = { clock.currentTime }) { _, text, speak -> settled.add(text to speak) }
+        suspend fun deliver() {
+            withTimeout(3000) { while (bridge.hasPendingWork) yield() }
+            clock.runCurrent()
+        }
+        try {
+            context.preview(2, "I want to", "en", null, 16_000, true)
+            deliver()
+            assertEquals(listOf("MT I want to"), visible)
+            clock.advanceTimeBy(900)
+            assertNotNull(context.continueWith("go to the", "en", null, 30_400))
+            deliver()
+            assertEquals("MT I want to go to the", visible.last())
+            assertTrue(settled.isEmpty())
+            clock.advanceTimeBy(300)
+            clock.runCurrent()
+            context.finish()
+            assertEquals(listOf("MT I want to go to the" to true), settled)
+        } finally {
+            context.finish()
+            bridge.close()
+            bridge.awaitClosed()
+        }
+    }
+
+    @Test fun aLateResultAfterMutedFinishCannotRestartSpeech() = runBlocking {
+        val load = CompletableDeferred<Unit>()
+        val commits = Channel<Pair<String, Boolean>>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { load.await(); Translator() }, { _, _, _ -> fail() }, {})
+        val context = CaptionSentenceContext(this, bridge, { _, _, _, preview -> assertTrue(preview) }) {
+            _, text, speak -> commits.trySend(text to speak)
+        }
+        try {
+            context.preview(5, "Go to the", "en", null, 16_000, true)
+            context.finish(readAloud = false)
+            load.complete(Unit)
+            assertEquals("MT Go to the" to false, withTimeout(3000) { commits.receive() })
+            context.finish()
+            assertTrue(commits.tryReceive().isFailure)
+        } finally {
+            load.complete(Unit)
+            bridge.close()
+            bridge.awaitClosed()
+        }
+    }
+
+    @Test fun rejectedCorrectionRetainsThePreviousResultAndLeavesTheNewCaptionToItsCaller() = runBlocking {
+        val displayed = CompletableDeferred<Unit>()
+        val committed = mutableListOf<String>()
+        val bridge = CaptionTranslationBridge(this, "ar", { Translator() }, { _, _, _ -> fail() }, {})
+        val context = CaptionSentenceContext(this, bridge, { _, _, _, _ -> displayed.complete(Unit) }) {
+            _, text, _ -> committed.add(text)
+        }
+        try {
+            context.preview(4, "Pass me the", "en", null, 16_000, false)
+            withTimeout(3000) { displayed.await() }
+            bridge.close()
+            assertNull(context.continueWith("keys", "en", null, 28_000))
+            context.finish()
+            assertEquals(listOf("MT Pass me the"), committed)
+        } finally {
+            context.finish()
+            bridge.close()
+            bridge.awaitClosed()
+        }
+    }
+
+    @Test fun failedReplacementClearsTheOldVisibleTranslationWithoutCommittingIt() = runBlocking {
+        val fake = Translator { if (it.endsWith("?")) error("unavailable") else "MT $it" }
+        val displayed = CompletableDeferred<Unit>()
+        val failed = CompletableDeferred<Long>()
+        val bridge = CaptionTranslationBridge(this, "ar", { fake }, { _, _, _ -> fail() }, {})
+        val context = CaptionSentenceContext(this, bridge, { _, _, _, _ -> displayed.complete(Unit) },
+            onFailedRevision = { failed.complete(it) }) { _, _, _ -> fail("Obsolete commit") }
+        try {
+            context.preview(6, "Can you give me", "en", 1, 16_000, false)
+            withTimeout(3000) { displayed.await() }
+            assertNotNull(context.continueWith("a hand?", "en", 1, 30_000))
+            assertEquals(6L, withTimeout(3000) { failed.await() })
+        } finally {
+            context.finish()
+            bridge.close()
+            bridge.awaitClosed()
+        }
     }
 
     @Test fun visiblePreviewIsReplacedOnceAndTheNextStandaloneLineSettlesOnce() = runBlocking {

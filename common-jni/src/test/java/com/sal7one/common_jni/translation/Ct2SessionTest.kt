@@ -39,11 +39,45 @@ class Ct2SessionTest {
             block(root,spec)
         } finally { root.deleteRecursively() }
     }
+    @Test fun unknownSpeechDraftUsesOnlyTargetButIsNeverPromotedToAConfirmedTranslation() = fixture { root, spec ->
+        val driver = Driver()
+        val session = Ct2TranslationSession.openWithRuntime(root, spec, driver)
+        runBlocking {
+            val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val output = kotlinx.coroutines.CompletableDeferred<String>()
+            val rejected = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val bridge = CaptionTranslationBridge(this, "es", { session },
+                { _, _, _ -> error("Unknown source draft became final") }, {},
+                progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) })
+            try {
+                kotlinx.coroutines.withTimeout(5000) {
+                    ready.await()
+                    assertTrue(bridge.offerUnidentifiedDraft("where are you", { true }) { _, text, _ ->
+                        output.complete(text)
+                    })
+                    assertEquals("translated", output.await())
+                    assertTrue(bridge.offer(1, "where are you", null) { rejected.complete(Unit) })
+                    rejected.await()
+                    assertEquals(listOf("es"), driver.targets)
+                    assertEquals(listOf("where are you"), driver.inputs)
+                }
+            } finally {
+                bridge.close()
+                bridge.awaitClosed()
+            }
+        }
+    }
+
     @Test fun quickMtKeepsItsTokenizerAndOnlyUsesInt8ForTestedPairs() = fixture { root, fixture ->
         for (spec in Ct2Catalog.models) {
             val driver = Driver()
             val model = spec.copy(files = fixture.files)
             Ct2TranslationSession.openWithRuntime(root, model, driver).use { session ->
+                if (model.id != "ct2-small100-int8") {
+                    assertThrows(IllegalArgumentException::class.java) {
+                        runBlocking { session.translateUnidentifiedDraft("Hello there", "ar") }
+                    }
+                }
                 if (spec.id in setOf("ct2-quickmt-en-ar", "ct2-quickmt-ar-en")) {
                     assertEquals(0, spec.tokenizerMode)
                     assertEquals(6, driver.runtimeMode)

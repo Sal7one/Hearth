@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_delivery_auto">自动 · 推荐</string>
+    <string name="overlay_delivery_use_auto">改用自动 · 最长 %1$s 秒</string>
+    <string name="overlay_delivery_summary">每段最长 %1$s 秒 · 停顿 %2$s 秒</string>
+    <string name="overlay_delivery_manual">手动 · 每段最长 %1$s 秒 · 停顿 %2$s 秒</string>
+    <string name="overlay_delivery_adjust">调整时间</string>
+    <string name="overlay_delivery_hide">收起选项</string>
+    <string name="overlay_delivery_streaming">说话时实时草稿可能会变化。识别引擎决定何时定稿。</string>
+    <string name="overlay_delivery_preview">设备处理速度足够时，边说边显示草稿。停顿或达到时长上限后再次识别并定稿。</string>
+    <string name="overlay_delivery_finals">停顿或达到时长上限后才显示字幕。片段过短可能丢失上下文。</string>
+    <string name="overlay_delivery_tradeoff">时间过短可能截断词语。更改时间会重启识别并清除当前文字。</string>
+    <string name="overlay_delivery_hidden">已隐藏实时草稿，仅显示定稿字幕。</string>
+    <string name="overlay_delivery_enable_drafts">显示实时草稿</string>
+    <string name="overlay_delivery_batch">当前服务会接收短音频片段。选择流式服务即可查看实时草稿。</string>
+</resources>

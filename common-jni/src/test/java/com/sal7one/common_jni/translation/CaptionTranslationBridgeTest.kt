@@ -37,8 +37,7 @@ class CaptionTranslationBridgeTest {
         } finally { bridge.close(); bridge.awaitClosed() }
     }
 
-    private class Fake : CancellableTextTranslator {
-        override val id = "test"
+    private class Fake(override val id: String = "test") : CancellableTextTranslator {
         override val directions = setOf(TranslationDirection("ru", "ar"), TranslationDirection("fil", "ar"))
         val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
         var cancelled = false; var closed = false; var calls = 0
@@ -69,6 +68,91 @@ class CaptionTranslationBridgeTest {
         override fun close() { retired = true }
     }
 
+    @Test fun onlyAnIdleLoadedLocalCt2ModelCanTranslateDrafts() = runBlocking {
+        val remote = object : NetworkCaptionTranslator by SlowNetwork() { override val id = "ct2-network" }
+        for (translator in listOf(Fake(), remote, Fake("ct2-small100-int8").apply { release.complete(Unit) })) {
+            val load = CompletableDeferred<Unit>()
+            val ready = CompletableDeferred<Unit>()
+            val events = Channel<String>(Channel.UNLIMITED)
+            val bridge = CaptionTranslationBridge(this, "ar", { load.await(); translator },
+                { _, _, _ -> fail("Draft leaked to final callback") }, { events.trySend("notice") },
+                progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) })
+            try {
+                fun draft() = bridge.offerDraft("hello", "ru", { true }) { _, text, _ -> events.trySend(text) }
+                assertFalse(draft())
+                load.complete(Unit)
+                withTimeout(3000) { ready.await() }
+                if (translator.id == "ct2-small100-int8") {
+                    assertFalse(bridge.offerDraft("hello", "ru", { false }) { _, _, _ -> fail("Invalid draft") })
+                    assertTrue(draft())
+                    assertEquals("translated:hello", withTimeout(3000) { events.receive() })
+                } else assertFalse(draft())
+                assertFalse(bridge.hasPendingWork)
+            } finally { load.complete(Unit); bridge.close(); bridge.awaitClosed() }
+            assertTrue(events.tryReceive().isFailure)
+        }
+    }
+
+    @Test fun finalsDisplaceOrPromoteSpeculativeWorkAndResetForgetsIt() = runBlocking {
+        for (mode in listOf("changed", "same", "reset")) {
+            val fake = Fake("ct2-small100-int8")
+            val ready = CompletableDeferred<Unit>()
+            val events = Channel<String>(Channel.UNLIMITED)
+            val bridge = CaptionTranslationBridge(this, "ar", { fake },
+                { id, value, _ -> events.trySend("$id $value") }, { if (it != null) events.trySend(it) },
+                capacity = 1, progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) })
+            try {
+                fun draft() = bridge.offerDraft("same", "ru", { true }) { _, _, _ -> events.trySend("stale") }
+                withTimeout(3000) { ready.await() }
+                assertTrue(draft())
+                withTimeout(3000) { fake.entered.await() }
+                assertFalse(bridge.hasPendingWork)
+                assertFalse(draft())
+                if (mode == "reset") {
+                    bridge.reset()
+                    assertFalse(draft())
+                }
+                val finalText = if (mode == "changed") "changed" else "same"
+                assertTrue(bridge.offer(3, finalText, "ru"))
+                assertTrue(bridge.hasPendingWork)
+                assertFalse(draft())
+                fake.release.complete(Unit)
+                withTimeout(3000) {
+                    assertEquals("3 translated:$finalText", events.receive())
+                    while (bridge.hasPendingWork) yield()
+                }
+                assertEquals(if (mode == "same") 1 else 2, fake.calls)
+                assertFalse(fake.cancelled)
+                assertTrue(events.tryReceive().isFailure)
+            } finally { fake.release.complete(Unit); bridge.close(); bridge.awaitClosed() }
+        }
+    }
+
+    @Test fun confirmedLocalDraftReusesOnlyTheExactInputAndLanguageWithinOneTimeline() = runBlocking {
+        val fake = Fake("ct2-small100-int8").apply { release.complete(Unit) }
+        val ready = CompletableDeferred<Unit>()
+        val results = Channel<String>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { fake },
+            { id, value, _ -> results.trySend("$id $value") }, { if (it != null) results.trySend(it) },
+            progress = { if (it.startsWith("Translator ready")) ready.complete(Unit) },
+            reuseLocalTranslations = true)
+        try {
+            withTimeout(3000) { ready.await() }
+            assertTrue(bridge.offerDraft("same", "ru", { true }) { _, value, _ -> results.trySend("draft $value") })
+            assertEquals("draft translated:same", withTimeout(3000) { results.receive() })
+            suspend fun confirm(id: Long, text: String, source: String, calls: Int) {
+                assertTrue(bridge.offer(id, text, source))
+                assertEquals("$id translated:$text", withTimeout(3000) { results.receive() })
+                assertEquals(calls, fake.calls)
+            }
+            confirm(1, "same", "ru", 1)
+            confirm(2, "same", "fil", 2)
+            confirm(3, "same sentence", "ru", 3)
+            bridge.reset()
+            confirm(4, "same", "ru", 4)
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
     @Test fun networkResetCancelsOnlyTheObsoleteCall() = runBlocking {
         val remote = SlowNetwork()
         val events = Channel<String>(3)
@@ -85,6 +169,113 @@ class CaptionTranslationBridgeTest {
             }
             assertFalse(remote.retired)
         } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun sentenceRevisionCancelsOnlyItsNetworkCallAndKeepsItsPlace() = runBlocking {
+        val remote = SlowNetwork()
+        val events = Channel<String>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { remote },
+            { _, value, _ -> events.trySend(value) }, { if (it != null) events.trySend(it) }, capacity = 1)
+        try {
+            assertTrue(bridge.offer(10, "slow", "ru") { events.trySend("obsolete failure") })
+            withTimeout(3000) { remote.started.await() }
+            assertTrue(bridge.offer(11, "next", "ru"))
+            assertTrue(bridge.offer(10, "completed sentence", "ru"))
+            withTimeout(3000) {
+                remote.interrupted.await()
+                assertEquals("completed sentence", events.receive())
+                assertEquals("next", events.receive())
+                while (bridge.hasPendingWork) yield()
+            }
+            assertFalse(remote.retired)
+            assertTrue(events.tryReceive().isFailure)
+        } finally { bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun revisionsReplaceAFullQueueDuringPreparationWithoutCrowdingOutOtherLines() = runBlocking {
+        val load = CompletableDeferred<Unit>()
+        val fake = Fake().apply { release.complete(Unit) }
+        val events = Channel<String>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { load.await(); fake },
+            { id, text, _ -> events.trySend("$id $text") }, { if (it != null) events.trySend(it) }, capacity = 2)
+        try {
+            assertTrue(bridge.offer(1, "first", "ru"))
+            assertTrue(bridge.offer(2, "second", "ru"))
+            repeat(10) { assertTrue(bridge.offer(1, "revision $it", "ru")) }
+            load.complete(Unit)
+            withTimeout(3000) {
+                assertEquals("1 translated:revision 9", events.receive())
+                assertEquals("2 translated:second", events.receive())
+                while (bridge.hasPendingWork) yield()
+            }
+            assertEquals(2, fake.calls)
+            assertTrue(events.tryReceive().isFailure)
+        } finally { load.complete(Unit); bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun anInvalidatedQueuedPreviewMakesRoomForAFinal() = runBlocking {
+        val load = CompletableDeferred<Unit>()
+        val fake = Fake().apply { release.complete(Unit) }
+        val events = Channel<String>(Channel.UNLIMITED)
+        val bridge = CaptionTranslationBridge(this, "ar", { load.await(); fake },
+            { _, text, _ -> events.trySend(text) }, { if (it != null) events.trySend(it) }, capacity = 1)
+        try {
+            var valid = true
+            assertTrue(bridge.offer(1, "obsolete", "ru", valid = { valid }) { _, _, _ -> fail("Old preview") })
+            valid = false
+            assertTrue(bridge.offer(2, "final", "ru"))
+            load.complete(Unit)
+            assertEquals("translated:final", withTimeout(3000) { events.receive() })
+            assertEquals(1, fake.calls)
+        } finally { load.complete(Unit); bridge.close(); bridge.awaitClosed() }
+    }
+
+    @Test fun aRunningNativePreviewCanBeRevisedOrPromotedWithoutRetiringTheModel() = runBlocking {
+        for (finalText in listOf("unchanged", "revised sentence")) {
+            val fake = Fake()
+            val events = Channel<String>(Channel.UNLIMITED)
+            val bridge = CaptionTranslationBridge(this, "ar", { fake },
+                { _, value, _ -> events.trySend(value) }, { if (it != null) events.trySend(it) }, capacity = 1)
+            try {
+                assertTrue(bridge.offer(1, "unchanged", "ru", valid = { true },
+                    onFailure = { events.trySend("obsolete failure") }) { _, _, _ -> events.trySend("stale preview") })
+                withTimeout(3000) { fake.entered.await() }
+                assertTrue(bridge.offer(2, "next", "ru"))
+                assertTrue(bridge.offer(1, finalText, "ru"))
+                fake.release.complete(Unit)
+                withTimeout(3000) {
+                    assertEquals("translated:$finalText", events.receive())
+                    assertEquals("translated:next", events.receive())
+                    while (bridge.hasPendingWork) yield()
+                }
+                assertEquals(if (finalText == "unchanged") 2 else 3, fake.calls)
+                assertFalse(fake.cancelled)
+                assertTrue(events.tryReceive().isFailure)
+            } finally { fake.release.complete(Unit); bridge.close(); bridge.awaitClosed() }
+        }
+    }
+
+    @Test fun onlyTheCurrentRevisionSignalsTranslationFailure() = runBlocking {
+        for (failedAtLoad in listOf(false, true)) {
+            val load = CompletableDeferred<Unit>()
+            val events = Channel<String>(Channel.UNLIMITED)
+            val bridge = CaptionTranslationBridge(this, "ar", {
+                load.await()
+                if (failedAtLoad) error("could not open")
+                Fake()
+            }, { _, _, _ -> fail("Unexpected translation") }, { if (it != null) events.trySend(it) })
+            try {
+                assertTrue(bridge.offer(1, "old", "ja") { events.trySend("old failure") })
+                assertTrue(bridge.offer(1, "joined", "ja") { events.trySend("current failure") })
+                load.complete(Unit)
+                withTimeout(3000) {
+                    assertTrue(events.receive().contains(if (failedAtLoad) "could not open" else "ja → ar"))
+                    assertEquals("current failure", events.receive())
+                    while (bridge.hasPendingWork) yield()
+                }
+                assertTrue(events.tryReceive().isFailure)
+            } finally { load.complete(Unit); bridge.close(); bridge.awaitClosed() }
+        }
     }
 
     @Test fun networkDeadlineAbortsOneCallAndKeepsTranslating() = runBlocking {

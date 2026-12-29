@@ -52,14 +52,14 @@ JNIEXPORT jlong JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_create(
     if (!text.valid()) return 0;
     stt::speech::SpeechConfig c(text.str());
     auto session = std::make_unique<stt::speech::SpeechNativeSession>(
-        stt::speech::loadBackend(c.backend, c.acceleration), c.value, c.allowI8mm);
+        stt::speech::loadBackend(c.backend, c.acceleration), c.value, c.allowI8mm, c.parakeetDrafts);
     const auto handle = sessions.insert(std::move(session));
     if (!handle) throw std::runtime_error("Speech handle registry exhausted");
     return handle;
     } catch (const std::exception& e) { throwSpeechError(env, e.what()); return 0; }
     catch (...) { throwSpeechError(env, "Unknown speech native exception"); return 0; }
 }
-JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_push(JNIEnv* env, jobject, jlong handle, jobject buffer, jint offset, jint bytes, jlong sampleOffset) {
+static jstring pushSpeech(JNIEnv* env, jlong handle, jobject buffer, jint offset, jint bytes, jlong sampleOffset, bool allowDraft) {
     JNI_TRY_CATCH_BEGIN
     auto lease = sessions.acquire(handle);
     if (!lease) throw std::invalid_argument("Speech session is closed or invalid");
@@ -71,13 +71,19 @@ JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_push(
     auto* data = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer));
     if (!data) throw std::invalid_argument("Speech requires a direct PCM16 buffer");
     std::lock_guard<std::mutex> lock(lease->mutex);
-    auto events = lease->pushPcm16(data + offset, static_cast<size_t>(bytes / 2), sampleOffset);
+    auto events = lease->pushPcm16(data + offset, static_cast<size_t>(bytes / 2), sampleOffset, allowDraft);
     if (events.empty()) return nullptr;
     auto result = jni::utf8ToJString(env, events);
     if (!result && !env->ExceptionCheck()) throw std::runtime_error("Cannot encode speech results");
     return result;
     } catch (const std::exception& e) { throwSpeechError(env, e.what()); return nullptr; }
     catch (...) { throwSpeechError(env, "Unknown speech native exception"); return nullptr; }
+}
+JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_push(JNIEnv* env, jobject, jlong handle, jobject buffer, jint offset, jint bytes, jlong sampleOffset) {
+    return pushSpeech(env, handle, buffer, offset, bytes, sampleOffset, true);
+}
+JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_pushWithoutDraft(JNIEnv* env, jobject, jlong handle, jobject buffer, jint offset, jint bytes, jlong sampleOffset) {
+    return pushSpeech(env, handle, buffer, offset, bytes, sampleOffset, false);
 }
 JNIEXPORT jstring JNICALL Java_com_sal7one_common_1jni_speech_SpeechNative_executionInfo(JNIEnv* env, jobject, jlong handle) {
     JNI_TRY_CATCH_BEGIN

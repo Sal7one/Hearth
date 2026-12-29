@@ -113,6 +113,13 @@ int main() {
     SpeechConfig parakeetConfig(parakeet);
     check(std::string(parakeetConfig.value.model) == "parakeet.gguf");
     check(!parakeetConfig.allowI8mm);
+    check(!parakeetConfig.parakeetDrafts);
+    const auto withDrafts = parakeet.substr(0, parakeet.size() - 1) + R"(,"parakeetDrafts":)";
+    check(SpeechConfig(withDrafts + "true}").parakeetDrafts);
+    fails([&] { SpeechConfig c(withDrafts + "1}"); }, "parakeetDrafts");
+    auto otherEngine = withDrafts + "true}";
+    otherEngine.replace(otherEngine.find("parakeet"), 8, "moonshine");
+    fails([&] { SpeechConfig c(otherEngine); }, "parakeetDrafts");
     const auto withI8mm = parakeet.substr(0, parakeet.size() - 1) + R"(,"allowI8mm":)";
     check(!SpeechConfig(withI8mm + "false}").allowI8mm);
     check(SpeechConfig(withI8mm + "true}").allowI8mm);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or verify Hearth's ARM64 Q8 speech variants. Never changes the baseline libraries."""
+"""Build or verify Hearth's ARM64 Q8 speech variants and optional NeMo CPU fallbacks."""
 import argparse
 import hashlib
 import json
@@ -40,7 +40,8 @@ def check_sources(engine, sources):
     if engine == "transcribe_cpp":
         required.update([f"{folder}/encoder-repack.h", f"{SPEECH}/expansion/transcribe_cpp_backend.cpp"])
     else:
-        required.update([f"{folder}/hearth_i8mm.h", f"{SPEECH}/backends/nemotron_backend.cpp"])
+        required.update([f"{folder}/hearth_i8mm.h", f"{folder}/interim.cmake",
+                         f"{SPEECH}/backends/nemotron_backend.cpp"])
     require(required <= sources.keys(), f"{engine}: missing source pins {required - sources.keys()}")
     for name, digest in sources.items():
         path = (ROOT / name).resolve()
@@ -90,21 +91,61 @@ def inspect_build(engine, tools):
     return result, data
 
 
-def stage(rebuild, write):
+def nemo_fallbacks(packed, files=None, tools=None):
+    # Baseline and dotprod share the exact same language patch and pinned
+    # adapter as I8MM. Keep the original all-engine snapshots intact.
+    sources = dict(packed["sources"])
+    del sources["scripts/speech/i8mm/nemo/hearth_i8mm.h"]
+    digest = source_set_digest(sources)
+    for variant, group, name in (("baseline", "speech", "libhearth_nemotron.so"),
+                                 ("dotprod", "arm-dotprod", "libhearth_nemotron_dotprod.so")):
+        manifest = LICENSES / group / "runtime-build.json"
+        record = json.loads(manifest.read_bytes())
+        item, = (a for a in record["artifacts"] if a["abi"] == ABI and a["file"] == name)
+        march = RECIPE["VARIANTS"][variant][0]
+        if files is not None:
+            work = ROOT / "build/i8mm/nemo"
+            built = json.loads((work / (variant + ".json")).read_bytes())
+            require(built["sources"] == sources and built["march"] == march and not built["repack"],
+                    f"{name}: incompatible adapter or CPU configuration")
+            for key in ("sourceRepo", "sourceRevision", "sentencePieceRevision", "ggmlRevision", "compiler"):
+                require(built[key] == packed[key], f"{name}: different {key} from I8MM")
+            require(built["ndk"] == RECIPE["NDK_VERSION"] and built["platform"] == "android-28", name)
+            result = RECIPE["inspect"](work / name, name, ["hearth_speech_backend_v1"], tools, (ROOT, work), march)
+            data = (work / name).read_bytes()
+            require(built["sha256"] == result["sha256"] == sha(data), f"{name}: digest mismatch")
+            item.update(result, nemoSourcesSha256=digest)
+            files[LIBS / ABI / name] = data
+            files[manifest] = (json.dumps(record, indent=2) + "\n").encode()
+        else:
+            data = (LIBS / ABI / name).read_bytes()
+            verify_elf(ABI, data)
+            require(item["bytes"] == len(data) and item["sha256"] == sha(data)
+                    and item.get("nemoSourcesSha256") == digest, f"{name}: rebuild and stage NeMo with --fallbacks")
+        yield item
+
+
+def stage(rebuild, write, fallbacks=False):
     _, tools = RECIPE["toolchain"]()
     files, artifacts = {}, []
     for engine, (folder, _) in BUILDERS.items():
         if rebuild:
-            subprocess.run([sys.executable, "-B", HERE / folder / "build.py"], cwd=ROOT, check=True)
+            extra = ["--fallbacks"] if fallbacks and engine == "nemotron" else []
+            subprocess.run([sys.executable, "-B", HERE / folder / "build.py", *extra], cwd=ROOT, check=True)
         item, data = inspect_build(engine, tools)
         files[LIBS / ABI / item["file"]] = data
         artifacts.append(item)
     manifest = dict(abi=2, architectures=[ABI], ndk=RECIPE["NDK_VERSION"], platform="android-28",
                     march=MARCH, repack=True, acceleration="cpu", artifacts=artifacts)
     files[RECORD] = (json.dumps(manifest, indent=2) + "\n").encode()
-    # Update only the two new pins. Never bless an unrelated library from a dirty checkout.
+    # Update only the selected pins. Never bless an unrelated library from a dirty checkout.
     sums = LIBS / "SHA256SUMS"
-    pins = {f"{ABI}/{item['file']}": item["sha256"] for item in artifacts}
+    packed = next(i for i in artifacts if i["engine"] == "nemotron")
+    # Check existing receipts before publishing when no fallback build was
+    # requested. A changed shared recipe requires rebuilding all three.
+    variants = list(nemo_fallbacks(packed, files if fallbacks else None, tools))
+    selected = artifacts + variants if fallbacks else artifacts
+    pins = {f"{ABI}/{item['file']}": item["sha256"] for item in selected}
     lines = [line for line in sums.read_text().splitlines() if line.split()[1] not in pins]
     lines.extend(f"{digest}  {name}" for name, digest in pins.items())
     files[sums] = ("\n".join(sorted(lines, key=lambda line: line.split()[1])) + "\n").encode()
@@ -145,6 +186,8 @@ def verify_pins():
         require(item["dotProductInstructions"] > 0 and item["minPageAlignment"] >= 16384
                 and set(item["dependencies"]) <= RECIPE["SYSTEM_LIBRARIES"], f"{name}: unexpected ELF metadata")
         variants[name] = item
+    for item in nemo_fallbacks(variants["libhearth_nemotron_i8mm_q8.so"]):
+        require(pins.count(f"{item['sha256']}  {ABI}/{item['file']}") == 1, "Missing NeMo fallback checksum")
     return variants
 
 
@@ -176,10 +219,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", action="store_true", help="Rebuild and compare with the checked-in artifacts")
     parser.add_argument("--stage", action="store_true", help="Install both verified outputs from build/i8mm")
+    parser.add_argument("--fallbacks", action="store_true", help="Include both ARM64 NeMo CPU fallback outputs")
     parser.add_argument("--verify-apk", type=Path, action="append", default=[], help="Check an ARM64 APK")
     args = parser.parse_args()
     if args.build or args.stage:
-        stage(args.build, args.stage)
+        stage(args.build, args.stage, args.fallbacks)
     variants = verify_pins()
     for file, item in variants.items():
         print(file, item["sha256"])

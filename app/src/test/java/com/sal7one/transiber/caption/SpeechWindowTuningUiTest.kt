@@ -16,8 +16,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.transiber.R
 import com.sal7one.transiber.preferences.UserPreferences
 import com.sal7one.transiber.settings.SettingsSheetRestorationTest
 import java.io.IOException
@@ -66,6 +68,8 @@ class SpeechWindowTuningUiTest {
     }
 
     private fun tag(tuning: SpeechTuning) = "speech-timing-${profile.id}-preset-${tuning.maxUtteranceMs}"
+    private val auto get() = compose.onNodeWithTag("speech-timing-${profile.id}-auto")
+    private fun adjust() = compose.onNodeWithTag("speech-timing-${profile.id}-adjust").performClick()
     private fun show(settings: SpeechTuningSettings? = null) {
         compose.setContent {
             MaterialTheme {
@@ -79,7 +83,7 @@ class SpeechWindowTuningUiTest {
     private fun awaitLoaded() {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("speech-timing-${profile.id}").fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithTag(tag(SpeechTuning.STANDARD)).fetchSemanticsNodes().any {
+                compose.onAllNodesWithTag("speech-timing-${profile.id}-auto").fetchSemanticsNodes().any {
                     !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
                 }
         }
@@ -94,10 +98,12 @@ class SpeechWindowTuningUiTest {
         val otherProfile = SpeechProfile.MOONSHINE_TINY_EN.id
         val otherBefore = runBlocking { SpeechTuningStore.current(context, otherProfile) }
         show()
-        compose.onNodeWithTag(tag(SpeechTuning.PATIENT)).assertDoesNotExist()
-        compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).assertIsSelected().performClick()
-        compose.runOnIdle { assertEquals("The selected preset must not restart recognition", 0, applied.get()) }
+        compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).assertDoesNotExist()
+        auto.assertIsSelected().performClick()
+        compose.runOnIdle { assertEquals("Auto is already active", 0, applied.get()) }
         assertNull(runBlocking { SpeechTuningStore.tuning(context, profile.id).first() })
+        adjust()
+        compose.onNodeWithTag(tag(SpeechTuning.PATIENT)).assertDoesNotExist()
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).performClick()
         compose.waitUntil(10_000) { applied.get() == 1 }
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).assertIsSelected()
@@ -108,31 +114,51 @@ class SpeechWindowTuningUiTest {
         compose.onNodeWithTag("speech-timing-${profile.id}").assertDoesNotExist()
         compose.runOnIdle { visible.value = true }
         awaitLoaded()
+        adjust()
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).assertIsSelected()
         compose.onNodeWithTag(tag(SpeechTuning.EAGER)).performClick()
         compose.waitUntil(10_000) { applied.get() == 2 }
         assertEquals(SpeechTuning.EAGER, persisted())
         compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).performClick()
         compose.waitUntil(10_000) { applied.get() == 3 }
+        assertEquals(SpeechTuning.STANDARD, runBlocking { SpeechTuningStore.tuning(context, profile.id).first() })
+        auto.performClick()
+        compose.waitUntil(10_000) { applied.get() == 4 }
         assertNull(runBlocking { SpeechTuningStore.tuning(context, profile.id).first() })
+        assertEquals(SpeechDeliveryPolicy.recommended(profile), persisted())
+        auto.assertIsSelected()
     }
 
-    @Test fun patientAppliesOnceToTheSelectedParakeetProfileAndStandardClearsIt() {
+    @Test fun parakeetExplainsRevisableDraftsAndMakesAutoAccessibleAfterManualTiming() {
         val model = SpeechProfile.PARAKEET_110M
+        val showDrafts = mutableStateOf(false)
         val saved = MutableStateFlow<SpeechTuning?>(null)
         val settings = object : SpeechTuningSettings {
             override fun observe(profileId: String) = saved
             override suspend fun save(profileId: String, tuning: SpeechTuning?) {
                 assertEquals(model.id, profileId)
-                saved.value = tuning?.takeUnless { it.isStandard }
+                saved.value = tuning
             }
         }
         compose.setContent {
-            MaterialTheme { SpeechWindowTuningSection(model, { applied.incrementAndGet() }, settings = settings) }
+            MaterialTheme {
+                SpeechWindowTuningSection(model, { applied.incrementAndGet() }, settings = settings,
+                    showPartial = showDrafts.value, onEnableDrafts = { showDrafts.value = true })
+            }
         }
         val patient = compose.onNodeWithTag("speech-timing-${model.id}-preset-12000")
-        val standard = compose.onNodeWithTag("speech-timing-${model.id}-preset-4000")
-        standard.assertIsSelected()
+        val eager = compose.onNodeWithTag("speech-timing-${model.id}-preset-1200")
+        val recommended = compose.onNodeWithTag("speech-timing-${model.id}-auto")
+        recommended.assertIsSelected()
+        compose.onNodeWithText(context.getString(R.string.overlay_delivery_hidden)).assertExists()
+        compose.onNodeWithTag("speech-timing-enable-drafts").performClick()
+        compose.onNodeWithText(context.getString(R.string.overlay_delivery_preview)).assertExists()
+        compose.runOnIdle {
+            assertTrue(showDrafts.value)
+            assertNull(saved.value)
+            assertEquals(0, applied.get())
+        }
+        compose.onNodeWithTag("speech-timing-${model.id}-adjust").performClick()
         patient.assertIsEnabled().performClick()
         compose.waitUntil(10_000) { applied.get() == 1 }
         patient.assertIsSelected().performClick()
@@ -140,19 +166,25 @@ class SpeechWindowTuningUiTest {
             assertEquals(1, applied.get())
             assertEquals(SpeechTuning.PATIENT, saved.value)
         }
-        standard.performClick()
+        eager.performClick()
         compose.waitUntil(10_000) { applied.get() == 2 }
+        compose.onNodeWithText(context.getString(R.string.overlay_delivery_finals)).assertExists()
+        recommended.performClick()
+        compose.waitUntil(10_000) { applied.get() == 3 }
         assertNull(saved.value)
-        standard.assertIsSelected()
+        recommended.assertIsSelected()
+        compose.onNodeWithText(context.getString(R.string.overlay_delivery_preview)).assertExists()
     }
 
     @Test fun disabledControlsCannotChangeTheSavedPreset() {
         show()
+        adjust()
         compose.runOnIdle { enabled.value = false }
+        auto.assertIsNotEnabled()
         SpeechTuning.PRESETS.forEach { preset -> compose.onNodeWithTag(tag(preset)).assertIsNotEnabled() }
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).performClick()
         compose.runOnIdle { assertEquals(0, applied.get()) }
-        assertEquals(SpeechTuning.STANDARD, persisted())
+        assertEquals(SpeechDeliveryPolicy.recommended(profile), persisted())
     }
 
     @Test fun pendingWriteDisablesPresetsAndFailedWriteShowsRealErrorWithoutRestart() {
@@ -160,6 +192,7 @@ class SpeechWindowTuningUiTest {
         val release = CompletableDeferred<Unit>()
         val failing = store { _, _ -> entered.complete(Unit); release.await(); throw IOException("Storage is full") }
         show(failing)
+        adjust()
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).performClick()
         compose.waitUntil(10_000) { entered.isCompleted }
         SpeechTuning.PRESETS.forEach { preset -> compose.onNodeWithTag(tag(preset)).assertIsNotEnabled() }
@@ -167,8 +200,8 @@ class SpeechWindowTuningUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("speech-timing-error").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("speech-timing-error").assertTextEquals("Storage is full")
         compose.onNodeWithTag(tag(SpeechTuning.RESPONSIVE)).assertIsEnabled()
-        compose.onNodeWithTag(tag(SpeechTuning.STANDARD)).assertIsSelected()
-        assertEquals(SpeechTuning.STANDARD, persisted())
+        auto.assertIsSelected()
+        assertEquals(SpeechDeliveryPolicy.recommended(profile), persisted())
         assertEquals(0, applied.get())
     }
 
@@ -181,6 +214,7 @@ class SpeechWindowTuningUiTest {
             try { wait.await() } catch (failure: CancellationException) { cancelled.complete(Unit); throw failure }
         }
         show(waiting)
+        adjust()
         compose.onNodeWithTag(tag(SpeechTuning.EAGER)).performClick()
         compose.waitUntil(10_000) { entered.isCompleted }
         compose.runOnIdle { visible.value = false }
@@ -190,6 +224,6 @@ class SpeechWindowTuningUiTest {
         compose.waitForIdle()
         compose.waitUntil(10_000) { cancelled.isCompleted }
         assertEquals(0, applied.get())
-        assertEquals(SpeechTuning.STANDARD, persisted())
+        assertEquals(SpeechDeliveryPolicy.recommended(profile), persisted())
     }
 }

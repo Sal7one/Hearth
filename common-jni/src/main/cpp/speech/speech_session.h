@@ -16,6 +16,7 @@ struct SpeechConfig {
     // A comparison may opt out. Nothing in a request can bypass CPU capability checks.
     // Only a caller that verified the catalog digest may opt into repacking.
     bool allowI8mm = false;
+    bool parakeetDrafts = false;
     std::array<std::string, 7> paths; // model, frontend, encoder, decoder, tokenizer, language, reserved
     HearthSpeechConfig value{};
     explicit SpeechConfig(const std::string& json);
@@ -28,10 +29,11 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
 
 class SpeechNativeSession {
 public:
-    SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config, bool allowI8mm = false);
+    SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config, bool allowI8mm = false,
+                        bool parakeetDrafts = false);
     ~SpeechNativeSession();
     std::string push(const float* samples, size_t count, int64_t offset);
-    std::string pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset);
+    std::string pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset, bool allowDraft = true);
     std::string finish();
     void reset();
     std::string executionInfo() const;
@@ -44,6 +46,7 @@ private:
     const HearthSpeechBackend* api_;
     const bool dotProductBuild_;
     bool packedQ8_ = false;
+    bool allowDraft_ = true;
     void* instance_ = nullptr;
     bool finished_ = false;
     std::string failure_, lastPartialText_, lastPartialLanguage_;

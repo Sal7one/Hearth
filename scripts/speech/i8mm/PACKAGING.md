@@ -42,6 +42,12 @@ the stripped file is identical. Investigate any difference before staging.
 To update the checked-in files after changing a recipe, run
 `python -B scripts/speech/i8mm/stage.py --build --stage`.
 Use `--stage` alone when both recipes have already been built separately.
+Add `--fallbacks` when the shared [Nemotron live speech recipe](nemo/README.md#language-detection-during-live-speech)
+changes, or after replacing its baseline or dot-product library. This
+rebuilds and verifies both ARM64 fallback copies with the same language
+handling as the packed runtime. For example, use
+`python -B scripts/speech/i8mm/stage.py --build --fallbacks --stage`.
+
 The staging step inspects both libraries before writing either one. It checks
 the exported ABI, unique SONAMEs, CPU instructions, Android dependencies and
 16 KiB page alignment. Review the new hashes and run the device comparison

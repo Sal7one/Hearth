@@ -141,7 +141,8 @@ internal fun LocalSpeechSetup(
         }
         if (profile.capabilities.streaming == com.sal7one.common_jni.speech.SpeechStreamingKind.UTTERANCE_WINDOWED) {
             val tuningProfile = models.firstOrNull { it.id == config.modelId && it.profile.backend == backend }?.profile ?: profile
-            SpeechWindowTuningSection(tuningProfile, onTuningApplied)
+            SpeechWindowTuningSection(tuningProfile, onTuningApplied, showPartial = config.showPartial,
+                onEnableDrafts = { update { it.copy(showPartial = true) } })
         }
         }
         if (details) {

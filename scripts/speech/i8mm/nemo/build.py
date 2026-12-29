@@ -1,4 +1,5 @@
-"""Build Hearth's CPU-only Nemotron 3.5 Android I8MM library."""
+"""Build Hearth's Android ARM64 Nemotron 3.5 library and optional CPU fallbacks."""
+import argparse
 import importlib.util
 import json
 import os
@@ -99,6 +100,9 @@ def patch(source):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fallbacks", action="store_true", help="Also rebuild baseline and dot-product")
+    options = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     ndk, tools = r.toolchain()
     jobs = os.environ.get("HEARTH_BUILD_JOBS", "4")
@@ -107,35 +111,49 @@ def main():
         raise SystemExit("Unexpected NeMo ggml revision")
     if not (cache / "ggml/CMakeLists.txt").exists():
         r.run("git", "-C", cache, "submodule", "update", "--init", "--depth", "1", "ggml")
-    source = OUT / "src"
+    build_variant(cache, ndk, tools, jobs, True)
+    if options.fallbacks:
+        build_variant(cache, ndk, tools, jobs, False)
+
+
+def build_variant(cache, ndk, tools, jobs, packed):
+    source = OUT / ("src" if packed else "interim-src")
     pinned_copy(cache, source, SOURCE[1])
     pinned_copy(cache / "ggml", source / "ggml", GGML)
     project, flags = r.prepare("nemotron", source, ndk, jobs)
-    patch(source)
-    build = OUT / "obj"
-    r.configure(project, build, ndk, [(build, "build"), (source, "nemo"), (OUT, "work"), (ROOT, "hearth")],
-                [*flags, f"-DGGML_CPU_ARM_ARCH={MARCH}", "-DGGML_CPU_REPACK=ON",
-                 "-DCMAKE_RELEASE_POSTFIX=_i8mm_q8"])
-    r.run("cmake", "--build", build, "--target", TARGET, "-j", jobs)
-    finalize(tools, source, build)
+    if packed:
+        patch(source)
+    for variant in (["obj"] if packed else ["dotprod", "baseline"]):
+        build = OUT / variant
+        march = MARCH if packed else r.VARIANTS[variant][0]
+        suffix = {"obj": "_i8mm_q8", "dotprod": "_dotprod", "baseline": ""}[variant]
+        r.configure(project, build, ndk, [(build, "build"), (source, "nemo"), (OUT, "work"), (ROOT, "hearth")],
+                    [*flags, f"-DCMAKE_PROJECT_nemo_speech_INCLUDE={(HERE / 'interim.cmake').as_posix()}",
+                     f"-DGGML_CPU_ARM_ARCH={march}", f"-DGGML_CPU_REPACK={'ON' if packed else 'OFF'}",
+                     f"-DCMAKE_RELEASE_POSTFIX={suffix}"])
+        r.run("cmake", "--build", build, "--target", TARGET, "-j", jobs)
+        finalize(tools, source, build, march, suffix, packed)
 
 
-def finalize(tools, source, build):
-    name = LIB + "_i8mm_q8.so"
+def finalize(tools, source, build, march, suffix, packed):
+    name = LIB + suffix + ".so"
     built = next(build.rglob(name))
     final = OUT / name
     ext = ".exe" if os.name == "nt" else ""
     r.run(tools / ("llvm-strip" + ext), "--strip-unneeded", built, "-o", final)
-    entry = r.inspect(final, name, EXPORTS, tools, (ROOT, source, OUT), MARCH)
+    entry = r.inspect(final, name, EXPORTS, tools, (ROOT, source, OUT), march)
     inputs = {*RECIPES, "scripts/build-arm-dotprod.py", "scripts/native_abis.py",
-              *(f"scripts/speech/i8mm/nemo/{s}" for s in ("build.py", "hearth_i8mm.h")),
+              *(f"scripts/speech/i8mm/nemo/{s}" for s in ("build.py", "interim.cmake")),
               *r.compiled_sources(build)}
-    entry.update(march=MARCH, sourceRepo=SOURCE[0], sourceRevision=SOURCE[1],
+    if packed:
+        inputs.add("scripts/speech/i8mm/nemo/hearth_i8mm.h")
+    entry.update(march=march, sourceRepo=SOURCE[0], sourceRevision=SOURCE[1],
                  ggmlRevision=GGML, sentencePieceRevision=r.SENTENCEPIECE[1],
-                 ndk=r.NDK_VERSION, platform="android-28", repack=True,
+                 ndk=r.NDK_VERSION, platform="android-28", repack=packed,
                  compiler=r.output(tools / ("clang" + ext), "--version").splitlines()[0],
                  sources={key: r.text_sha256(ROOT / key) for key in sorted(inputs)})
-    (OUT / "metadata.json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8", newline="\n")
+    manifest = OUT / ("metadata.json" if packed else build.name + ".json")
+    manifest.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(name, entry["sha256"])
 
 

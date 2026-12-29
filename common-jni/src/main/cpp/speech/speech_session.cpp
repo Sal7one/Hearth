@@ -4,6 +4,7 @@
 #include "../common/model_integrity.h"
 #include "../common/pcm_validation.h"
 #include "backend_registry.h"
+#include "parakeet/live_config.h"
 #include "qwen_language.h"
 #include <cmath>
 #include <cstring>
@@ -64,10 +65,13 @@ int intField(const JsonValue& j, const char* key, int lo, int hi) {
 SpeechConfig::SpeechConfig(const std::string& json) {
     JsonValue j; std::string error;
     if (!JsonUtils::parse(json, j, &error) || !j.isObject()) throw std::invalid_argument("Speech config: " + error);
-    if (!JsonUtils::validateObjectKeys(j, {"backend", "acceleration", "allowI8mm", "gpuCacheDirectory", "model", "frontend", "encoder", "decoder", "tokenizer", "language", "numThreads", "rightContext", "maxUtteranceMs", "silenceMs", "silenceThresholdDb"}, &error)) throw std::invalid_argument(error);
+    if (!JsonUtils::validateObjectKeys(j, {"backend", "acceleration", "allowI8mm", "parakeetDrafts", "gpuCacheDirectory", "model", "frontend", "encoder", "decoder", "tokenizer", "language", "numThreads", "rightContext", "maxUtteranceMs", "silenceMs", "silenceThresholdDb"}, &error)) throw std::invalid_argument(error);
     if (const auto* option = j.find("allowI8mm"); option && !option->asBool(allowI8mm))
         throw std::invalid_argument("Invalid speech field: allowI8mm");
     backend = stringField(j, "backend");
+    if (const auto* option = j.find("parakeetDrafts"); option &&
+        (!option->asBool(parakeetDrafts) || (parakeetDrafts && backend != "parakeet")))
+        throw std::invalid_argument("Invalid speech field: parakeetDrafts");
     acceleration = j.find("acceleration") ? stringField(j, "acceleration") : "cpu";
     backendSpec(backend, acceleration);
     const char* names[] = {"model", "frontend", "encoder", "decoder", "tokenizer", "language"};
@@ -251,7 +255,8 @@ const HearthSpeechBackend& loadBackend(const std::string& id, const std::string&
     loaded.emplace(key, api);
     return *api;
 }
-SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config, bool allowI8mm)
+SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const HearthSpeechConfig& config, bool allowI8mm,
+                                         bool parakeetDrafts)
     : api_(&api), dotProductBuild_(isDotProductBuild(api)) {
     if (api.id && std::string_view(api.id) == "tstt") verifyTsttModel(config);
     // Only switch an automatically selected CPU build. Explicit Bench libraries,
@@ -268,7 +273,11 @@ SpeechNativeSession::SpeechNativeSession(const HearthSpeechBackend& api, const H
             LOG_W("Speech", "Packed Q8 model initialization failed for %s, retrying standard CPU build", api.id);
         }
     }
-    const int code = api.create(&config, &instance_);
+    const bool live = parakeetDrafts && api.id && std::string_view(api.id) == "parakeet" &&
+        config.acceleration && std::string_view(config.acceleration) == "cpu";
+    parakeet::LiveConfig extended{config, &allowDraft_};
+    extended.base.size = sizeof(extended);
+    const int code = api.create(live ? &extended.base : &config, &instance_);
     if (code || !instance_) {
         const std::string error = api.last_error();
         if (instance_) api.destroy(instance_);
@@ -298,7 +307,7 @@ void SpeechNativeSession::validatePush(const void* samples, size_t count, int64_
     if (accepted_ > std::numeric_limits<int64_t>::max() - static_cast<int64_t>(count)) throw std::overflow_error("Speech sample counter overflow");
 }
 
-std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset) {
+std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t count, int64_t offset, bool allowDraft) {
     validatePush(bytes, count, offset);
     if (pcm_.size() < count) pcm_.resize(count);
     // Slices may be unaligned. Every PCM16 value maps exactly into [-1, 1).
@@ -306,6 +315,7 @@ std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t cou
         const auto value = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
         pcm_[i] = static_cast<float>((value ^ 0x8000) - 0x8000) / 32768.0f;
     }
+    allowDraft_ = allowDraft;
     check(api_->push(instance_, pcm_.data(), count));
     accepted_ += static_cast<int64_t>(count);
     return drain(true);
@@ -314,6 +324,7 @@ std::string SpeechNativeSession::pushPcm16(const std::uint8_t* bytes, size_t cou
 std::string SpeechNativeSession::push(const float* samples, size_t count, int64_t offset) {
     validatePush(samples, count, offset);
     if (!pcm::normalized(samples, count)) throw std::invalid_argument("Speech samples must be finite and normalized");
+    allowDraft_ = true;
     check(api_->push(instance_, samples, count));
     accepted_ += static_cast<int64_t>(count);
     return drain();

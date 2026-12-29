@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Hearth · English to Spanish replay</title>
+<style>
+* { box-sizing:border-box }
+:root { --light:#f2f6ff; --sub:#a5b4ca; --dim:#818fa8; --line:#ffffff19; --mint:#68eed2; --blue:#a7beff }
+body { margin:0; min-height:100vh; font:16px/1.5 system-ui,sans-serif; color:var(--light);
+  background:radial-gradient(ellipse at 20% 5%,#172649 0,transparent 56%),radial-gradient(ellipse at 90% 10%,#103938 0,transparent 50%),#080e19 }
+main { width:min(1040px,92%); margin:auto; padding:clamp(18px,4vh,55px) 0 }
+header,nav,.track,.controls,.meta,.label,.status { display:flex; gap:12px; align-items:center }
+header { padding-bottom:clamp(25px,5vh,60px) }
+header strong { font-size:22px; letter-spacing:-1px }
+.mark { fill:none; stroke:var(--mint); stroke-linecap:round; stroke-width:3; width:30px }
+header span { color:var(--sub); border-left:1px solid var(--line); padding-left:14px; font-size:15px }
+#device { margin-left:auto; font-size:13px; color:var(--sub) }
+h1 { margin:0; font-size:clamp(29px,5.4vw,58px); line-height:1.07; font-weight:660; letter-spacing:-.055em }
+h1 span { color:var(--mint) }
+p { margin:0 }
+.intro { font-size:clamp(14px,2vw,17px); color:var(--sub); margin:13px 0 26px }
+article { border-radius:30px; background:linear-gradient(140deg,#14203af2,#0e1727f5 65%); border:1px solid #ffffff21;
+  box-shadow:0 20px 70px #0003; padding:clamp(14px,2.6vw,26px) }
+button,select,input,summary { cursor:pointer; color:inherit; font:inherit; touch-action:manipulation }
+button,select { border:none; border-radius:50px; background:#ffffff0d; transition:background .15s; min-height:44px; min-width:44px }
+button { padding:0; display:inline-grid; place-items:center }
+button:hover,select:hover { background:#ffffff20 }
+button svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; width:21px; height:21px }
+:focus-visible { outline:2px solid #ffdc81; outline-offset:3px }
+select { padding:0 13px; font-weight:560; font-size:15px; max-width:100%; text-overflow:ellipsis }
+option { background:#111b2b }
+nav { justify-content:space-between; margin-bottom:18px }
+.status { color:var(--sub); font-size:14px; gap:8px; white-space:nowrap }
+.status::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--dim) }
+.running .status::before { background:var(--mint); box-shadow:0 0 10px #68eed288 }
+.panes { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+section { border-radius:19px; padding:clamp(16px,2.1vw,24px); display:flex; flex-direction:column;
+  --accent:var(--blue); background:linear-gradient(145deg,#253960,#1a2943); min-width:0 }
+section + section { --accent:var(--mint); background:linear-gradient(145deg,#184043,#132d34) }
+.label { justify-content:space-between; font-weight:630; color:var(--accent); font-size:15px; line-height:1.2 }
+.label small { font-size:12px; font-weight:500; color:#deebfad0; text-align:right }
+section p { margin:19px 0 25px; min-height:5.24em; line-height:1.31; font-size:clamp(22px,2.4vw,27px); letter-spacing:-.023em;
+  font-weight:490; overflow-wrap:anywhere; text-wrap:pretty }
+section p.wait { opacity:.62 }
+.meta { margin-top:auto; justify-content:space-between; font-size:13px; color:#d0dbeb }
+.meta b { font-variant-numeric:tabular-nums; font-weight:600; color:var(--accent) }
+.track { gap:16px; margin:16px 0 4px }
+time { font-size:13px; color:var(--sub); font-variant-numeric:tabular-nums; min-width:4.5ch }
+.wave { position:relative; flex:1; height:56px }
+canvas { display:block; width:100%; height:100% }
+input { opacity:0; position:absolute; inset:0; margin:0; width:100%; height:100% }
+.wave:focus-within { outline:2px solid #ffdc81; border-radius:6px }
+.controls { justify-content:center; position:relative; gap:15px }
+#play { background:var(--mint); color:#05292a; font-weight:670; display:flex; justify-content:center; gap:9px; min-width:150px; height:52px }
+#play:hover { background:#adffec }
+#mute,#reset { position:absolute; top:4px; background:transparent; color:var(--sub) }
+#mute:hover,#reset:hover { color:white }
+#mute { right:0 }
+#reset { left:0 }
+#problem { color:#ffbca7; text-align:center }
+details { color:var(--sub); margin:18px auto 6px; padding:0 5px }
+summary { font-size:15px; color:#dde5f5; padding:10px 0 }
+details p { font-size:14px; margin:6px 0 14px }
+#events button { display:grid; grid-template-columns:125px 1fr 1fr; width:100%; border-radius:0; background:none; gap:18px;
+  border-top:1px solid var(--line); padding:13px 0; text-align:left; place-items:start; font-size:14px; color:#d5dfef; overflow-wrap:anywhere }
+#events button:hover { background:#ffffff0b }
+#events span:first-child { font-size:13px; color:var(--blue); font-variant-numeric:tabular-nums }
+#events span:last-child { color:var(--mint) }
+footer { font-size:13px; line-height:1.6; color:var(--sub); padding:16px 5px; border-top:1px solid var(--line) }
+a { color:inherit; text-underline-offset:3px }
+@media(max-width:690px) {
+  .panes { grid-template-columns:1fr; gap:9px }
+  section p { min-height:2.62em; font-size:clamp(18px,4.8vw,22px); margin:11px 0 14px }
+  .label { font-size:14px }
+  .meta { font-size:12px }
+  header { padding-bottom:24px; gap:9px }
+  header strong { font-size:19px }
+  header span { font-size:13px; padding-left:10px }
+  #device { font-size:11px }
+  .intro { margin:10px 0 18px }
+  article { border-radius:24px }
+  nav { margin-bottom:12px; gap:7px }
+  .status,select { font-size:12px }
+  select { min-width:0; padding:0 7px }
+  #play { min-width:106px; height:48px; font-size:15px; gap:5px }
+  #mute,#reset { top:2px }
+  .controls { gap:6px }
+  .track { margin:5px 0; gap:9px }
+  #events button { grid-template-columns:1fr; gap:4px }
+}
+@media(max-width:365px) { #reset { display:none } .controls { justify-content:flex-start } #device { display:none } }
+</style>
+<main>
+  <header>
+    <svg aria-hidden="true" class="mark" viewBox="0 0 32 32"><path d="M3 14v5m6-10v14m7-20v26M23 7v18m6-13v8"/></svg>
+    <strong>Hearth</strong><span>Overlay replay</span><div id="device"></div>
+  </header>
+  <h1>English <span>→ Spanish</span></h1>
+  <p class="intro">Hear the recording and watch both captions change at the times Hearth reported on Android.</p>
+  <article id="player">
+    <nav><select aria-label="Recording" id="clips"></select><div class="status" id="status"></div></nav>
+    <div class="panes" aria-live="polite">
+      <section>
+        <div class="label">English <small>Parakeet 110M Q8</small></div>
+        <p id="source"></p>
+        <div class="meta">First caption <b id="first"></b></div>
+      </section>
+      <section>
+        <div class="label"><span>Español<span id="provisional" hidden> · Draft</span></span> <small>SMaLL-100 INT8</small></div>
+        <p lang="es" id="target"></p>
+        <div class="meta">First translation <b id="second"></b></div>
+      </section>
+    </div>
+    <div class="track">
+      <time id="now"></time>
+      <div class="wave">
+        <canvas aria-hidden="true" id="wave"></canvas>
+        <input aria-label="Playback position" type="range" min="0" max="1000" step="1" value="0" id="seek">
+      </div>
+      <time id="end"></time>
+    </div>
+    <div class="controls">
+      <button id="reset" title="Play from the start" aria-label="Play from the start"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
+      <button id="prev" title="Previous recording" aria-label="Previous recording"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7Z"/></svg></button>
+      <button id="play"><svg viewBox="0 0 24 24"><path id="symbol" fill="currentColor" d="M6 4 20 12 6 20Z"/></svg><span id="action">Play</span></button>
+      <button id="next" title="Next recording" aria-label="Next recording"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z"/></svg></button>
+      <button id="mute" title="Mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="volume" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+    <p id="problem" role="alert"></p>
+  </article>
+  <details>
+    <summary>Reference and event timeline</summary>
+    <p id="reference"></p>
+    <p>Select an update to jump to it. “Final” applies to the English phrase. Spanish drafts can still change.</p>
+    <div id="events"></div>
+  </details>
+  <footer>
+    <p>This offline replay uses measured app events. It shows the latest update, including mistakes and gaps, then the complete result. Microphone and display delays are excluded.</p>
+    <p>Speech and references from <a href="https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd">Google FLEURS</a>,
+      Conneau et al. (2022) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      Seven English clips converted to 16 kHz mono, level adjusted and padded with silence where needed.</p>
+  </footer>
+</main>
+<script>
+"use strict";
+const data = /*REPLAY_DATA*/;
+const $ = id => document.getElementById(id);
+const audio = $("audio"), menu = $("clips"), canvas = $("wave"), slider = $("seek");
+let clip, index, preview, frame, position, eventIndex;
+const stamp = ms => (ms / 1000).toFixed(2) + " s";
+const clock = ms => (ms / 1000).toFixed(1) + "s";
+$("device").textContent = data.device === "SM-S908E" ? "Galaxy S22 Ultra" : data.device;
+data.clips.forEach((item,i) => menu.add(new Option((i+1)+" / "+data.clips.length+"   ·   "+item.title,i)));
+function waveform() {
+  const w=canvas.clientWidth, h=canvas.clientHeight, dpr=window.devicePixelRatio||1;
+  if (!w || !h) return;
+  if (canvas.width!==Math.round(w*dpr) || canvas.height!==Math.round(h*dpr)) {
+    canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+  }
+  const ctx=canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const count=Math.min(clip.peaks.length, Math.ceil(w/5)), step=w/count;
+  const cursor=w*position/clip.duration, max=Math.max(1,...clip.peaks);
+  ctx.lineCap="round"; ctx.lineWidth=Math.max(1,step*.56);
+  for (let i=0;i<count;i++) {
+    const start=Math.floor(i*clip.peaks.length/count), end=Math.floor((i+1)*clip.peaks.length/count);
+    const peak=Math.max(...clip.peaks.slice(start,end));
+    const y=(h-10)*Math.sqrt(peak/max)/2, x=(i+.5)*step;
+    ctx.strokeStyle=x<cursor ? "#68eed2" : "#516682";
+    ctx.beginPath(); ctx.moveTo(x,h/2-y); ctx.lineTo(x,h/2+y+.1); ctx.stroke();
+  }
+  ctx.fillStyle="#e2f6ff"; ctx.fillRect(Math.min(w-2,cursor),1,2,h-2);
+}
+function text(id,content,placeholder) {
+  const p=$(id);
+  p.textContent=content||placeholder;
+  p.classList.toggle("wait",!content);
+}
+function render(ms,finished=false) {
+  position=Math.max(0,Math.min(ms,clip.duration));
+  slider.value=position;
+  slider.setAttribute("aria-valuetext",clock(position)+" of "+clock(clip.duration));
+  $("now").textContent=clock(position);
+  waveform();
+  let n=clip.events.length-1;
+  while(n>=0 && clip.events[n][0]>position) n--;
+  const event=clip.events[n];
+  $("status").textContent=preview ? "Result preview" : finished ? "Complete" : audio.paused ? "Paused"
+    : !event ? "Listening" : event[3] ? "English final" : "Draft";
+  const key=preview||finished ? "result" : n;
+  if (key===eventIndex) return;
+  eventIndex=key;
+  $("provisional").hidden=key==="result"||!event?.[4];
+  text("source",key==="result"?clip.source:event?.[1],"Listening…");
+  text("target",key==="result"?clip.target:event?.[2],"Esperando…");
+}
+function animate() {
+  cancelAnimationFrame(frame);
+  render(audio.ended ? clip.duration : audio.currentTime*1000, audio.ended);
+  if (!audio.paused && !audio.ended) frame=requestAnimationFrame(animate);
+}
+function update() {
+  const running=!audio.paused && !audio.ended;
+  $("player").classList.toggle("running",running);
+  $("action").textContent=running?"Pause":audio.ended?"Replay":"Play";
+  $("symbol").setAttribute("d",running?"M6 5h4v14H6ZM15 5h4v14h-4Z":"M6 4 20 12 6 20Z");
+  animate();
+}
+function start() {
+  $("problem").textContent="";
+  preview=false;
+  if (audio.ended) audio.currentTime=0;
+  audio.play().catch(error=>{
+    if (error.name!=="AbortError") $("problem").textContent="Playback unavailable. Open this file in a browser and press Play.";
+  });
+}
+function seek(ms) {
+  preview=false;
+  audio.currentTime=ms/1000;
+  render(ms);
+}
+function select(n) {
+  const resume=!audio.paused;
+  audio.pause();
+  index=(n+data.clips.length)%data.clips.length;
+  clip=data.clips[index]; menu.value=index;
+  preview=true; eventIndex=null;
+  $("problem").textContent="";
+  $("first").textContent=stamp(clip.first[0]);
+  $("second").textContent=stamp(clip.first[1]);
+  $("end").textContent=clock(clip.duration);
+  slider.max=Math.ceil(clip.duration);
+  $("reference").textContent=clip.id+" · "+clip.reference;
+  $("events").replaceChildren(...clip.events.map(([ms,source,target,final,draft])=>{
+    const button=document.createElement("button");
+    for (const part of [stamp(ms)+(final?" · Final":" · Draft"),source||"—",target||"—"]) {
+      const span=document.createElement("span"); span.textContent=part; button.append(span);
+    }
+    button.lastChild.lang="es";
+    if (draft) {
+      const status=document.createElement("small");
+      status.lang="en"; status.textContent=" · Draft";
+      button.lastChild.append(status);
+    }
+    button.onclick=()=>seek(ms);
+    return button;
+  }));
+  audio.src="data:audio/wav;base64,"+clip.audio;
+  update();
+  if (resume) start();
+}
+$("play").onclick=()=>audio.paused?start():audio.pause();
+$("reset").onclick=()=>{ seek(0); start(); };
+$("prev").onclick=()=>select(index-1);
+$("next").onclick=()=>select(index+1);
+$("mute").onclick=()=>{
+  audio.muted=!audio.muted;
+  $("mute").title=audio.muted?"Unmute":"Mute";
+  $("mute").setAttribute("aria-label",$("mute").title);
+  $("volume").setAttribute("d",audio.muted?"M16 9l6 6M22 9l-6 6":"M16 8q4 4 0 8M19 5q7 7 0 14");
+};
+menu.onchange=()=>select(menu.selectedIndex);
+slider.oninput=()=>seek(Number(slider.value));
+audio.onplay=audio.onpause=audio.onended=update;
+window.addEventListener("resize",waveform);
+document.addEventListener("keydown",e=>{
+  if (e.code==="Space" && e.target===document.body) { e.preventDefault(); $("play").click(); }
+});
+select(0);
+</script>
+</html>

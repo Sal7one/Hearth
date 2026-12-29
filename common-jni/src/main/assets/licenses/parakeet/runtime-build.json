@@ -19,15 +19,16 @@
     "android/app/src/main/cpp/transcribe-parakeet-only.patch": "d8dcec359a88adb9ca939f0ac11b258ac363ac7fb3ad1e454dfde067a8f0de9c"
   },
   "adapterSources": {
-    "common-jni/src/main/cpp/speech/parakeet/parakeet_backend.cpp": "a2b1a2353f42c936cd62b1328a29b972abfe73d72ba7c316380b6f21096d49e9",
+    "common-jni/src/main/cpp/speech/parakeet/parakeet_backend.cpp": "0ad67e7f00d3696440ab5f44c8146a8c5abaa8f478982d52a16f257186858499",
     "common-jni/src/main/cpp/speech/parakeet/versions.h": "eb3e2b31802caef45bca6f5f7638c075a2ba2635b5b68807aeef6fb78d55137d",
+    "common-jni/src/main/cpp/speech/parakeet/live_config.h": "6b52dec1cca1f1989af0a0b963af4bde417020c0fc82f19b3c800b590884e613",
     "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
     "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
     "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
     "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
     "common-jni/src/main/cpp/common/pcm_validation.h": "382097e7eeead5436ee91ba0b98d66933d737fa13278063c554ace4447855eeb",
     "scripts/speech/parakeet/android_core.py": "7f672320569f4916361ae0e4d41aa7dfde04fd3d6b74e03b3d22a759eae5c84a",
-    "scripts/speech/parakeet/build.py": "eff08acec52b7563505212b10447d268dd764446fe1ffc5ca26a401e960ef532",
+    "scripts/speech/parakeet/build.py": "08b095ef43b604349c9824ed649fcc0e4edc4a8d234d7e3a103ff179e50b10e0",
     "scripts/speech/parakeet/exports.map": "546cdb327cca1d7b93e99fbb82304445637236c2a70ccf1e714b5e094289c4b5"
   },
   "ndk": "27.0.12077973",
@@ -38,8 +39,8 @@
     {
       "abi": "arm64-v8a",
       "file": "libhearth_parakeet.so",
-      "bytes": 1959560,
-      "sha256": "4ef38c2c10deea40c1713ba5341e87fe47ad79227bf4269f9b78ebc42396c42c",
+      "bytes": 1962832,
+      "sha256": "db0ab73e3544bd7549acf39fd6e75df693199a6ee789df52b8afe3f3d75cb7e6",
       "acceleration": "cpu",
       "dependencies": [
         "libandroid.so",
@@ -50,7 +51,7 @@
         "libm.so"
       ],
       "minPageAlignment": 16384,
-      "sourceSetSha256": "6bdaca017c6aaeb564b0689937bade3b310bc3e1a69c0a72facb44dbeef98f9c"
+      "sourceSetSha256": "c26d432eb2b2e5a3c9db07cd0929f037bfa0595f7bfbc3e8b92868fc0b9a1ef2"
     }
   ],
   "notices": {

@@ -21,7 +21,7 @@ CPP = NATIVE / "cpp"
 BACKEND = CPP / "speech/parakeet/parakeet_backend.cpp"
 NOTICES = NATIVE / "assets/licenses/parakeet"
 HERE = Path(__file__).resolve().parent
-SOURCES = [BACKEND, BACKEND.with_name("versions.h"), CPP / "speech/backend_abi.h",
+SOURCES = [BACKEND, BACKEND.with_name("versions.h"), BACKEND.with_name("live_config.h"), CPP / "speech/backend_abi.h",
            CPP / "speech/backends/backend_guard.h", CPP / "speech/utterance_segmenter.h",
            CPP / "common/audio_gate.h", CPP / "common/pcm_validation.h",
            HERE / "android_core.py", HERE / "build.py", HERE / "exports.map"]

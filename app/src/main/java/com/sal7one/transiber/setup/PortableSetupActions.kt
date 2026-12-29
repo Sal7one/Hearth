@@ -111,7 +111,7 @@ internal class PortableSetupActions(context: Context) {
                     notes += "Cloud translation uses this device’s saved connection. Server, model and credentials are excluded from the file."
                 } else {
                     com.sal7one.transiber.runtime.LocalModelPolicy.requireAllowed(context, "translation setup")
-                    check(TranslationOptions.supports(stage.modelId, stage.sourceLanguage, stage.targetLanguage)) { "The selected translator does not support ${stage.sourceLanguage} → ${stage.targetLanguage}." }
+                    check(PortableSetupCatalog.supportsLocalTranslation(setup.speech, stage)) { "The selected translator does not support ${stage.sourceLanguage} → ${stage.targetLanguage}." }
                     val pairs = MarianCascade.find(stage.modelId)?.let { listOf(it.first, it.second) }
                         ?: MarianPackage.find(stage.modelId)?.let(::listOf)
                     if (pairs != null) pairs.forEach { pair ->
@@ -240,7 +240,7 @@ internal class PortableSetupActions(context: Context) {
     private fun idle() {
         check(!CaptionCaptureService.running.value && !ReadingOverlayService.running.value && LocalWorkGate.owner.value == null) { "Stop the current session before applying a setup." }
     }
-    suspend fun apply(setup: PortableSetup) {
+    suspend fun apply(setup: PortableSetup, liveOverlay: Boolean = false) {
         idle(); val state = preview(setup, fullIntegrity = true)
         check(state.ready) { (state.issues + listOfNotNull(state.missingSpeechCatalogId) + state.missingTranslationIds).joinToString("\n").ifBlank { "Install the required models first." } }
         idle()
@@ -248,11 +248,12 @@ internal class PortableSetupActions(context: Context) {
             val family = it.family ?: "supertonic"
             VoiceSettings.save(context, VoiceSettings.choice(context).copy(backend = "supertonic", family = family, voice = it.voiceId ?: VoiceSettings.familyVoice(context, family)))
         }
-        CaptionConfigStore.update(context) { previous -> PortableSetupPlan.apply(previous, setup, state) }
+        CaptionConfigStore.update(context) { previous -> PortableSetupPlan.apply(previous, setup, state, liveOverlay) }
         setup.translation?.takeIf { it.modelId in setOf("ct2-jisr-50m-en-ar", "ct2-jisr-50m-en-ar-int8") }?.let { stage ->
             ConversationTranslationSettings.setJisrDialect(context,stage.arabicDialect ?: "ar")
         }
-        setup.translation?.takeIf { it.enabled }?.let { stage ->
+        // Speech Auto relies on model metadata. Typed text and camera do not receive it.
+        setup.translation?.takeIf { it.enabled && it.sourceLanguage != "auto" }?.let { stage ->
             val localId = if (stage.modelId.startsWith("provider-")) CaptionConfigStore.config(context).first().localTranslationModelId else stage.modelId
             check(UserPreferences.store(context, "typed-translation").edit()
                 .putString("source", stage.sourceLanguage).putString("target", stage.targetLanguage).commit()) { "Could not save typed translation languages" }

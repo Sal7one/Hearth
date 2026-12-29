@@ -26,6 +26,7 @@ import com.sal7one.transiber.caption.CaptionMode
 import com.sal7one.transiber.caption.CaptionOverlayConfig
 import com.sal7one.transiber.caption.LocalSpeechModels
 import com.sal7one.transiber.caption.SpeechAbiPolicy
+import com.sal7one.transiber.caption.SpeechDeliveryPolicy
 import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.caption.SpeechTuningStore
 import com.sal7one.transiber.caption.rememberCaptionSetupResumeRevision
@@ -45,6 +46,7 @@ import com.sal7one.transiber.ui.components.ModelFilterPicker
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import java.io.File
+import java.text.NumberFormat
 import java.util.Locale
 
 /** Goal-first setup uses the same pinned model resolver as portable bundles. */
@@ -78,7 +80,10 @@ internal fun LocalBundleUi(
         val saved = (if (config.engine == CaptionEngineChoice.TINYASR) TinyAsrCatalog.translationLanguage(config.streamLanguage)
             else config.streamLanguage).takeIf { it in speechLanguages }
         val device = Locale.getDefault().language.takeIf { it in speechLanguages }
-        mutableStateOf(saved ?: device ?: "en")
+        val automatic = !translationOnly && config.engine == CaptionEngineChoice.NEMOTRON &&
+            config.streamLanguage == "auto" && (!translates ||
+                (supportsCt2 && LocalBundlePresets.supportsAutoTranslation(config.target.languageTag)))
+        mutableStateOf(if (automatic) "auto" else saved ?: device ?: "en")
     }
     var target by rememberSaveable {
         mutableStateOf(config.target.languageTag.takeUnless { it == source } ?: if (source == "en") "ar" else "en")
@@ -89,12 +94,14 @@ internal fun LocalBundleUi(
         LocalBundlePresets.choices(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech)
     }
     val preferred = if (translates) preferredTranslation else preferredCaptions
-    val englishOptions = choices.any { it.kind.speechProfile == SpeechProfile.PARAKEET_110M }
+    val liveOptions = !translationOnly && source in LocalBundlePresets.liveLanguages && choices.any { it.kind.live }
     var showAll by rememberSaveable(translates, source, target) { mutableStateOf(false) }
-    var saved by remember(config.engine, config.modelId, englishOptions) {
-        mutableStateOf<Pair<SpeechProfile, SpeechTuning>?>(null)
+    var activeProfile by remember(config.engine, config.modelId, liveOptions) {
+        mutableStateOf<SpeechProfile?>(null)
     }
-    val bundle = LocalBundlePresets.selected(choices, preferred, saved?.first, saved?.second,
+    val overrides = remember { mutableStateMapOf<SpeechProfile, SpeechTuning?>() }
+    val seconds = remember(text.locale) { NumberFormat.getNumberInstance(text.locale) }
+    val bundle = LocalBundlePresets.selected(choices, preferred, activeProfile, activeProfile?.let(overrides::get),
         config.localTranslationModelId)
     var verified by remember { mutableStateOf<Pair<LocalBundlePreset, PortableSetupPreview>?>(null) }
     val preview = verified?.takeIf { it.first == bundle }?.second
@@ -103,15 +110,25 @@ internal fun LocalBundleUi(
     var importing by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(config.engine, config.modelId, englishOptions) {
-        if (!englishOptions || config.engine.speechBackend == null || config.modelId.isBlank()) return@LaunchedEffect
+    LaunchedEffect(config.engine, config.modelId, liveOptions) {
+        if (!liveOptions || config.engine.speechBackend == null || config.modelId.isBlank()) return@LaunchedEffect
         try {
-            val profile = withContext(Dispatchers.IO) {
+            activeProfile = withContext(Dispatchers.IO) {
                 LocalSpeechModels(File(context.filesDir, "speech-models")).select(config.engine, config.modelId).profile
             }
-            SpeechTuningStore.tuning(context, profile.id).collect { saved = profile to (it ?: SpeechTuning.STANDARD) }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.message ?: e.toString() }
+    }
+    // A recommendation can have saved timing even when another model is active.
+    LaunchedEffect(choices) {
+        choices.filter { it.kind.timing != null }.mapNotNull { it.speech?.profile }.distinct().forEach { profile ->
+            launch {
+                try {
+                    SpeechTuningStore.tuning(context, profile.id).collect { overrides[profile] = it }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { error = e.message ?: e.toString() }
+            }
+        }
     }
     var message by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -205,28 +222,44 @@ internal fun LocalBundleUi(
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> import(uri, false) } }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let { uri -> import(uri, true) } }
-    val sourceOptions = remember(translationOnly) {
+    val canAutoTranslate = supportsCt2 && LocalBundlePresets.supportsAutoTranslation(target)
+    val allowAuto = !translationOnly && (!translates || canAutoTranslate)
+    val sourceOptions = remember(translationOnly, allowAuto, text.locale) {
         val codes = if (translationOnly) {
             TranslationCatalog.find(LocalBundlePresets.BROAD_TRANSLATOR).sourceLanguages +
                 Ct2Catalog.models.flatMap { it.sources } + MarianPackage.pairs.map { it.source }
         } else speechLanguages
-        codes.map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
+        val explicit = codes.map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
+        if (allowAuto) listOf("auto" to text(R.string.setup_live_auto)) + explicit else explicit
     }
-    val targetOptions = remember {
+    val targetOptions = remember(source == "auto") {
         val codes = TranslationCatalog.find(LocalBundlePresets.BROAD_TRANSLATOR).targetLanguages +
             Ct2Catalog.models.flatMap { it.targets } + MarianPackage.pairs.map { it.target }
-        codes.map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
+        codes.filter { source != "auto" || LocalBundlePresets.supportsAutoTranslation(it) }
+            .map { it to TranslationLanguages.label(it) }.sortedBy { it.second }
     }
     fun clearFeedback() {
         error = null
         message = null
         importing = false
     }
+    fun chooseSource(code: String) {
+        if (target == code) target = source.takeIf { it != code && targetOptions.any { option -> option.first == it } }
+            ?: if (code == "en") "ar" else "en"
+        source = code
+        if (code == "auto") {
+            preferredCaptions = LocalBundleKind.STREAMING_CAPTIONS
+            preferredTranslation = LocalBundleKind.STREAMING_TRANSLATION
+        }
+        clearFeedback()
+    }
     val missingBytes = preview?.let {
         (bundle?.speech?.bytes?.takeIf { _ -> it.missingSpeechCatalogId != null } ?: 0) +
             it.missingTranslationIds.sumOf(LocalBundlePresets::translationBytes)
     }
-    val current = bundle?.let { preview?.ready == true && it.matchesCurrent(config, preview, saved?.second) } ?: false
+    val current = bundle?.let {
+        preview?.ready == true && it.matchesCurrent(config, preview, it.speech?.profile?.let(overrides::get))
+    } ?: false
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showHeading) {
@@ -236,19 +269,34 @@ internal fun LocalBundleUi(
         if (!translationOnly) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(selected = !translates, onClick = { translates = false; clearFeedback() },
                 enabled = !busy, label = { Text(text(R.string.setup_preset_goal_captions)) })
-            FilterChip(selected = translates, onClick = { translates = true; clearFeedback() },
+            FilterChip(selected = translates, onClick = {
+                if (source == "auto" && !canAutoTranslate) chooseSource(if (target == "en") "ar" else "en")
+                translates = true
+                clearFeedback()
+            },
                 enabled = !busy, label = { Text(text(R.string.setup_preset_goal_translation)) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ModelFilterPicker(text(if (translationOnly) R.string.setup_preset_source_text else R.string.setup_bundle_source), source, sourceOptions,
-                { source = it; clearFeedback() }, Modifier.weight(1f), enabled = !busy)
+                ::chooseSource, Modifier.weight(1f), enabled = !busy)
             if (translates) ModelFilterPicker(text(R.string.setup_bundle_target), target, targetOptions,
                 { target = it; clearFeedback() }, Modifier.weight(1f), enabled = !busy)
         }
-        choices.forEach { choice ->
+        if (allowAuto && source != "auto") {
+            TextButton(onClick = { chooseSource("auto") }, enabled = !busy) {
+                Text(text(R.string.setup_live_detect))
+            }
+        }
+        if (source == "auto") Text(text(R.string.setup_live_auto_help), style = MaterialTheme.typography.bodySmall)
+        val visible = if (!liveOptions || showAll) choices else choices.filter {
+            it == bundle || it.kind == LocalBundleKind.PARAKEET_ACCURACY ||
+                it.kind == LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION ||
+                it.kind == LocalBundleKind.PARAKEET_MULTILINGUAL_TRANSLATION ||
+                it.kind == LocalBundleKind.STREAMING_TRANSLATION || it.kind == LocalBundleKind.STREAMING_CAPTIONS ||
+                it.kind == LocalBundleKind.SENTENCE_TRANSLATION || it.kind == LocalBundleKind.BALANCED_TRANSLATION
+        }
+        visible.forEach { choice ->
             val selected = choice == bundle
-            if (englishOptions && !showAll && !selected &&
-                choice.kind.speechProfile != SpeechProfile.PARAKEET_110M) return@forEach
             val models = listOfNotNull(choice.speech?.label, choice.translatorId?.let(TranslationOptions::label))
             val speechMeasurement = choice.speech?.id?.takeIf { choice.kind.timing == null }
                 ?.let { ModelPerformanceCatalog.forModel(it, PerformancePlatform.ANDROID) }
@@ -265,8 +313,20 @@ internal fun LocalBundleUi(
                 Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioButton(selected, onClick = null)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text(choice.kind.title), style = MaterialTheme.typography.titleMedium)
-                        Text(text(choice.kind.detail(translationOnly)), style = MaterialTheme.typography.bodySmall)
+                        val detail = choice.kind.detail(translationOnly)
+                        if (choice.kind.timing == LocalBundleTiming.AUTO) {
+                            val profile = checkNotNull(choice.speech?.profile)
+                            val saved = overrides[profile].takeIf { selected && preferred != choice.kind }
+                            val timing = SpeechDeliveryPolicy.effective(profile, saved)
+                            Text(text(if (saved != null) R.string.setup_preset_saved_timing else choice.kind.title),
+                                style = MaterialTheme.typography.titleMedium)
+                            Text(text(if (saved != null) R.string.setup_preset_saved_timing_detail else detail,
+                                seconds.format(timing.maxUtteranceMs / 1000.0), seconds.format(timing.silenceMs / 1000.0)),
+                                style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text(text(choice.kind.title), style = MaterialTheme.typography.titleMedium)
+                            Text(text(detail), style = MaterialTheme.typography.bodySmall)
+                        }
                         Text(models.joinToString(" + "), style = MaterialTheme.typography.bodyMedium)
                         Text(text(R.string.setup_bundle_total, mib(choice.downloadBytes)), style = MaterialTheme.typography.labelMedium)
                         if (selected && current) Text(text(R.string.setup_preset_current), style = MaterialTheme.typography.labelMedium)
@@ -288,7 +348,7 @@ internal fun LocalBundleUi(
                 }
             }
         }
-        if (englishOptions && choices.size > 2) {
+        if (liveOptions && (showAll || visible.size < choices.size)) {
             TextButton(onClick = { showAll = !showAll }, enabled = !busy) {
                 Text(text(if (showAll) R.string.setup_preset_show_recommended else R.string.setup_preset_show_more))
             }
@@ -316,7 +376,10 @@ internal fun LocalBundleUi(
                 message = null
                 try {
                     if (preview?.ready == true) {
-                        bundle.apply(actions::apply) { id, timing -> SpeechTuningStore.save(context, id, timing) }
+                        bundle.apply(preferred, { actions.apply(it, liveOverlay = bundle.kind.live) }) { id, timing ->
+                            if (timing == null) SpeechTuningStore.clear(context, id)
+                            else SpeechTuningStore.save(context, id, timing)
+                        }
                         message = text(R.string.setup_preset_applied)
                         onDone()
                     } else {
@@ -369,7 +432,9 @@ internal fun LocalBundleUi(
 private fun mib(bytes: Long) = (bytes + 1_048_575) / 1_048_576
 
 private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, preview: PortableSetupPreview, timing: SpeechTuning?): Boolean {
-    if (kind.timing != null && kind.timing != timing) return false
+    if (kind.live && (!config.showPartial || kind.translates &&
+            (!config.useSentenceContext || config.display != com.sal7one.transiber.caption.CaptionDisplay.BOTH))) return false
+    if (kind.timing != null && kind.timing.savedOverride != timing) return false
     if (speech == null || config.engine != preview.speechEngine || config.modelId != preview.speechModelId ||
         config.streamLanguage != setup.speech?.sourceLanguage || (config.mode == CaptionMode.TRANSLATE) != kind.translates) return false
     val translation = setup.translation ?: return !config.localTranslationEnabled
@@ -379,7 +444,11 @@ private fun LocalBundlePreset.matchesCurrent(config: CaptionOverlayConfig, previ
 
 private val LocalBundleKind.title get() = when (this) {
     LocalBundleKind.PARAKEET_FAST, LocalBundleKind.PARAKEET_FAST_TRANSLATION -> R.string.setup_preset_parakeet_fast
-    LocalBundleKind.PARAKEET_ACCURACY, LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION -> R.string.setup_preset_parakeet_accuracy
+    LocalBundleKind.PARAKEET_ACCURACY -> R.string.setup_preset_parakeet_accuracy
+    LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION -> R.string.setup_live_parakeet
+    LocalBundleKind.PARAKEET_MULTILINGUAL_TRANSLATION -> R.string.setup_live_parakeet_multi
+    LocalBundleKind.STREAMING_TRANSLATION -> R.string.setup_live_multilingual
+    LocalBundleKind.SENTENCE_TRANSLATION -> R.string.setup_live_sentence
     LocalBundleKind.PARAKEET_UNIFIED, LocalBundleKind.PARAKEET_UNIFIED_TRANSLATION -> R.string.setup_preset_parakeet_unified
     LocalBundleKind.COHERE_NANO_Q8, LocalBundleKind.COHERE_NANO_Q8_TRANSLATION -> R.string.setup_preset_nano_q8
     LocalBundleKind.SHORT_CAPTIONS -> R.string.setup_preset_short_captions
@@ -397,7 +466,11 @@ private val LocalBundleKind.title get() = when (this) {
 
 private fun LocalBundleKind.detail(translationOnly: Boolean) = when (this) {
     LocalBundleKind.PARAKEET_FAST, LocalBundleKind.PARAKEET_FAST_TRANSLATION -> R.string.setup_preset_parakeet_fast_detail
-    LocalBundleKind.PARAKEET_ACCURACY, LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION -> R.string.setup_preset_parakeet_accuracy_detail
+    LocalBundleKind.PARAKEET_ACCURACY -> R.string.setup_preset_parakeet_accuracy_detail
+    LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION,
+    LocalBundleKind.PARAKEET_MULTILINGUAL_TRANSLATION -> R.string.setup_live_parakeet_detail
+    LocalBundleKind.STREAMING_TRANSLATION -> R.string.setup_live_multilingual_detail
+    LocalBundleKind.SENTENCE_TRANSLATION -> R.string.setup_live_sentence_detail
     LocalBundleKind.PARAKEET_UNIFIED, LocalBundleKind.PARAKEET_UNIFIED_TRANSLATION -> R.string.setup_preset_parakeet_unified_detail
     LocalBundleKind.COHERE_NANO_Q8, LocalBundleKind.COHERE_NANO_Q8_TRANSLATION -> R.string.setup_preset_nano_q8_detail
     LocalBundleKind.SHORT_CAPTIONS, LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_short_detail

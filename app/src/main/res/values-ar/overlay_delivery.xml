@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_delivery_auto">تلقائي · موصى به</string>
+    <string name="overlay_delivery_use_auto">استخدام التوقيت التلقائي · %1$s ث كحد أقصى</string>
+    <string name="overlay_delivery_summary">مدة العبارة حتى %1$s ث · وقفة %2$s ث</string>
+    <string name="overlay_delivery_manual">يدوي · مدة العبارة حتى %1$s ث · وقفة %2$s ث</string>
+    <string name="overlay_delivery_adjust">ضبط التوقيت</string>
+    <string name="overlay_delivery_hide">إخفاء الخيارات</string>
+    <string name="overlay_delivery_streaming">قد تتغير المسودة أثناء الكلام. يحدد المحرّك متى تكتمل العبارة.</string>
+    <string name="overlay_delivery_preview">قد تظهر مسودات أثناء الكلام إذا كان الجهاز سريعًا بما يكفي. تبدأ المراجعة النهائية عند التوقف أو بلوغ حد العبارة.</string>
+    <string name="overlay_delivery_finals">يظهر النص بعد وقفة أو عند بلوغ حد العبارة. قد تفقد العبارات القصيرة بعض السياق.</string>
+    <string name="overlay_delivery_tradeoff">قد تؤدي المدة القصيرة إلى تقطيع الكلمات. يؤدي تغيير التوقيت إلى إعادة تشغيل التعرّف ومسح النص الحالي.</string>
+    <string name="overlay_delivery_hidden">المسودات المباشرة مخفية. يظهر النص النهائي فقط.</string>
+    <string name="overlay_delivery_enable_drafts">إظهار المسودات المباشرة</string>
+    <string name="overlay_delivery_batch">يتلقى هذا المزوّد مقاطع صوتية قصيرة. اختر خدمة بث مباشر لعرض المسودات أثناء الكلام.</string>
+</resources>

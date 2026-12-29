@@ -7,6 +7,32 @@ model family, variant, sampling rate and backend. Its shared library exports
 one symbol, `hearth_speech_backend_v1`, using version 2 of Hearth's speech
 ABI. The application downloads or imports the weights separately.
 
+## Live overlay drafts
+
+The Android overlay can opt in with `SpeechOptions(parakeetDrafts = true)`.
+The recognizer periodically decodes the active audio so far using a snapshot
+of its endpoint detector and the same loaded model. Only a pause, the chosen
+window ceiling or a flush ends the real utterance. A draft can change or
+disappear. Its words never enter history as a confirmed caption. The file
+path, default SDK calls and existing throughput benchmarks stay final-only.
+
+| Android CPU model | Minimum window | First draft attempt | Maximum attempts per utterance |
+| --- | ---: | ---: | ---: |
+| TDT-CTC 110M | 2 s | 1.2 s | 4 |
+| Unified English | 4 s | 2 s | 2 |
+
+These are targets in audio time. Silence, backlog over 100 ms, a pending
+final or very little remaining window can suppress an attempt. A draft that
+takes at least 400 ms on 110M or 500 ms on Unified suspends previews for
+30 seconds of audio. A reset clears the timeline. The optional Parakeet
+configuration extends the size-tagged base configuration without changing
+the shared plugin ABI.
+
+After opening a draft-capable session, use
+`LiveSpeechProcessor.setParakeetDraftsEnabled(false)` to turn previews off
+without reloading the model or losing audio. It clears the visible draft
+and discards the result of a preview already running. Pass `true` to resume.
+
 ## Build
 
 Run these commands from Hearth's root with Python 3.11+, GNU patch, tar and

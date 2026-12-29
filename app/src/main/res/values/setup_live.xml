@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_live_auto">Auto</string>
+    <string name="setup_live_detect">Detect the spoken language automatically</string>
+    <string name="setup_live_auto_help">Switch between English, Arabic, Spanish, Russian and Chinese. If detection misses a phrase, choose its language above.</string>
+    <string name="setup_live_parakeet">Live English translation</string>
+    <string name="setup_live_parakeet_multi">Live English · multilingual translator</string>
+    <string name="setup_live_parakeet_detail">Read both languages as the speaker talks. Drafts can change until a %2$s s pause or %1$s s of speech.</string>
+    <string name="setup_live_multilingual">Live translation · multilingual</string>
+    <string name="setup_live_multilingual_detail">Follow speech in both languages. Drafts can change as the sentence grows. Reuse these models for English, Arabic, Spanish, Russian and Chinese.</string>
+    <string name="setup_live_sentence">Translate complete phrases</string>
+    <string name="setup_live_sentence_detail">A larger translator that waits for each phrase. Translation may take longer. Choose a spoken language.</string>
+</resources>

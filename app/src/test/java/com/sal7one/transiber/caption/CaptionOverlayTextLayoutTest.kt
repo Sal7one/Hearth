@@ -127,6 +127,20 @@ class CaptionOverlayTextLayoutTest {
             compose.onAllNodesWithTag("caption-live-original").fetchSemanticsNodes().size)
     }
 
+    @Test fun longTranslationWarningCannotCoverTheNextSpokenWords() {
+        val warning = "Translation unavailable. ".repeat(400).trim()
+        val latest = "The speaker continues."
+        config.value = config.value.copy(mode = CaptionMode.TRANSLATE, display = CaptionDisplay.BOTH)
+        state.value = state.value.copy(partial = latest)
+        show()
+        compose.onNodeWithText(latest).assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(translationNotice = warning) }
+        compose.onNodeWithText(warning).assertExists()
+        compose.onNodeWithText(latest).assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(partial = "", history = listOf(CaptionLine(latest))) }
+        compose.onNodeWithText(latest).assertIsDisplayed()
+    }
+
     @Test fun heldHistoryKeepsItsScrollAndSnapshotWhileLiveParagraphRemainsBounded() {
         config.value=config.value.copy(minimalHeader=false,tapThrough=false,historyLines=1)
         state.value=state.value.copy(history=(1..140).map { CaptionLine("Saved segment $it.",id=it.toLong()) })

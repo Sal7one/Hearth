@@ -135,6 +135,27 @@ class CaptionTranslationReadinessUiTest {
         assertEquals(modelIds.last(), runBlocking { CaptionConfigStore.config(context).first() }.localTranslationModelId)
     }
 
+    @Test fun originalCaptionsAreReadyOnFirstFrameEvenWithAnUnsupportedTranslationPair() {
+        val selected = mutableStateOf(local(modelIds.first()).copy(streamLanguage = "ru", mode = CaptionMode.CAPTIONS))
+        val observed = mutableListOf<CaptionTranslationReadiness>()
+        composed = true
+        compose.setContent {
+            if (visible.value) {
+                val readiness = rememberCaptionTranslationReadiness(selected.value, CloudConfigStore.SttMode.BATCH)
+                SideEffect { observed += readiness }
+            }
+        }
+        compose.runOnIdle {
+            assertTrue(observed.first().ready)
+            assertFalse(observed.first().checking)
+            selected.value = selected.value.copy(localTranslationModelId = "missing")
+        }
+        compose.runOnIdle {
+            assertTrue(observed.size >= 2)
+            assertTrue(observed.all { it.ready && !it.checking })
+        }
+    }
+
     @Test fun unsupportedPairNeverInheritsPreviousReadyStateDuringComposition() {
         val selected = mutableStateOf(local(modelIds.first()))
         val observed = mutableListOf<Pair<String, CaptionTranslationReadiness>>()

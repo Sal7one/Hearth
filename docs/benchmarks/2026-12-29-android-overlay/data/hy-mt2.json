@@ -1,0 +1,645 @@
+{
+  "device": "SM-S908E",
+  "model": "hy-mt2-q4",
+  "quick": false,
+  "model_sha256": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
+  "execution": "CPU · llama.cpp · ARMv8.2 dot product",
+  "open_ms": 1897.043854,
+  "rows": [
+    {
+      "id": "1871",
+      "source": "en",
+      "target": "es",
+      "text": "in the warm climate of the middle east the house was not so important",
+      "translation": "En el clima cálido del Medio Oriente, la casa no era tan importante.",
+      "ms": 2342.550728
+    },
+    {
+      "id": "1871",
+      "source": "en",
+      "target": "ru",
+      "text": "in the warm climate of the middle east the house was not so important",
+      "translation": "В теплом климате Ближнего Востока дом не был так важен.",
+      "ms": 3536.198749
+    },
+    {
+      "id": "1871",
+      "source": "en",
+      "target": "ar",
+      "text": "in the warm climate of the middle east the house was not so important",
+      "translation": "في المناخ الدافئ لشرق آسيا، لم تكن البيت مهمة للغاية.",
+      "ms": 3875.447499
+    },
+    {
+      "id": "1871",
+      "source": "en",
+      "target": "zh",
+      "text": "in the warm climate of the middle east the house was not so important",
+      "translation": "在中东温暖的气候下，房子并不那么重要。",
+      "ms": 2656.988593
+    },
+    {
+      "id": "1871",
+      "source": "es",
+      "target": "en",
+      "text": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "translation": "In the warm climate of the Middle East, the house was not of great importance.",
+      "ms": 3494.828801
+    },
+    {
+      "id": "1871",
+      "source": "es",
+      "target": "ru",
+      "text": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "translation": "Под жарким климатом Центрального Востока дом не имел особого значения.",
+      "ms": 4102.907916
+    },
+    {
+      "id": "1871",
+      "source": "es",
+      "target": "ar",
+      "text": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "translation": "في مناخ الحرارة في الشرق الأوسط، لم تكن المنزلة ذات أهمية كبيرة.",
+      "ms": 4215.998384
+    },
+    {
+      "id": "1871",
+      "source": "es",
+      "target": "zh",
+      "text": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "translation": "在中东的温暖气候中，这所房子并不重要。",
+      "ms": 3209.382134
+    },
+    {
+      "id": "1871",
+      "source": "ru",
+      "target": "en",
+      "text": "в тёплом климате ближнего востока дом не имел особого значения",
+      "translation": "In the warm climate of the Middle East, the house didn’t have much importance.",
+      "ms": 3912.135103
+    },
+    {
+      "id": "1871",
+      "source": "ru",
+      "target": "es",
+      "text": "в тёплом климате ближнего востока дом не имел особого значения",
+      "translation": "En el clima cálido del Oriente Medio, la casa no tenía ninguna importancia especial.",
+      "ms": 4368.951925
+    },
+    {
+      "id": "1871",
+      "source": "ru",
+      "target": "ar",
+      "text": "в тёплом климате ближнего востока дом не имел особого значения",
+      "translation": "في المناخ الدافئ في الشرق الأدنى، لم يكن للمنزل أهمية خاصة.",
+      "ms": 4788.575207
+    },
+    {
+      "id": "1871",
+      "source": "ru",
+      "target": "zh",
+      "text": "в тёплом климате ближнего востока дом не имел особого значения",
+      "translation": "在中东的温暖气候下，房屋并没有什么特殊意义。",
+      "ms": 3841.044321
+    },
+    {
+      "id": "1871",
+      "source": "ar",
+      "target": "en",
+      "text": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "translation": "In the warm climate of the Middle East, the house didn’t have much importance.",
+      "ms": 4253.946196
+    },
+    {
+      "id": "1871",
+      "source": "ar",
+      "target": "es",
+      "text": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "translation": "En el clima cálido del Oriente Medio, la casa no tenía mucha importancia.",
+      "ms": 4927.795311
+    },
+    {
+      "id": "1871",
+      "source": "ar",
+      "target": "ru",
+      "text": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "translation": "В теплом климате Ближнего Востока дом не имел особого значения.",
+      "ms": 5233.894425
+    },
+    {
+      "id": "1871",
+      "source": "ar",
+      "target": "zh",
+      "text": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "translation": "在温暖的中东气候下，房屋并没有什么重要的意义。",
+      "ms": 4052.834322
+    },
+    {
+      "id": "1871",
+      "source": "zh",
+      "target": "en",
+      "text": "在中东温暖的气候中房子并不是多重要",
+      "translation": "In the warm climate of the Middle East, houses are not very important.",
+      "ms": 3227.519791
+    },
+    {
+      "id": "1871",
+      "source": "zh",
+      "target": "es",
+      "text": "在中东温暖的气候中房子并不是多重要",
+      "translation": "En el clima cálido del Medio Oriente, las casas no son tan importantes.",
+      "ms": 3902.276666
+    },
+    {
+      "id": "1871",
+      "source": "zh",
+      "target": "ru",
+      "text": "在中东温暖的气候中房子并不是多重要",
+      "translation": "В теплом климате Ближнего Востока дома не так важны.",
+      "ms": 4101.536613
+    },
+    {
+      "id": "1871",
+      "source": "zh",
+      "target": "ar",
+      "text": "在中东温暖的气候中房子并不是多重要",
+      "translation": "في المناخ الدافئ في الشرق الأوسط، لا تكون البيوت مهمة للغاية.",
+      "ms": 4298.39854
+    },
+    {
+      "id": "1880",
+      "source": "en",
+      "target": "es",
+      "text": "thus the pencil was a good friend to many people when it came out",
+      "translation": "Así que el lápiz fue un buen amigo para muchas personas cuando apareció.",
+      "ms": 4150.745572
+    },
+    {
+      "id": "1880",
+      "source": "en",
+      "target": "ru",
+      "text": "thus the pencil was a good friend to many people when it came out",
+      "translation": "Поэтому карандаш стал хорошим другом для многих людей, когда он появился на свет.",
+      "ms": 5043.949686
+    },
+    {
+      "id": "1880",
+      "source": "en",
+      "target": "ar",
+      "text": "thus the pencil was a good friend to many people when it came out",
+      "translation": "لذلك، كان القلم صديقًا جيدًا للكثير من الناس عند صنعه.",
+      "ms": 4446.292602
+    },
+    {
+      "id": "1880",
+      "source": "en",
+      "target": "zh",
+      "text": "thus the pencil was a good friend to many people when it came out",
+      "translation": "因此，铅笔在问世后成为许多人的好伙伴",
+      "ms": 3183.889582
+    },
+    {
+      "id": "1880",
+      "source": "es",
+      "target": "en",
+      "text": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "translation": "Because of this, when the pencil was invented, it gained many friends",
+      "ms": 3682.197707
+    },
+    {
+      "id": "1880",
+      "source": "es",
+      "target": "ru",
+      "text": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "translation": "Поэтому, когда был изобретен карандаш, он завоевал много друзей.",
+      "ms": 5051.145675
+    },
+    {
+      "id": "1880",
+      "source": "es",
+      "target": "ar",
+      "text": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "translation": "لذلك، عندما تم اختراع القلم، حصل على الكثير من الأصدقاء.",
+      "ms": 4553.960832
+    },
+    {
+      "id": "1880",
+      "source": "es",
+      "target": "zh",
+      "text": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "translation": "因此，当铅笔被发明出来后，它便获得了许多朋友。",
+      "ms": 3770.862133
+    },
+    {
+      "id": "1880",
+      "source": "ru",
+      "target": "en",
+      "text": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "translation": "In this way, the pencil became a good friend for many people when it appeared.",
+      "ms": 4512.341092
+    },
+    {
+      "id": "1880",
+      "source": "ru",
+      "target": "es",
+      "text": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "translation": "De esta manera, el lápiz se convirtió en un buen amigo para muchas personas, cuando apareció.",
+      "ms": 5490.684216
+    },
+    {
+      "id": "1880",
+      "source": "ru",
+      "target": "ar",
+      "text": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "translation": "وبهذه الطريقة، أصبح القلم صديقًا جيدًا للكثير من الناس عندما ظهر.",
+      "ms": 5891.185779
+    },
+    {
+      "id": "1880",
+      "source": "ru",
+      "target": "zh",
+      "text": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "translation": "因此，当铅笔出现后，它便成了许多人的好朋友。",
+      "ms": 4319.788227
+    },
+    {
+      "id": "1880",
+      "source": "ar",
+      "target": "en",
+      "text": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "translation": "And thus, the pen was a good friend to many people when it came into existence.",
+      "ms": 4892.41953
+    },
+    {
+      "id": "1880",
+      "source": "ar",
+      "target": "es",
+      "text": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "translation": "Y así, la pluma era una buena amiga para muchas personas cuando apareció.",
+      "ms": 5089.039893
+    },
+    {
+      "id": "1880",
+      "source": "ar",
+      "target": "ru",
+      "text": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "translation": "И поэтому перо было хорошим другом для многих людей, когда оно появилось.",
+      "ms": 5775.202602
+    },
+    {
+      "id": "1880",
+      "source": "ar",
+      "target": "zh",
+      "text": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "translation": "因此，当笔出现后，它就成了许多人的好朋友。",
+      "ms": 4498.715728
+    },
+    {
+      "id": "1880",
+      "source": "zh",
+      "target": "en",
+      "text": "因此铅笔一问世就成了许多人的心头好",
+      "translation": "Therefore, as soon as the pencil came out, it became a favorite among many people.",
+      "ms": 3516.894999
+    },
+    {
+      "id": "1880",
+      "source": "zh",
+      "target": "es",
+      "text": "因此铅笔一问世就成了许多人的心头好",
+      "translation": "Por lo tanto, desde que apareció el lápiz, se convirtió en el favorito de muchas personas.",
+      "ms": 4303.2213
+    },
+    {
+      "id": "1880",
+      "source": "zh",
+      "target": "ru",
+      "text": "因此铅笔一问世就成了许多人的心头好",
+      "translation": "Поэтому, как только появился карандаш, он стал любимцем многих людей.",
+      "ms": 4402.431248
+    },
+    {
+      "id": "1880",
+      "source": "zh",
+      "target": "ar",
+      "text": "因此铅笔一问世就成了许多人的心头好",
+      "translation": "لذلك، منذ ظهور القلم الرصاص، أصبح محبوبًا لدى الكثير من الناس.",
+      "ms": 4793.5463
+    },
+    {
+      "id": "1957",
+      "source": "en",
+      "target": "es",
+      "text": "he referred to the rumors as political chatter and silliness",
+      "translation": "Se refirió a los rumores como charla política y tonterías.",
+      "ms": 3626.487551
+    },
+    {
+      "id": "1957",
+      "source": "en",
+      "target": "ru",
+      "text": "he referred to the rumors as political chatter and silliness",
+      "translation": "Он назвал эти слухи политической болтовнёй и глупостью.",
+      "ms": 4216.319581
+    },
+    {
+      "id": "1957",
+      "source": "en",
+      "target": "ar",
+      "text": "he referred to the rumors as political chatter and silliness",
+      "translation": "قال إن الشائعات تلك هي مجرد أقوال سياسية وهراء.",
+      "ms": 4020.011821
+    },
+    {
+      "id": "1957",
+      "source": "en",
+      "target": "zh",
+      "text": "he referred to the rumors as political chatter and silliness",
+      "translation": "他把那些传闻视为政治闲言碎语和愚蠢之言",
+      "ms": 3240.039374
+    },
+    {
+      "id": "1957",
+      "source": "es",
+      "target": "en",
+      "text": "calificó de «habladuría política y boberías» a los rumores",
+      "translation": "Described the rumors as “political gossip and nonsense”",
+      "ms": 3522.048696
+    },
+    {
+      "id": "1957",
+      "source": "es",
+      "target": "ru",
+      "text": "calificó de «habladuría política y boberías» a los rumores",
+      "translation": "Он назвал слухи «политическими сплетнями и глупостями».",
+      "ms": 4889.283019
+    },
+    {
+      "id": "1957",
+      "source": "es",
+      "target": "ar",
+      "text": "calificó de «habladuría política y boberías» a los rumores",
+      "translation": "وصف الأخبار المتداولة بأنها “شائعات سياسية وهراء”.",
+      "ms": 4502.149894
+    },
+    {
+      "id": "1957",
+      "source": "es",
+      "target": "zh",
+      "text": "calificó de «habladuría política y boberías» a los rumores",
+      "translation": "他将那些谣言称为“政治谣言和无稽之谈”",
+      "ms": 3714.736769
+    },
+    {
+      "id": "1957",
+      "source": "ru",
+      "target": "en",
+      "text": "он назвал эти слухи политической болтовнёй и глупостью",
+      "translation": "He called these rumors political chatter and nonsense.",
+      "ms": 3557.261353
+    },
+    {
+      "id": "1957",
+      "source": "ru",
+      "target": "es",
+      "text": "он назвал эти слухи политической болтовнёй и глупостью",
+      "translation": "Él consideró esas habladurías como tonterías políticas y estupidez.",
+      "ms": 4736.827499
+    },
+    {
+      "id": "1957",
+      "source": "ru",
+      "target": "ar",
+      "text": "он назвал эти слухи политической болтовнёй и глупостью",
+      "translation": "قال إن هذه الشائعات هي مجرد كلام سياسي وهراء.",
+      "ms": 4536.06979
+    },
+    {
+      "id": "1957",
+      "source": "ru",
+      "target": "zh",
+      "text": "он назвал эти слухи политической болтовнёй и глупостью",
+      "translation": "他称这些传言为政治闲言碎语和愚蠢言论",
+      "ms": 3947.482811
+    },
+    {
+      "id": "1957",
+      "source": "ar",
+      "target": "en",
+      "text": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "translation": "He said about the rumors that they are political chatter and nonsense.",
+      "ms": 4138.462602
+    },
+    {
+      "id": "1957",
+      "source": "ar",
+      "target": "es",
+      "text": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "translation": "Dijo sobre las rumores que son solo chismes políticos y tonterías.",
+      "ms": 4641.95479
+    },
+    {
+      "id": "1957",
+      "source": "ar",
+      "target": "ru",
+      "text": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "translation": "Он сказал о слухах, что это политическая чепуха и глупость.",
+      "ms": 5131.152289
+    },
+    {
+      "id": "1957",
+      "source": "ar",
+      "target": "zh",
+      "text": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "translation": "他说关于那些谣言只是政治上的闲言碎语和愚蠢言论。",
+      "ms": 4253.644113
+    },
+    {
+      "id": "1957",
+      "source": "zh",
+      "target": "en",
+      "text": "他把谣言称为政治碎碎念和愚蠢行为",
+      "translation": "He called the rumors political chatter and foolish behavior.",
+      "ms": 2915.223905
+    },
+    {
+      "id": "1957",
+      "source": "zh",
+      "target": "es",
+      "text": "他把谣言称为政治碎碎念和愚蠢行为",
+      "translation": "Él llama a las rumores de “chismes políticos” y comportamientos estúpidos.",
+      "ms": 4272.746665
+    },
+    {
+      "id": "1957",
+      "source": "zh",
+      "target": "ru",
+      "text": "他把谣言称为政治碎碎念和愚蠢行为",
+      "translation": "Он называет слухи политическими бреднями и глупыми действиями.",
+      "ms": 4373.358801
+    },
+    {
+      "id": "1957",
+      "source": "zh",
+      "target": "ar",
+      "text": "他把谣言称为政治碎碎念和愚蠢行为",
+      "translation": "وصف الروايات الخاطئة بأنها أفكار سياسية تافهة وأفعال غبية.",
+      "ms": 4374.516874
+    }
+  ],
+  "start": {
+    "thermal": 0,
+    "battery_C": 35.1
+  },
+  "stop": {
+    "thermal": 1,
+    "battery_C": 37.6
+  },
+  "references": {
+    "1871": {
+      "en": "in the warm climate of the middle east the house was not so important",
+      "es": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "ru": "в тёплом климате ближнего востока дом не имел особого значения",
+      "ar": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "zh": "在中东温暖的气候中房子并不是多重要"
+    },
+    "1880": {
+      "en": "thus the pencil was a good friend to many people when it came out",
+      "es": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "ru": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "ar": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "zh": "因此铅笔一问世就成了许多人的心头好"
+    },
+    "1957": {
+      "en": "he referred to the rumors as political chatter and silliness",
+      "es": "calificó de «habladuría política y boberías» a los rumores",
+      "ru": "он назвал эти слухи политической болтовнёй и глупостью",
+      "ar": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "zh": "他把谣言称为政治碎碎念和愚蠢行为"
+    }
+  },
+  "attribution": "Google FLEURS, Conneau et al. (2022), normalized test transcripts, https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Three aligned pilot sentences selected. Chinese inter-character spaces removed.",
+  "metric": "Corpus chrF2, character 1-6 grams, lowercase, no whitespace. N=3 per pair. Higher means more text overlap, not necessarily better meaning.",
+  "scores": [
+    {
+      "source": "en",
+      "target": "es",
+      "median_ms": 3626.5,
+      "chrf2": 42.45
+    },
+    {
+      "source": "en",
+      "target": "ru",
+      "median_ms": 4216.3,
+      "chrf2": 76.71
+    },
+    {
+      "source": "en",
+      "target": "ar",
+      "median_ms": 4020.0,
+      "chrf2": 37.98
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "median_ms": 3183.9,
+      "chrf2": 29.6
+    },
+    {
+      "source": "es",
+      "target": "en",
+      "median_ms": 3522.0,
+      "chrf2": 54.82
+    },
+    {
+      "source": "es",
+      "target": "ru",
+      "median_ms": 4889.3,
+      "chrf2": 46.68
+    },
+    {
+      "source": "es",
+      "target": "ar",
+      "median_ms": 4502.1,
+      "chrf2": 37.25
+    },
+    {
+      "source": "es",
+      "target": "zh",
+      "median_ms": 3714.7,
+      "chrf2": 18.63
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "median_ms": 3912.1,
+      "chrf2": 62.64
+    },
+    {
+      "source": "ru",
+      "target": "es",
+      "median_ms": 4736.8,
+      "chrf2": 43.08
+    },
+    {
+      "source": "ru",
+      "target": "ar",
+      "median_ms": 4788.6,
+      "chrf2": 46.27
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "median_ms": 3947.5,
+      "chrf2": 19.86
+    },
+    {
+      "source": "ar",
+      "target": "en",
+      "median_ms": 4253.9,
+      "chrf2": 67.15
+    },
+    {
+      "source": "ar",
+      "target": "es",
+      "median_ms": 4927.8,
+      "chrf2": 38.6
+    },
+    {
+      "source": "ar",
+      "target": "ru",
+      "median_ms": 5233.9,
+      "chrf2": 62.78
+    },
+    {
+      "source": "ar",
+      "target": "zh",
+      "median_ms": 4253.6,
+      "chrf2": 21.23
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "median_ms": 3227.5,
+      "chrf2": 57.38
+    },
+    {
+      "source": "zh",
+      "target": "es",
+      "median_ms": 4272.7,
+      "chrf2": 32.62
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "median_ms": 4373.4,
+      "chrf2": 45.88
+    },
+    {
+      "source": "zh",
+      "target": "ar",
+      "median_ms": 4374.5,
+      "chrf2": 36.95
+    }
+  ]
+}

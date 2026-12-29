@@ -10,9 +10,34 @@ revision, its ggml submodule and Hearth's pinned SentencePiece. To build offline
 point `HEARTH_NEMO_SOURCE` at the matching Git checkout with ggml initialized and
 `HEARTH_SENTENCEPIECE_SOURCE` at the matching clean SentencePiece checkout.
 The recipe applies its loader changes to a private copy and keeps the original
-weights, backend ABI and fallback runtimes unchanged. The two outputs under
+weights and backend ABI unchanged. The two outputs under
 `build/i8mm/nemo/` are `libhearth_nemotron_i8mm_q8.so` and `metadata.json`.
 The shared [staging script](../stage.py) checks the binaries and source pins.
+
+## Language detection during live speech
+
+The ARM64 baseline, dot-product and packed variants all use
+[`interim.cmake`](interim.cmake). It compiles a private copy of the pinned
+recognizer that attaches the decoder's current language codes to drafts.
+The first draft may still have no code. Hearth uses the primary language
+for distinct locales of the same language and reports `mul` for mixed
+speech. The decoder clears its language set when the first tokens arrive
+after an endpoint. Opening a new stream starts with an empty set.
+
+For a change to this shared path, rebuild and stage all three together
+after the [Cohere build](../PACKAGING.md) is available.
+
+```sh
+python -B scripts/speech/i8mm/nemo/build.py --fallbacks
+python -B scripts/speech/i8mm/stage.py --fallbacks --stage
+python -B scripts/speech/i8mm/stage.py
+```
+
+Run these steps after rebuilding the general speech or dot-product
+libraries. Their standard recipes omit the interim patch. Each ARM64
+NeMo fallback includes a `nemoSourcesSha256` receipt covering the same
+inputs as the packed binary except its private weight-packing header.
+The release checks reject stale or missing receipts.
 
 ## What gets packed
 

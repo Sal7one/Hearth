@@ -28,6 +28,7 @@ import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.transiber.i18n.rememberUiText
 import com.sal7one.transiber.preferences.SetupMode
 import com.sal7one.transiber.preferences.rememberSetupMode
+import java.text.NumberFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -46,12 +47,12 @@ internal interface SpeechTuningSettings {
 private class StoredSpeechTuningSettings(private val context: Context) : SpeechTuningSettings {
     override fun observe(profileId: String) = SpeechTuningStore.tuning(context, profileId)
     override suspend fun save(profileId: String, tuning: SpeechTuning?) {
-        if (tuning == null || tuning.isStandard) SpeechTuningStore.clear(context, profileId)
+        if (tuning == null) SpeechTuningStore.clear(context, profileId)
         else SpeechTuningStore.save(context, profileId, tuning)
     }
 }
 
-/** Explicit timing choices for windowed recognition; selecting one never changes the model or language. */
+/** Model-specific defaults stay distinct from a pinned manual choice with the same numbers. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeechWindowTuningSection(
@@ -59,6 +60,8 @@ internal fun SpeechWindowTuningSection(
     onApplied: () -> Unit,
     enabled: Boolean = true,
     settings: SpeechTuningSettings? = null,
+    showPartial: Boolean = true,
+    onEnableDrafts: (() -> Unit)? = null,
 ) {
     val uiText = rememberUiText()
     val context = LocalContext.current.applicationContext
@@ -81,32 +84,64 @@ internal fun SpeechWindowTuningSection(
         } catch (failure: CancellationException) { throw failure }
         catch (failure: Exception) { error = failure.message ?: failure.toString() }
     }
-    val current = stored ?: SpeechTuning.STANDARD
-    val canCustomize = advanced || current.presetFor(profile) == null
+    val recommended = SpeechDeliveryPolicy.recommended(profile)
+    val current = SpeechDeliveryPolicy.effective(profile, stored)
+    val canCustomize = advanced || (stored != null && current.presetFor(profile) == null)
+    var expanded by remember(profile.id, store) { mutableStateOf(false) }
     var editingCustom by remember(profile.id, store) { mutableStateOf(false) }
     var windowMs by remember(profile.id, current) { mutableStateOf(current.maxUtteranceMs) }
     var silenceMs by remember(profile.id, current) { mutableStateOf(current.silenceMs) }
     val editable = enabled && ready && !saving
+    val seconds = remember(uiText.locale) { NumberFormat.getNumberInstance(uiText.locale) }
+    fun duration(ms: Int) = seconds.format(ms / 1000.0)
+    val tag = "speech-timing-${profile.id}"
 
     fun persist(tuning: SpeechTuning?) {
-        if (!enabled || !ready || saving) return
+        // A second tap can arrive before Compose has redrawn the disabled controls.
+        if (!enabled || !ready || saving || tuning == stored) return
+        val timingChanged = SpeechDeliveryPolicy.effective(profile, tuning) != current
         saving = true
         error = null
         saveJob = scope.launch {
             try {
                 store.save(profile.id, tuning)
                 currentCoroutineContext().ensureActive()
-                stored = tuning?.takeUnless { it.isStandard }
-                onApplied()
+                stored = tuning
+                if (timingChanged) onApplied()
             } catch (failure: CancellationException) { throw failure }
             catch (failure: Exception) { error = failure.message ?: failure.toString() }
             finally { saving = false }
         }
     }
 
-    Column(Modifier.fillMaxWidth().testTag("speech-timing-${profile.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(uiText(UiR.string.ui_caption_delivery_for_1_s_47c31, profile.label), style = MaterialTheme.typography.titleSmall)
-        Text(uiText(UiR.string.ui_caption_delivery_note_5a1e0), style = MaterialTheme.typography.bodySmall)
+        if (!ready && error == null) Text(uiText(UiR.string.setup_preferences_loading), style = MaterialTheme.typography.bodySmall)
+        if (saving) Text(uiText(UiR.string.ui_saving_56a22), style = MaterialTheme.typography.bodySmall)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("speech-timing-error")) }
+        if (!ready) return@Column
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = stored == null,
+                enabled = editable,
+                onClick = { editingCustom = false; persist(null) },
+                label = {
+                    Text(if (stored == null) uiText(UiR.string.overlay_delivery_auto)
+                        else uiText(UiR.string.overlay_delivery_use_auto, duration(recommended.maxUtteranceMs)))
+                },
+                modifier = Modifier.testTag("$tag-auto"),
+            )
+            TextButton(enabled = editable, onClick = { expanded = !expanded },
+                modifier = Modifier.testTag("$tag-adjust")) {
+                Text(uiText(if (expanded) UiR.string.overlay_delivery_hide else UiR.string.overlay_delivery_adjust))
+            }
+        }
+        Text(uiText(if (stored == null) UiR.string.overlay_delivery_summary else UiR.string.overlay_delivery_manual,
+            duration(current.maxUtteranceMs), duration(current.silenceMs)),
+            style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("$tag-summary"))
+        SpeechDeliveryHint(SpeechDeliveryPolicy.output(profile, current), showPartial, editable, onEnableDrafts)
+        if (!expanded) return@Column
+        Text(uiText(UiR.string.overlay_delivery_tradeoff), style = MaterialTheme.typography.bodySmall)
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             buildList {
                 add(SpeechTuning.STANDARD to UiR.string.ui_tuning_standard_2c94d)
@@ -115,22 +150,13 @@ internal fun SpeechWindowTuningSection(
                 add(SpeechTuning.EAGER to UiR.string.ui_tuning_eager_9f58c)
             }.forEach { (preset, label) ->
                 FilterChip(
-                    selected = current.matches(preset),
+                    selected = stored == preset,
                     enabled = editable,
-                    onClick = { editingCustom = false; if (!current.matches(preset)) persist(preset) },
+                    onClick = { editingCustom = false; persist(preset) },
                     label = { Text(uiText(label)) },
-                    modifier = Modifier.testTag("speech-timing-${profile.id}-preset-${preset.maxUtteranceMs}"),
+                    modifier = Modifier.testTag("$tag-preset-${preset.maxUtteranceMs}"),
                 )
             }
-        }
-        if (!ready && error == null) Text(uiText(UiR.string.setup_preferences_loading), style = MaterialTheme.typography.bodySmall)
-        if (saving) Text(uiText(UiR.string.ui_saving_56a22), style = MaterialTheme.typography.bodySmall)
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("speech-timing-error")) }
-        if (ready) {
-            Text(uiText(UiR.string.ui_tuning_window_slider_8e02f, String.format(java.util.Locale.ROOT, "%.1f", current.maxUtteranceMs / 1000f)),
-                style = MaterialTheme.typography.labelMedium)
-            Text(uiText(UiR.string.ui_tuning_silence_slider_31d5b, String.format(java.util.Locale.ROOT, "%.1f", current.silenceMs / 1000f)),
-                style = MaterialTheme.typography.labelMedium)
         }
         if (canCustomize) {
             TextButton(enabled = editable, onClick = { editingCustom = !editingCustom },
@@ -147,7 +173,7 @@ internal fun SpeechWindowTuningSection(
                 steps = (15000 - 1000) / 20 - 1,
                 modifier = Modifier.testTag("speech-timing-${profile.id}-window"),
             )
-            Text(uiText(UiR.string.ui_tuning_window_slider_8e02f, String.format(java.util.Locale.ROOT, "%.1f", windowMs / 1000f)),
+            Text(uiText(UiR.string.ui_tuning_window_slider_8e02f, duration(windowMs)),
                 style = MaterialTheme.typography.labelMedium)
             Slider(
                 value = silenceMs.toFloat(), enabled = editable,
@@ -157,17 +183,34 @@ internal fun SpeechWindowTuningSection(
                 steps = (2000 - 200) / 20 - 1,
                 modifier = Modifier.testTag("speech-timing-${profile.id}-silence"),
             )
-            Text(uiText(UiR.string.ui_tuning_silence_slider_31d5b, String.format(java.util.Locale.ROOT, "%.1f", silenceMs / 1000f)),
+            Text(uiText(UiR.string.ui_tuning_silence_slider_31d5b, duration(silenceMs)),
                 style = MaterialTheme.typography.labelMedium)
             if (!SpeechTuning.isValid(windowMs, silenceMs)) {
                 Text(uiText(UiR.string.ui_tuning_invalid_bounds_9d27a), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
         }
-        if (stored != null) {
-            TextButton(enabled = editable, onClick = { editingCustom = false; persist(null) },
-                modifier = Modifier.testTag("speech-timing-${profile.id}-reset")) {
-                Text(uiText(UiR.string.ui_tuning_reset_a903c))
-            }
+    }
+}
+
+@Composable
+internal fun SpeechDeliveryHint(
+    output: SpeechDeliveryOutput,
+    showPartial: Boolean,
+    enabled: Boolean,
+    onEnableDrafts: (() -> Unit)?,
+) {
+    val uiText = rememberUiText()
+    val hidden = !showPartial && output != SpeechDeliveryOutput.FINALS
+    val message = if (hidden) UiR.string.overlay_delivery_hidden else when (output) {
+        SpeechDeliveryOutput.NATIVE_DRAFTS -> UiR.string.overlay_delivery_streaming
+        SpeechDeliveryOutput.PREVIEWS -> UiR.string.overlay_delivery_preview
+        SpeechDeliveryOutput.FINALS -> UiR.string.overlay_delivery_finals
+    }
+    Text(uiText(message), style = MaterialTheme.typography.bodySmall)
+    if (hidden && onEnableDrafts != null) {
+        TextButton(enabled = enabled, onClick = onEnableDrafts,
+            modifier = Modifier.testTag("speech-timing-enable-drafts")) {
+            Text(uiText(UiR.string.overlay_delivery_enable_drafts))
         }
     }
 }

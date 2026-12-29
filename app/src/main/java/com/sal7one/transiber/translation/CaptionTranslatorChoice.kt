@@ -1,6 +1,8 @@
 package com.sal7one.transiber.translation
 
+import android.icu.text.ListFormatter
 import com.sal7one.transiber.R as UiR
+import com.sal7one.transiber.i18n.languageName
 import com.sal7one.transiber.i18n.rememberUiText
 
 import androidx.compose.foundation.layout.*
@@ -63,6 +65,15 @@ internal fun CaptionTranslatorChooser(config: CaptionOverlayConfig,
         onSelect={ provider, model -> update { it.copy(textTranslationProviderId=provider,
             localTranslationModelId=model, localTranslationEnabled=provider.isNotBlank() || it.effectiveEngine.speechBackend != null, mode=CaptionMode.TRANSLATE) } })
     if (config.canUseSentenceContext(spokenLanguage)) {
+        val contextLanguages = remember(config, cloudMode, model, uiText) {
+            if (spokenLanguage != "auto" || !config.useSentenceContext) return@remember null
+            val sources = CaptionLanguages.source(config, cloudMode, model).codes
+            sentenceContextLanguages
+                .filter { it in sources && TranslationOptions.supports(config.localTranslationModelId, it, config.target.languageTag) }
+                .map { uiText.languageName(it) }
+                .takeIf { it.isNotEmpty() }
+                ?.let { ListFormatter.getInstance(uiText.locale).format(it) }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .toggleable(config.useSentenceContext, enabled, Role.Switch) { value ->
@@ -71,9 +82,18 @@ internal fun CaptionTranslatorChooser(config: CaptionOverlayConfig,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(uiText(UiR.string.caption_sentence_context))
-                Text(uiText(UiR.string.caption_sentence_context_help), style = MaterialTheme.typography.bodySmall)
+                val help = if (config.useSentenceContext) UiR.string.caption_sentence_context_help
+                    else UiR.string.caption_sentence_context_off
+                Text(uiText(help), style = MaterialTheme.typography.bodySmall)
+                if (contextLanguages != null) {
+                    Text(uiText(UiR.string.caption_sentence_context_auto, contextLanguages),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                if (config.useSentenceContext && config.speakCaptions) {
+                    Text(uiText(UiR.string.caption_sentence_context_voice), style = MaterialTheme.typography.bodySmall)
+                }
             }
             Switch(checked = config.useSentenceContext, onCheckedChange = null, enabled = enabled)
         }

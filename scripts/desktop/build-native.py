@@ -187,6 +187,7 @@ def snapshot():
     paths = [ROOT / "scripts/desktop/build-native.py", ROOT / "scripts/desktop/windows_stages.py"]
     paths.extend([ROOT / "scripts/speech/build-parakeet.py", ROOT / "scripts/desktop/parakeet/CMakeLists.txt",
                   ROOT / "common-jni/src/main/cpp/speech/parakeet/versions.h",
+                  ROOT / "common-jni/src/main/cpp/speech/parakeet/live_config.h",
                   ROOT / "common-jni/src/main/cpp/speech/parakeet/parakeet_backend.cpp"])
     paths.extend((ROOT / "common-jni/src/main/assets/licenses/parakeet").glob("*-LICENSE.txt"))
     paths.extend([ROOT / "scripts/tinyasr/build.py", ROOT / "docs/models/tinyasr.json",

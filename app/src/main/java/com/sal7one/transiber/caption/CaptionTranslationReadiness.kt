@@ -93,6 +93,11 @@ internal fun rememberCaptionTranslationReadiness(
     config: CaptionOverlayConfig,
     cloudMode: CloudConfigStore.SttMode,
 ): CaptionTranslationReadiness {
+    // Both caption screens gate Start on this result. Original CC does not
+    // depend on translator installation, credentials, lifecycle or model scans.
+    if (config.mode == CaptionMode.CAPTIONS) {
+        return CaptionTranslationReadiness(ready = true, detail = "Original captions · ${config.source.label}")
+    }
     val context = LocalContext.current
     val resumed = rememberCaptionSetupResumeRevision()
     val registered by ModelRegistry.getInstance(context).registeredModels.collectAsStateWithLifecycle()

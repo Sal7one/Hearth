@@ -18,6 +18,8 @@ internal interface SpeechDriver {
     fun create(config: String): Long
     // Null acknowledges the whole block with no new transcript. Native errors throw.
     fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
+    fun pushWithoutDraft(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String? =
+        push(handle, buffer, byteOffset, byteCount, sampleOffset)
     fun finish(handle: Long): String
     fun reset(handle: Long)
     fun destroy(handle: Long)
@@ -28,6 +30,7 @@ internal object SpeechNative : SpeechDriver {
     external override fun probeRuntime(backend: String, acceleration: String): String
     external override fun create(config: String): Long
     external override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
+    external override fun pushWithoutDraft(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String?
     external override fun finish(handle: Long): String
     external override fun reset(handle: Long)
     external override fun destroy(handle: Long)
@@ -85,6 +88,8 @@ class SpeechRuntime internal constructor(private val driver: () -> SpeechDriver)
                 val c = JSONObject().put("backend", model.profile.backend.id).put("acceleration", options.acceleration.id)
                     .put("gpuCacheDirectory", gpuCache)
                     .put("allowI8mm", options.acceleration == SpeechAcceleration.CPU && model.allowI8mm)
+                if (options.parakeetDrafts && model.profile.supportsParakeetDrafts(options.maxUtteranceMs))
+                    c.put("parakeetDrafts", true)
                 listOf("model", "frontend", "encoder", "decoder", "tokenizer").forEach { c.put(it, model.path(it)) }
                 c.put("language", if (model.profile.backend == SpeechBackend.NEMOTRON_3_5) SpeechLanguage.nemoLocale(options.sourceLanguage) else model.profile.runtimeSourceLanguage(options.sourceLanguage))
                     .put("numThreads", options.numThreads ?: 4).put("rightContext", options.rightContext)
@@ -125,7 +130,10 @@ class SpeechSession internal constructor(
     private val pcm = ByteBuffer.allocateDirect(32000).order(ByteOrder.LITTLE_ENDIAN)
     private val pcmShorts = pcm.asShortBuffer()
 
-    suspend fun accept(samples: ShortArray, sampleOffset: Long): SpeechUpdate = operation {
+    suspend fun accept(samples: ShortArray, sampleOffset: Long): SpeechUpdate =
+        accept(samples, sampleOffset, allowDraft = true)
+
+    internal suspend fun accept(samples: ShortArray, sampleOffset: Long, allowDraft: Boolean): SpeechUpdate = operation {
         require(samples.size in 1..16000) { "Speech accept requires 1..16000 samples" }
         require(sampleOffset == accepted) { "Speech audio discontinuity: expected sample $accepted, received $sampleOffset" }
         check(!finished) { "Speech input is already finished" }
@@ -133,7 +141,9 @@ class SpeechSession internal constructor(
         pcmShorts.put(samples)
         val expected = accepted + samples.size
         val start = System.nanoTime()
-        val events = driver.push(handle, pcm, 0, samples.size * 2, sampleOffset)
+        val events = if (allowDraft || profile.backend != SpeechBackend.PARAKEET)
+            driver.push(handle, pcm, 0, samples.size * 2, sampleOffset)
+        else driver.pushWithoutDraft(handle, pcm, 0, samples.size * 2, sampleOffset)
         val elapsed = System.nanoTime() - start
         val update = if (events == null) SpeechUpdate(emptyList(), expected, elapsed) else parse(events, elapsed)
         check(update.acceptedSamples == expected) { "Speech backend accepted an unexpected sample count" }

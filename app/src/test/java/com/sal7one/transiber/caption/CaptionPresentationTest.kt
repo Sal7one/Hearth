@@ -55,6 +55,34 @@ class CaptionPresentationTest {
     private val config = CaptionOverlayConfig(mode = CaptionMode.TRANSLATE, display = CaptionDisplay.TRANSLATED, historyLines = 0)
     private val empty = CaptionReadingSnapshot(emptyList(), "", null)
 
+    @Test fun multilingualTargetLanguageIsVisibleOnceWithoutLeakingOtherSources() {
+        val live = config.copy(engine = CaptionEngineChoice.NEMOTRON, streamLanguage = "auto",
+            target = TranslationTarget.of("es"), localTranslationEnabled = true, textTranslationProviderId = "local")
+        val line = CaptionLine("¿Cómo estás?", sourceLanguage = "es")
+        val content = empty.copy(history = listOf(line), partial = "Hola", partialLanguage = "es-ES")
+        assertEquals("¿Cómo estás?\nHola", CaptionPresentation.copyText(content, live))
+        assertEquals(listOf(line), CaptionPresentation.finals(content, live, false))
+        assertEquals("¿Cómo estás?\nHola", CaptionPresentation.copyText(content, live.copy(display = CaptionDisplay.BOTH)))
+        assertNull(line.translation)
+        for (language in listOf(null, "und", "mul", "en", "ru", "ar", "zh")) {
+            val other = content.copy(history = listOf(line.copy(sourceLanguage = language)), partialLanguage = language)
+            assertEquals("", CaptionPresentation.copyText(other, live))
+            assertTrue(CaptionPresentation.finals(other, live, false).isEmpty())
+        }
+        assertEquals("", CaptionPresentation.copyText(content, live.copy(streamLanguage = "ru")))
+        assertEquals("", CaptionPresentation.copyText(content, live.copy(textTranslationProviderId = "cloud")))
+    }
+
+    @Test fun compatibleDraftBridgesPromotionOnlyWhileDraftsAreEnabled() {
+        val line = CaptionLine("Turn off the light", previewTranslation = "Apaga")
+        val content = empty.copy(history = listOf(line))
+        assertEquals(listOf(line), CaptionPresentation.finals(content, config, false))
+        assertEquals("Apaga", CaptionPresentation.line(line, config).text)
+        assertEquals("Apaga la luz", CaptionPresentation.line(line.copy(translation = "Apaga la luz"), config).text)
+        assertTrue(CaptionPresentation.finals(content, config.copy(showPartial = false), false).isEmpty())
+        assertEquals("Turn off the light", CaptionPresentation.line(line, config.copy(mode = CaptionMode.CAPTIONS)).text)
+    }
+
     @Test fun translationOnlyNeverFallsBackToOriginalForPendingFailedOrBlankTranslation() {
         for (translation in listOf(null, "", "  ")) {
             val source = CaptionLine("Original CC must stay hidden", translation)

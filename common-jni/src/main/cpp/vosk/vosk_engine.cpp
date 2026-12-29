@@ -42,9 +42,11 @@ struct VoskEngine::Impl {
     bool vadEnabled = true;
     int silentFramesSkipped = 0;
     
-    // Segments from finalize() call (NOTE: NOT accumulated during streaming - 
-    // each complete utterance from Vosk is stored here)
+    // Batch callers retain these through finalize(). Live captions consume
+    // completed utterances at each snapshot instead of replaying old text.
     std::vector<TranscriptSegment> segments;
+    bool captionMode = false;
+    bool pendingUtterance = false;
     int64_t lastSegmentEndMs = 0;  // Track position for segment timing
     
     void setError(const std::string& e) {
@@ -110,6 +112,8 @@ struct VoskEngine::Impl {
         initialized.store(false, std::memory_order_release);
         totalSamples = 0;
         segments.clear();
+        captionMode = false;
+        pendingUtterance = false;
         lastSegmentEndMs = 0;
         silentFramesSkipped = 0;
         audioGate.reset();
@@ -143,6 +147,8 @@ struct VoskEngine::Impl {
         if (recognizer) voskApi().vosk_recognizer_reset(recognizer);
         totalSamples = 0;
         segments.clear();
+        captionMode = false;
+        pendingUtterance = false;
         lastSegmentEndMs = 0;
         silentFramesSkipped = 0;
         audioGate.reset();
@@ -164,11 +170,12 @@ struct VoskEngine::Impl {
     }
     
     // Parse Vosk's final result and create segment
-    void parseAndAccumulateResult(const char* json) {
-        if (!json) return;
-
-        std::string text = JsonUtils::getString(json, "text", "");
-        if (text.empty()) return;
+    bool parseAndAccumulateResult(const char* json) {
+        JsonValue doc;
+        std::string text;
+        if (!json || !JsonUtils::parse(json, doc) || !doc.find("text") ||
+            !doc.find("text")->asString(text)) return false;
+        if (text.empty()) return true;
 
         // Calculate timing based on samples processed
         int64_t durationMs = (totalSamples * 1000) / config.sampleRate;
@@ -182,6 +189,26 @@ struct VoskEngine::Impl {
 
         segments.push_back(seg);
         lastSegmentEndMs = durationMs;
+        return true;
+    }
+
+    int acceptStreamResult(int result) {
+        if (result != 0 && result != 1) {
+            setError("Vosk rejected streaming audio");
+            return -1;
+        }
+        pendingUtterance = result == 0;
+        if (!pendingUtterance) {
+            if (captionMode && segments.size() >= 64) {
+                setError("Vosk caption consumer cannot keep up");
+                return -1;
+            }
+            if (!parseAndAccumulateResult(voskApi().vosk_recognizer_result(recognizer))) {
+                setError("Invalid Vosk endpoint result");
+                return -1;
+            }
+        }
+        return 0;
     }
 
     // Batch feed in bounded chunks: a single whole-file accept_waveform drops
@@ -317,22 +344,13 @@ int VoskEngine::pushAudio(const int16_t* samples, int count, int sampleRate) {
                                                        static_cast<int>(resampled.size()));
         impl_->totalSamples += resampled.size();
         
-        // If Vosk indicates a complete utterance, accumulate it
-        if (result == 1) {
-            const char* json = voskApi().vosk_recognizer_result(impl_->recognizer);
-            impl_->parseAndAccumulateResult(json);
-        }
+        return impl_->acceptStreamResult(result);
     } else {
         int result = voskApi().vosk_recognizer_accept_waveform_s(impl_->recognizer, samples, count);
         impl_->totalSamples += count;
         
-        if (result == 1) {
-            const char* json = voskApi().vosk_recognizer_result(impl_->recognizer);
-            impl_->parseAndAccumulateResult(json);
-        }
+        return impl_->acceptStreamResult(result);
     }
-    
-    return 0;
 }
 
 int VoskEngine::pushAudioFloat(const float* samples, int count, int sampleRate) {
@@ -359,21 +377,47 @@ int VoskEngine::pushAudioFloat(const float* samples, int count, int sampleRate) 
                                                        static_cast<int>(resampled.size()));
         impl_->totalSamples += resampled.size();
         
-        if (result == 1) {
-            const char* json = voskApi().vosk_recognizer_result(impl_->recognizer);
-            impl_->parseAndAccumulateResult(json);
-        }
+        return impl_->acceptStreamResult(result);
     } else {
         int result = voskApi().vosk_recognizer_accept_waveform_f(impl_->recognizer, samples, count);
         impl_->totalSamples += count;
         
-        if (result == 1) {
-            const char* json = voskApi().vosk_recognizer_result(impl_->recognizer);
-            impl_->parseAndAccumulateResult(json);
+        return impl_->acceptStreamResult(result);
+    }
+}
+
+std::string VoskEngine::takeCaptionSnapshot(bool finish) {
+    Impl::ProcessingGuard guard(impl_.get());
+    if (!guard.acquired() || !impl_->initialized.load(std::memory_order_acquire) ||
+        impl_->checkCancelled()) {
+        throw std::runtime_error("Vosk caption session is unavailable");
+    }
+    impl_->captionMode = true;
+    std::string draft;
+    // Vosk may retain the previous result until new audio arrives. Never
+    // re-read it as a draft, or flush it a second time during Stop.
+    if (impl_->pendingUtterance) {
+        if (finish) {
+            const auto* result = voskApi().vosk_recognizer_final_result(impl_->recognizer);
+            if (!impl_->parseAndAccumulateResult(result))
+                throw std::runtime_error("Invalid Vosk final result");
+            impl_->pendingUtterance = false;
+        } else {
+            const auto* result = voskApi().vosk_recognizer_partial_result(impl_->recognizer);
+            JsonValue doc;
+            if (!result || !JsonUtils::parse(result, doc) || !doc.find("partial") ||
+                !doc.find("partial")->asString(draft))
+                throw std::runtime_error("Invalid Vosk partial result");
         }
     }
-    
-    return 0;
+    JsonValue::Array finals;
+    finals.reserve(impl_->segments.size());
+    for (const auto& segment : impl_->segments) finals.emplace_back(segment.text);
+    auto snapshot = JsonUtils::stringify(JsonValue::object({
+        {"finals", JsonValue::array(std::move(finals))}, {"partial", draft}
+    }));
+    impl_->segments.clear();
+    return snapshot;
 }
 
 std::string VoskEngine::getPartial() {
@@ -595,6 +639,7 @@ bool VoskEngine::initialize(const EngineConfig&) { SET_ERROR(impl_->lastError); 
 int VoskEngine::pushAudio(const int16_t*, int, int) { return -1; }
 int VoskEngine::pushAudioFloat(const float*, int, int) { return -1; }
 std::string VoskEngine::getPartial() { return ""; }
+std::string VoskEngine::takeCaptionSnapshot(bool) { return ""; }
 std::string VoskEngine::finalize() { return ""; }
 void VoskEngine::reset() {}
 void VoskEngine::release() {}

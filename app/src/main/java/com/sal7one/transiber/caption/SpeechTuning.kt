@@ -50,16 +50,19 @@ internal data class SpeechTuning(val maxUtteranceMs: Int, val silenceMs: Int) {
         fun writeInto(prefs: MutablePreferences, profileId: String, tuning: SpeechTuning?) {
             val window = intPreferencesKey("$profileId.window")
             val silence = intPreferencesKey("$profileId.silence")
-            if (tuning == null || tuning.isStandard) {
+            // Older builds removed both keys for Standard. Those installs now follow
+            // the recommendation. Persist every new manual choice, including 4 s.
+            if (tuning == null) {
                 prefs.remove(window); prefs.remove(silence)
             } else {
+                require(isValid(tuning.maxUtteranceMs, tuning.silenceMs)) { "Invalid caption timing" }
                 prefs[window] = tuning.maxUtteranceMs; prefs[silence] = tuning.silenceMs
             }
         }
     }
 }
 
-/** Stored per model profile; absent means the engine defaults (STANDARD). */
+/** Only explicit overrides are stored. Automatic timing follows the model recommendation. */
 internal object SpeechTuningStore {
     private val Context.dataStore by preferencesDataStore(name = "speech_window_tuning")
 
@@ -67,13 +70,13 @@ internal object SpeechTuningStore {
         context.applicationContext.dataStore.data.map { SpeechTuning.fromPreferences(it, profileId) }
 
     suspend fun current(context: Context, profileId: String): SpeechTuning =
-        tuning(context, profileId).first() ?: SpeechTuning.STANDARD
+        SpeechDeliveryPolicy.effective(SpeechProfile.fromId(profileId), tuning(context, profileId).first())
 
     suspend fun save(context: Context, profileId: String, tuning: SpeechTuning) {
         context.applicationContext.dataStore.edit { SpeechTuning.writeInto(it, profileId, tuning) }
     }
 
-    /** Forget the profile's override; back to the marked default. */
+    /** Return this profile to automatic timing, keeping other models' overrides. */
     suspend fun clear(context: Context, profileId: String) {
         context.applicationContext.dataStore.edit { SpeechTuning.writeInto(it, profileId, null) }
     }

@@ -1,10 +1,12 @@
 #include "../backends/backend_guard.h"
 #include "../utterance_segmenter.h"
 #include "../../common/pcm_validation.h"
+#include "live_config.h"
 #include "versions.h"
 #include "transcribe.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <deque>
 #include <memory>
@@ -70,11 +72,24 @@ struct Instance {
     std::vector<float> clip;
     float threshold;
     bool finished = false;
-    struct Final { std::string text; int64_t end; };
-    std::deque<Final> pending;
-    Final current;
+    struct Result { std::string text; int64_t end; bool final; };
+    std::deque<Result> pending;
+    Result current;
 
-    Instance(Family kind, const HearthSpeechConfig& cfg, bool file) :
+    // Drafts reuse the loaded decoder sequentially. Only the small, bounded
+    // endpointing buffer is copied, never a second set of model weights.
+    const bool* allowDraft = nullptr;
+    bool unified = false, visibleDraft = false;
+    size_t maxSamples = 0, nextDraft = 0, untilCheck = 0, cooldown = 0;
+    unsigned attempts = 0;
+
+    void startUtterance() {
+        visibleDraft = false;
+        attempts = 0;
+        untilCheck = nextDraft = (unified ? 2000u : 1200u) * 16;
+    }
+
+    Instance(Family kind, const HearthSpeechConfig& cfg, bool file, const bool* drafts) :
         family(kind), language(cfg.language ? cfg.language : "") {
         if (!cfg.model || !*cfg.model || !cfg.acceleration || std::string_view(cfg.acceleration) != processor)
             throw std::invalid_argument("Missing speech model or acceleration mismatch");
@@ -148,7 +163,14 @@ struct Instance {
         const char* label = details.description && *details.description ? details.description : details.name;
         if (label && *label) info += std::string(" / ") + label;
 #endif
-        info += " / utterance finals";
+        unified = name == "unified-en-0.6b";
+        if (drafts && !gpu && !file && kind == Family::Parakeet &&
+            cfg.max_utterance_ms >= (unified ? 4000 : 2000)) {
+            allowDraft = drafts;
+            maxSamples = static_cast<size_t>(cfg.max_utterance_ms) * 16;
+            startUtterance();
+            info += " / live drafts + utterance finals";
+        } else info += " / utterance finals";
     }
     void verifyBackend() const {
 #if defined(HEARTH_PARAKEET_VULKAN) && HEARTH_PARAKEET_VULKAN
@@ -171,7 +193,7 @@ struct Instance {
             " but transcribe.cpp resolved to " + actual);
 #endif
     }
-    void decode(const std::vector<float>& audio, int64_t end) {
+    void decode(const std::vector<float>& audio, int64_t end, bool final) {
         if (pending.size() >= 64) throw std::runtime_error("Drain speech results after each push");
         transcribe_run_params options;
         transcribe_run_params_init(&options);
@@ -182,11 +204,50 @@ struct Instance {
         if (transcribe_was_truncated(session.get())) throw std::runtime_error("Incomplete speech transcript");
         const auto* text = transcribe_full_text(session.get());
         if (!text) throw std::runtime_error("transcribe.cpp returned a null transcript");
-        if (std::string_view(text).find_first_not_of(" \t\r\n") != std::string_view::npos)
-            pending.push_back({text, end});
+        if (std::string_view(text).find_first_not_of(" \t\r\n") != std::string_view::npos) {
+            pending.push_back({text, end, final});
+            if (!final) visibleDraft = true;
+        } else if (final && visibleDraft) {
+            // A speculative word was retracted. Clear it, never promote it.
+            pending.push_back({"", end, true});
+        }
     }
     auto consumer() {
-        return [this](const std::vector<float>& audio, int64_t end) { decode(audio, end); };
+        return [this](const std::vector<float>& audio, int64_t end) {
+            decode(audio, end, true);
+            startUtterance();
+        };
+    }
+    void maybeDraft(const float* audio, size_t count) {
+        if (!allowDraft) return;
+        cooldown -= std::min(cooldown, count);
+        if (count < untilCheck) { untilCheck -= count; return; }
+        untilCheck = 0;
+        if (!*allowDraft || cooldown || !pending.empty() || attempts >= (unified ? 2u : 4u)) return;
+        // A quiet tail is already on the way to a final. Avoid speculative
+        // work during pauses or near a mandatory endpoint.
+        const size_t recent = std::min<size_t>(count, 320);
+        double energy = 0;
+        for (size_t i = count - recent; i < count; ++i) energy += audio[i] * audio[i];
+        if (energy <= threshold * threshold * recent) return;
+        auto snapshot = *segmenter;
+        snapshot.finish([&](const std::vector<float>& prefix, int64_t end) {
+            if (prefix.size() < nextDraft) { untilCheck = nextDraft - prefix.size(); return; }
+            if (prefix.size() + (unified ? 1600u : 600u) * 16 >= maxSamples) {
+                untilCheck = maxSamples;
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            decode(prefix, end, false);
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            ++attempts;
+            // Throttle on slower CPUs. One expensive preview suppresses all
+            // further speculation for 30 seconds of audio, across endpoints.
+            if (elapsed >= (unified ? 500 : 400)) cooldown = 30 * 16000;
+            untilCheck = (unified ? 3200u : 1000u + attempts * 600u) * 16;
+            nextDraft = prefix.size() + untilCheck;
+        });
     }
     void push(const float* audio, size_t count) {
         if (finished) throw std::logic_error("Speech input is already finished");
@@ -194,6 +255,7 @@ struct Instance {
             throw std::invalid_argument("Expected finite normalized mono 16 kHz audio");
         if (segmenter) {
             segmenter->push(audio, count, consumer());
+            maybeDraft(audio, count);
         } else {
             // Desktop files and pre-windowed input already have boundaries.
             if (count > 16000 * 30 - clip.size()) throw std::invalid_argument("Speech clip exceeds 30 seconds");
@@ -205,13 +267,15 @@ struct Instance {
         finished = true;
         if (segmenter) segmenter->finish(consumer());
         else if (std::any_of(clip.begin(), clip.end(), [this](float x) { return std::abs(x) > threshold; }))
-            decode(clip, static_cast<int64_t>(clip.size()));
+            decode(clip, static_cast<int64_t>(clip.size()), true);
     }
     void reset() {
         if (segmenter) segmenter->reset();
         clip.clear();
         pending.clear();
         current = {};
+        startUtterance();
+        cooldown = 0;
         finished = false;
     }
 };
@@ -220,8 +284,12 @@ template<Family kind, bool file> int create(const HearthSpeechConfig* cfg, void*
     return guarded([&] {
         if (!out) throw std::invalid_argument("Missing output handle");
         *out = nullptr;
-        requireConfig(cfg);
-        *out = new Instance(kind, *cfg, file);
+        const bool* drafts = nullptr;
+        if (kind == Family::Parakeet && !file && !gpu && cfg && cfg->size == sizeof(LiveConfig)) {
+            drafts = reinterpret_cast<const LiveConfig*>(cfg)->allowDraft;
+            if (!drafts) throw std::invalid_argument("Missing Parakeet draft control");
+        } else requireConfig(cfg);
+        *out = new Instance(kind, *cfg, file, drafts);
     });
 }
 void destroy(void* handle) { delete static_cast<Instance*>(handle); }
@@ -239,7 +307,7 @@ int next(void* handle, HearthSpeechResult* out, int* available) {
         if (!*available) return;
         state.current = std::move(state.pending.front());
         state.pending.pop_front();
-        *out = {sizeof(*out), state.current.text.c_str(), state.language.c_str(), 1, state.current.end};
+        *out = {sizeof(*out), state.current.text.c_str(), state.language.c_str(), state.current.final ? 1 : 0, state.current.end};
     });
 }
 template<Family kind, bool file> const HearthSpeechBackend* backend() {

@@ -35,14 +35,19 @@ internal object CaptionLiveText {
                 ordered[ordered.lastIndex] = last.copy(chunks = last.chunks + chunk)
             } else ordered += CaptionLiveParagraph(translated, listOf(chunk))
         }
-        fun append(pair: CaptionVisiblePair, faded: Boolean) {
-            pair.original?.let { appendText(it, faded, translated = false) }
-            pair.translation?.let { appendText(it, faded, translated = true) }
+        val visible = buildList {
+            finals.forEach { add(CaptionPresentation.line(it, config)) }
+            if (!partial.empty) add(partial)
         }
-        finals.forEachIndexed { index, line ->
-            append(CaptionPresentation.line(line, config), !partial.empty || index < finals.lastIndex)
+        // In bilingual mode each language advances independently. A new source
+        // draft should leave the latest available translation at full contrast.
+        val bilingual = CaptionPresentation.display(config) == CaptionDisplay.BOTH
+        val sourceIndex = if (bilingual) visible.indexOfLast { it.original != null } else visible.lastIndex
+        val targetIndex = if (bilingual) visible.indexOfLast { it.translation != null } else visible.lastIndex
+        visible.forEachIndexed { index, pair ->
+            pair.original?.let { appendText(it, index != sourceIndex, translated = false) }
+            pair.translation?.let { appendText(it, index != targetIndex, translated = true) }
         }
-        if (!partial.empty) append(partial, faded = false)
         return ordered
     }
 }

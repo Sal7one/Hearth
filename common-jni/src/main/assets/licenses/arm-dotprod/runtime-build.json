@@ -65,8 +65,8 @@
       "sourceRevision": "ffa38cb2408f1e832a36d46fef5e3e1e80d07e6c",
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron_dotprod.so",
-      "bytes": 2090928,
-      "sha256": "1564e8c366d4ac7fad00656dfe26670883b1221a8cbb6603504d7eb6e4409f62",
+      "bytes": 2091008,
+      "sha256": "3a533d152bd44df4b8001d16cb57d797395e1ba551dbbc41ebf5361d726d5699",
       "dependencies": [
         "liblog.so",
         "libm.so",
@@ -76,7 +76,8 @@
       ],
       "minPageAlignment": 16384,
       "dotProductInstructions": 206,
-      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6"
+      "sourceSetSha256": "1aba29758c251377da25a749e0f88a3034bab7de8056ec0a3b7563526b894da6",
+      "nemoSourcesSha256": "bfbac189daba00690323a2bc1390e7abf7606b2d4a0c159eb1d828fdab121d10"
     },
     {
       "engine": "transcribepsy",

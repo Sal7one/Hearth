@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="caption_sentence_context">Use sentence context</string>
+    <string name="caption_sentence_context_help">Hearth translates each phrase, then revises the translation as the sentence continues. Original captions keep their own timing.</string>
+    <string name="caption_sentence_context_off">Hearth translates each caption separately. Turn this on for sentences that span several captions.</string>
+    <string name="caption_sentence_context_auto">Context works for %1$s. Choose the spoken language if Auto cannot identify it.</string>
+    <string name="caption_sentence_context_voice">Read-aloud may wait briefly for the next phrase.</string>
+</resources>

@@ -123,7 +123,7 @@ fun CaptionHome(
             }
             Column(Modifier.fillMaxWidth().glassPanel().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 CaptionLanguageFields(cfg, ::update, enabled = !running, compact = true)
-                if (engineReady && cfg.effectiveEngine.speechBackend != null) CaptionSpeechTimingControls(cfg, ::update)
+                if (engineReady) CaptionSpeechTimingControls(cfg, ::update)
             }
             FeatureAction(uiText(if (basic) UiR.string.setup_basic_manage else UiR.string.ui_speech_translation_8002b), Icons.Default.Tune, { if (basic) onPresets() else options = true }, detail = if (isCloud) uiText(UiR.string.ui_1_s_audio_sent_to_your_provider_db1f9, uiText.label(cfg.effectiveEngine)) else uiText(UiR.string.ui_1_s_on_this_phone_0832f, uiText.label(cfg.effectiveEngine)))
             if (engineChecking) Text(uiText(UiR.string.setup_bundle_preparing), color = MaterialTheme.colorScheme.onSurfaceVariant)

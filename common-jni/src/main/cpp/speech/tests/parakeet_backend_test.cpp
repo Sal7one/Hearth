@@ -18,6 +18,7 @@ const char* declared = HEARTH_PARAKEET_VULKAN ? "vulkan" : "cpu";
 const char* text = "Hello";
 bool loadError = false, runError = false, truncated = false;
 int instances = 0, calls = 0, rate = 16000;
+std::vector<int> runLengths;
 std::string language;
 transcribe_device integrated{false}, discrete{true};
 transcribe_device_t selected = nullptr;
@@ -71,6 +72,7 @@ transcribe_status transcribe_run(transcribe_session*, const float*, int n, const
     assert(n > 0 && n <= 480000);
     stub::language = p->language ? p->language : "";
     ++stub::calls;
+    stub::runLengths.push_back(n);
     return stub::runError ? TRANSCRIBE_ERR_BACKEND : TRANSCRIBE_OK;
 }
 bool transcribe_was_truncated(const transcribe_session*) { return stub::truncated; }
@@ -145,6 +147,84 @@ int main() {
         s.push(speech.data(), 3201, 0);
         assert(s.finish().find("Hello") != std::string::npos);
     }
+#if !HEARTH_PARAKEET_VULKAN
+    {
+        // No proposal changes the audio used for a final. Neither benchmarks
+        // nor manual 1.2 s windows opt into extra decoder work.
+        auto live = cfg;
+        live.max_utterance_ms = 6000;
+        live.silence_ms = 600;
+        SpeechNativeSession standard(api, live);
+        runLengths.clear();
+        for (int i = 0; i < 6; ++i) standard.push(speech.data(), 16000, i * 16000);
+        assert((runLengths == std::vector<int>{96000}));
+        SpeechNativeSession eager(api, cfg, false, true);
+        assert(eager.executionInfo().find("drafts") == std::string::npos);
+        SpeechNativeSession s(api, live, false, true);
+        assert(s.executionInfo().find("live drafts") != std::string::npos);
+        runLengths.clear();
+        s.push(speech.data(), 16000, 0);
+        assert(runLengths.empty());
+        auto draft = s.push(speech.data(), 3200, 16000);
+        assert(draft.find("\"final\":false") != std::string::npos);
+        assert(draft.find("\"utteranceId\":1") != std::string::npos);
+        assert(draft.find("\"audioEndSamples\":19200") != std::string::npos);
+        // Matching hypotheses are conflated, full finals stay lossless.
+        for (int i = 6; i < 29; ++i)
+            assert(s.push(speech.data(), 3200, i * 3200).find("Hello") == std::string::npos);
+        text = "Hello world";
+        auto confirmed = s.push(speech.data(), 3200, 29 * 3200);
+        assert(confirmed.find("\"text\":\"Hello world\"") != std::string::npos);
+        assert(confirmed.find("\"final\":true") != std::string::npos);
+        assert(confirmed.find("\"utteranceId\":1") != std::string::npos);
+        assert(confirmed.find("\"audioEndSamples\":96000") != std::string::npos);
+        assert((runLengths == std::vector<int>{19200, 44800, 80000, 96000}));
+        assert(s.finish().find("Hello") == std::string::npos);
+
+        s.reset();
+        runLengths.clear();
+        for (int i = 0; i < 6; ++i) s.push(quiet.data(), 16000, i * 16000);
+        assert(runLengths.empty());
+        s.reset();
+        s.push(speech.data(), 16000, 0);
+        s.push(quiet.data(), 3200, 16000);
+        assert(runLengths.empty());  // no preview as the speaker pauses
+        assert(s.push(quiet.data(), 6400, 19200).find("\"final\":true") != std::string::npos);
+        assert((runLengths == std::vector<int>{19200}));
+
+        // A full queue suppresses speculation without discarding a PCM sample.
+        s.reset();
+        runLengths.clear();
+        std::vector<uint8_t> pcm16(32000, 12);
+        s.pushPcm16(pcm16.data(), 16000, 0);
+        s.pushPcm16(pcm16.data(), 3200, 16000, false);
+        assert(runLengths.empty());
+        assert(s.pushPcm16(pcm16.data(), 320, 19200).find("\"final\":false") != std::string::npos);
+        text = " ";
+        auto retract = s.finish();
+        assert(retract.find("\"text\":\"\"") != std::string::npos);
+        assert(retract.find("\"final\":true") != std::string::npos);
+        assert((runLengths == std::vector<int>{19520, 19520}));
+        text = "Hello";
+        s.reset();
+        s.push(speech.data(), 16000, 0);
+        s.push(speech.data(), 3200, 16000);
+        s.reset();
+        assert(s.finish().find("Hello") == std::string::npos);
+    }
+    {
+        variant = "unified-en-0.6b";
+        auto live = cfg;
+        live.max_utterance_ms = 8000;
+        SpeechNativeSession s(api, live, false, true);
+        runLengths.clear();
+        s.push(speech.data(), 16000, 0);
+        assert(runLengths.empty());
+        assert(s.push(speech.data(), 16000, 16000).find("\"final\":false") != std::string::npos);
+        for (int i = 2; i < 8; ++i) s.push(speech.data(), 16000, i * 16000);
+        assert((runLengths == std::vector<int>{32000, 96000, 128000}));
+    }
+#endif
     {
         variant = "unified-en-0.6b";
         SpeechNativeSession file(*hearth_parakeet_file_backend_v1(), cfg);

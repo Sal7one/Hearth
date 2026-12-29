@@ -285,6 +285,7 @@ def arm64_speech_plugin(backend, revision_define):
 
 
 parakeet = arm64_speech_plugin('parakeet', 'HEARTH_PARAKEET_ANDROID_REVISION')
+assert 'common-jni/src/main/cpp/speech/parakeet/live_config.h' in parakeet['adapterSources']
 assert parakeet['sourceRevision'] == '60bed89dab84f7c1fddc3a17ad7fa8a27ddfba19'
 assert parakeet['sourceArchiveSha256'] == '45dbe23f9d061ba9182ff93770c61fa608cd53c8f3b6503c4efca1c9fd1045f6'
 assert parakeet['hexRevision'] == '02da46dba7b7e4ce07b0882f9e2329590b09a983'

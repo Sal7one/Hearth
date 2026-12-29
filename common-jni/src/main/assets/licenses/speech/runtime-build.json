@@ -33,8 +33,8 @@
     {
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron.so",
-      "bytes": 2267240,
-      "sha256": "38505ef7872f4a7bd62dd7a48935c152f59c8731bf99a3497ec69b1d9c52b2ab",
+      "bytes": 2090016,
+      "sha256": "527d45cf0662e2370cf8e890d7b832a1d7d0eaf50bfdf1644a268ae7c5ebab3c",
       "minPageAlignment": 16384,
       "dependencies": [
         "liblog.so",
@@ -43,7 +43,9 @@
         "libc++_shared.so",
         "libc.so"
       ],
-      "sourceSetSha256": "6e3f13febf242686dde6ac1bcc2056e67967def5f246c136774ef1a0711e55f5"
+      "sourceSetSha256": "6e3f13febf242686dde6ac1bcc2056e67967def5f246c136774ef1a0711e55f5",
+      "dotProductInstructions": 0,
+      "nemoSourcesSha256": "bfbac189daba00690323a2bc1390e7abf7606b2d4a0c159eb1d828fdab121d10"
     },
     {
       "abi": "arm64-v8a",

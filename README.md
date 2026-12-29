@@ -29,12 +29,19 @@ model, processor and available memory before choosing a kernel. Existing
 downloads work. [See the Samsung timings and transcript changes](docs/benchmarks/2026-12-29-production-i8mm/README.md).
 If you have Android 0.30.6, read the [fresh-install notice](#download) before switching.
 
+**Android overlay in current source** · Choose **Live English translation**
+for Parakeet or **Live translation · multilingual** for English, Spanish,
+Arabic, Russian and Chinese with one local speech model and one translator.
+Both show revisable subtitles while speech continues. See the
+[setup and timing guide](docs/android-overlay-timing.md) and
+[Samsung comparison](docs/benchmarks/2026-12-29-android-overlay/multilingual.md).
+These changes came after the 0.34.0 APK.
+
 **Local speech** · [Parakeet and Cohere Nano Q8](docs/models/gguf-speech.md)
 run in Android 0.34.0 on ARM64 phones and in Quest 0.7.0.
 Source builds also support Windows x64 and Apple silicon.
-Start with **Parakeet 110M** for English. With Patient timing it processed
-55.96 seconds of recorded speech in 3.71 seconds on a Samsung SM-S908E
-in the [Android speech tests](docs/benchmarks/2026-12-28-hex/data/production-android.md).
+Start with **Parakeet 110M** for English. The [Samsung speech tests](docs/benchmarks/2026-12-28-hex/data/production-android.md)
+show how splitting a phrase can change the words the model hears.
 For Spanish or Chinese speech on a phone or computer, try **Cohere Nano Q8**.
 Quest accepts English speech and can translate it into Spanish, Mandarin,
 Russian or Arabic. The desktop download below predates these model choices.

@@ -6,8 +6,21 @@ import com.sal7one.transiber.caption.captionEngine
 import com.sal7one.transiber.caption.speechBackend
 import com.sal7one.transiber.models.SpeechArtifactCatalog
 import com.sal7one.transiber.models.SpeechArtifactKind
+import com.sal7one.transiber.translation.TranslationOptions
 
 internal object PortableSetupCatalog {
+    /** A verified speech adapter supplies each actual source at runtime. */
+    fun supportsLocalTranslation(speech: PortableSpeechStage?, translation: PortableTranslationStage): Boolean {
+        if (speech != null && speech.translationSource() != translation.sourceLanguage) return false
+        if (translation.sourceLanguage != "auto")
+            return TranslationOptions.supports(translation.modelId, translation.sourceLanguage, translation.targetLanguage)
+        val model = speech?.model ?: return false
+        val profile = model.catalogId?.let { SpeechArtifactCatalog.find(it)?.profile?.id } ?: model.profile
+        return profile == SpeechProfile.NEMOTRON_3_5_ASR_0_6B.id &&
+            translation.modelId == LocalBundlePresets.LIVE_TRANSLATOR &&
+            LocalBundlePresets.supportsAutoTranslation(translation.targetLanguage)
+    }
+
     fun validateSpeech(stage: PortableSpeechStage) {
         val ref = stage.model
         if (ref.family == "cloud") {

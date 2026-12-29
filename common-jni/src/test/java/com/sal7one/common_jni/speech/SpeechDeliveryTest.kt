@@ -11,20 +11,28 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Result availability is event-driven; timed metric refreshes never consume finals. */
 class SpeechDeliveryTest {
     private class Driver(var text: String? = "final") : SpeechDriver {
-        var accepted = 0L
+        @Volatile var accepted = 0L
         var id = 0L
         val destroyed = AtomicInteger()
+        var isFinal = true
+        var beforePush: () -> Unit = {}
+        val suppressedOffsets = mutableListOf<Long>()
         override fun probeRuntime(backend: String, acceleration: String) = error("Not used")
         override fun create(config: String) = error("Not used")
         private fun update(value: String?): String {
             val events = JSONArray()
             if (value != null) events.put(JSONObject().put("utteranceId", ++id).put("revision", 1)
-                .put("text", value).put("language", "en").put("final", true).put("audioEndSamples", accepted))
+                .put("text", value).put("language", "en").put("final", isFinal).put("audioEndSamples", accepted))
             return JSONObject().put("events", events).put("acceptedSamples", accepted).toString()
         }
         override fun push(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String {
+            beforePush()
             accepted += byteCount / 2
             return update(text)
+        }
+        override fun pushWithoutDraft(handle: Long, buffer: ByteBuffer, byteOffset: Int, byteCount: Int, sampleOffset: Long): String {
+            suppressedOffsets += sampleOffset
+            return push(handle, buffer, byteOffset, byteCount, sampleOffset)
         }
         override fun finish(handle: Long) = update(null)
         override fun reset(handle: Long) { accepted = 0 }
@@ -32,6 +40,102 @@ class SpeechDeliveryTest {
     }
     private fun processor(driver: Driver) = LiveSpeechProcessor(
         SpeechSession(driver, 1, SpeechProfile.PHONON_2))
+
+    @Test fun parakeetPreviewsRequireEnoughRoomForAFinal() {
+        assertFalse(SpeechProfile.PARAKEET_110M.supportsParakeetDrafts(1200))
+        assertTrue(SpeechProfile.PARAKEET_110M.supportsParakeetDrafts(2000))
+        assertFalse(SpeechProfile.PARAKEET_UNIFIED_EN.supportsParakeetDrafts(2000))
+        assertTrue(SpeechProfile.PARAKEET_UNIFIED_EN.supportsParakeetDrafts(4000))
+        assertFalse(SpeechProfile.TSTT_PARAKEET_110M.supportsParakeetDrafts(12000))
+    }
+
+    @Test fun aRetractedParakeetDraftLeavesNoHistoryOrStaleText() = runBlocking {
+        val driver = Driver("maybe").apply { isFinal = false }
+        val processor = LiveSpeechProcessor(SpeechSession(driver, 1, SpeechProfile.PARAKEET_110M))
+        try {
+            val before = processor.snapshot()
+            assertTrue(processor.tryAccept(ShortArray(320)))
+            withTimeout(5000) { processor.awaitChange(before.revision) }
+            val proposed = processor.snapshot()
+            assertEquals("maybe", proposed.partial?.text)
+            assertTrue(proposed.finals.isEmpty())
+            driver.text = ""
+            driver.isFinal = true
+            assertTrue(processor.tryAccept(ShortArray(320)))
+            withTimeout(5000) { processor.awaitChange(proposed.revision) }
+            val cleared = processor.snapshot()
+            assertNull(cleared.partial)
+            assertTrue(cleared.finals.isEmpty())
+        } finally { processor.close() }
+    }
+
+    @Test fun parakeetDraftToggleKeepsAudioAndDropsStaleInFlightText() = runBlocking {
+        val driver = Driver("first").apply { isFinal = false }
+        val processor = LiveSpeechProcessor(SpeechSession(driver, 1, SpeechProfile.PARAKEET_110M))
+        val resume = java.util.concurrent.CountDownLatch(1)
+        suspend fun feed(): SpeechProcessorSnapshot {
+            val previous = processor.snapshot()
+            assertTrue(processor.tryAccept(ShortArray(320)))
+            withTimeout(5000) { processor.awaitChange(previous.revision) }
+            return processor.snapshot()
+        }
+        try {
+            assertEquals("first", feed().partial?.text)
+            processor.setParakeetDraftsEnabled(false)
+            assertNull(processor.snapshot().partial)
+            assertNull(feed().partial)
+            assertEquals(listOf(320L), driver.suppressedOffsets)
+            processor.setParakeetDraftsEnabled(true)
+            val entered = CompletableDeferred<Unit>()
+            driver.beforePush = {
+                entered.complete(Unit)
+                check(resume.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            val stale = async { feed() }
+            withTimeout(5000) { entered.await() }
+            processor.setParakeetDraftsEnabled(false)
+            processor.setParakeetDraftsEnabled(true)
+            resume.countDown()
+            assertNull(stale.await().partial)
+            driver.text = "second"
+            assertEquals("second", feed().partial?.text)
+            processor.setParakeetDraftsEnabled(false)
+            driver.isFinal = true
+            driver.text = "second confirmed"
+            val confirmed = feed()
+            assertEquals("second confirmed", confirmed.finals.single().text)
+            assertEquals(1600L, confirmed.processedSamples)
+            assertNull(confirmed.partial)
+        } finally { resume.countDown(); processor.close() }
+    }
+
+    @Test fun backlogSuppressesSpeculationOnlyAndDeliversAllAudio() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val resume = java.util.concurrent.CountDownLatch(1)
+        val driver = Driver().apply {
+            beforePush = {
+                entered.complete(Unit)
+                check(resume.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            }
+        }
+        val processor = LiveSpeechProcessor(SpeechSession(driver, 1, SpeechProfile.PARAKEET_110M), 48_000)
+        try {
+            assertTrue(processor.tryAccept(ShortArray(320)))
+            withTimeout(5000) { entered.await() }
+            assertTrue(processor.tryAccept(ShortArray(320)))
+            assertTrue(processor.tryAccept(ShortArray(3200)))
+            resume.countDown()
+            withTimeout(5000) {
+                while (processor.state.value == SpeechProcessorState.Running && driver.accepted < 3840) delay(1)
+            }
+            processor.finish()
+            withTimeout(5000) { while (processor.state.value == SpeechProcessorState.Running) yield() }
+            val results = processor.snapshot()
+            assertEquals(3840L, results.processedSamples)
+            assertEquals(listOf(320L), driver.suppressedOffsets)
+            assertEquals(listOf(320L, 640L, 3840L), results.finals.map { it.audioEndSamples })
+        } finally { resume.countDown(); processor.close() }
+    }
 
     @Test fun firstCompletedResultWakesAnAlreadyWaitingConsumerWithoutAnotherAudioFrame() = runBlocking {
         val driver = Driver()

@@ -88,11 +88,12 @@ class PortableSetupTest {
     }
     @Test fun captionsOnlyDisablesPriorTranslationAndPreservesVoiceAndAppearance() {
         val previous = CaptionOverlayConfig(engine = CaptionEngineChoice.NEMOTRON, modelId = "old", mode = CaptionMode.TRANSLATE,
-            localTranslationEnabled = true, localTranslationModelId = "index-translate-2b-q4", speakCaptions = true,
+            localTranslationEnabled = true, localTranslationModelId = "index-translate-2b-q4", speakCaptions = true, useSentenceContext = false,
             speakerChoice = CaptionSpeakerChoice.SHARED, speakerVolume = 40, theme = CaptionTheme.LIGHT)
         val next = PortableSetupPlan.apply(previous, PortableSetup("Tiny captions", speech),
             PortableSetupPreview(emptyList(), speechModelId = "local-device-id", speechEngine = CaptionEngineChoice.WHISPER))
         assertEquals(CaptionMode.CAPTIONS, next.mode); assertFalse(next.localTranslationEnabled)
+        assertFalse(next.useSentenceContext)
         assertEquals("local-device-id", next.modelId); assertEquals(CaptionEngineChoice.WHISPER, next.engine)
         assertEquals(previous.speakerChoice, next.speakerChoice); assertEquals(previous.speakCaptions, next.speakCaptions)
         assertEquals(previous.theme, next.theme); assertEquals(previous.speakerVolume, next.speakerVolume)
@@ -104,6 +105,7 @@ class PortableSetupTest {
         assertEquals(previous.engine, next.engine); assertEquals(previous.modelId, next.modelId)
         assertEquals(previous.streamLanguage, next.streamLanguage); assertEquals(previous.mode, next.mode)
         assertEquals("marian-fr-en", next.localTranslationModelId); assertTrue(next.localTranslationEnabled)
+        assertEquals(previous.useSentenceContext, next.useSentenceContext)
         assertEquals(previous.speakCaptions, next.speakCaptions)
         rejects { PortableSetupPlan.apply(previous, setup, PortableSetupPreview(emptyList(), missingTranslationIds = listOf("marian-fr-en"))) }
     }

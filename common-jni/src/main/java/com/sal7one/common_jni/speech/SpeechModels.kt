@@ -89,6 +89,13 @@ enum class SpeechProfile(val id: String, val backend: SpeechBackend) {
     TSTT_CONFORMER_SMALL("tstt-conformer-small", SpeechBackend.TSTT),
     TSTT_COHERE_NANO_Q8("tstt-cohere-nano-q8", SpeechBackend.TSTT);
 
+    /** Leave enough time to benefit from a preview before decoding the full utterance. */
+    fun supportsParakeetDrafts(maxUtteranceMs: Int): Boolean = when (this) {
+        PARAKEET_110M -> maxUtteranceMs >= 2_000
+        PARAKEET_UNIFIED_EN -> maxUtteranceMs >= 4_000
+        else -> false
+    }
+
     /** Monolingual checkpoints carry their source identity even when the caller chooses Auto. */
     val fixedSourceLanguage: String? get() = when (this) {
         MOONSHINE_TINY_EN, MOONSHINE_BASE_EN, PHONON_2, PARAKEET_110M, PARAKEET_UNIFIED_EN,
@@ -223,6 +230,8 @@ data class SpeechOptions(
     val acceleration: SpeechAcceleration = SpeechAcceleration.CPU,
     /** Writable app-private cache for compiled Adreno kernels. Only used by the explicit OpenCL runtime. */
     val gpuCacheDirectory: java.io.File? = null,
+    /** Live overlay only. File recognition and throughput benchmarks retain final-only output. */
+    val parakeetDrafts: Boolean = false,
 ) {
     internal fun validate(profile: SpeechProfile) {
         require(numThreads == null || numThreads in 1..8) { "numThreads must be in 1..8" }

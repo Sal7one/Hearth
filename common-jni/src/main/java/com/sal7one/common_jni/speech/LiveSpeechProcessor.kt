@@ -44,6 +44,8 @@ class LiveSpeechProcessor(
     private var generation = 0L
     private var resetting = false
     private var partial: SpeechTranscript? = null
+    private var parakeetDraftsEnabled = true
+    private var draftGeneration = 0L
     private val finals = ArrayDeque<SpeechTranscript>()
     private var inferenceNanos = 0L
     private var processedSamples = 0L
@@ -60,10 +62,19 @@ class LiveSpeechProcessor(
                     } catch (e: Throwable) { frame.reset.completeExceptionally(e); throw e }
                     continue
                 }
-                if (synchronized(lock) { frame.generation != generation }) continue
-                val update = session.accept(frame.samples, frame.offset)
+                val draftToken = synchronized(lock) {
+                    if (frame.generation != generation) return@synchronized null
+                    // Never delay queued audio to speculate. A live read can sit behind one
+                    // capture interval, but shutdown and catch-up always prioritize finals.
+                    if (parakeetDraftsEnabled && !finishing &&
+                        queued - frame.samples.size <= minOf(1_600, maxQueuedSamples / 8)) draftGeneration else -1L
+                } ?: continue
+                val update = session.accept(frame.samples, frame.offset, allowDraft = draftToken >= 0)
                 synchronized(lock) {
-                    if (frame.generation == generation) { queued -= frame.samples.size; publish(update) }
+                    if (frame.generation == generation) {
+                        queued -= frame.samples.size
+                        publish(update, draftToken == draftGeneration)
+                    }
                 }
             }
             synchronized(lock) { check(finishing) { "Speech queue closed without finish" } }
@@ -138,6 +149,18 @@ class LiveSpeechProcessor(
         try { done.await() } finally { completion.dispose() }
     }
 
+    /** Change the live overlay's preview choice without losing the current utterance. */
+    fun setParakeetDraftsEnabled(enabled: Boolean) = synchronized(lock) {
+        if (session.profile.backend != SpeechBackend.PARAKEET || enabled == parakeetDraftsEnabled)
+            return@synchronized
+        parakeetDraftsEnabled = enabled
+        ++draftGeneration // invalidate an inference that was already under way
+        if (!enabled && partial != null) {
+            partial = null
+            signal()
+        }
+    }
+
     /** Finish queued audio and flush the tail. Does not accept more input. */
     fun finish() = synchronized(lock) {
         if (mutableState.value == SpeechProcessorState.Running && !finishing) {
@@ -168,16 +191,20 @@ class LiveSpeechProcessor(
         withContext(NonCancellable) { worker.join() }
     }
 
-    private fun publish(update: SpeechUpdate) {
+    private fun publish(update: SpeechUpdate, currentDraft: Boolean = true) {
         if (mutableState.value != SpeechProcessorState.Running) return
         processedSamples = update.acceptedSamples
         inferenceNanos += update.inferenceNanos
         update.transcripts.forEach { text ->
             if (text.isFinal) {
                 partial = null
+                // A blank Parakeet endpoint retracts a speculative hypothesis.
+                if (session.profile.backend == SpeechBackend.PARAKEET && text.text.isBlank()) return@forEach
                 if (finals.size >= 128) throw IllegalStateException("Speech final-event queue full: consumer must drain snapshots")
                 finals.addLast(text)
-            } else partial = text
+            } else if (session.profile.backend != SpeechBackend.PARAKEET || (currentDraft && parakeetDraftsEnabled)) {
+                partial = text
+            }
         }
         if (update.transcripts.isNotEmpty()) signal()
     }

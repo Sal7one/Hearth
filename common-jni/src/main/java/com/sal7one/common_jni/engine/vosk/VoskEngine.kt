@@ -46,6 +46,7 @@ class VoskEngine : DirectPcmSttEngine, CancellableSttEngine {
 
     companion object {
         private const val TAG = "VoskEngine"
+        const val CAPTION_POLL_MS = 100L
 
         @Volatile
         private var libraryLoaded = false
@@ -81,6 +82,7 @@ class VoskEngine : DirectPcmSttEngine, CancellableSttEngine {
         handle: Long, buffer: java.nio.ByteBuffer, byteOffset: Int, byteCount: Int, sampleRate: Int
     ): Int
     private external fun nativeGetPartialVosk(handle: Long): String?
+    private external fun nativeTakeVoskCaptions(handle: Long, finish: Boolean): String
     private external fun nativeFinalizeVosk(handle: Long): String?
     private external fun nativeResetVosk(handle: Long)
     private external fun nativeTranscribeBatchVosk(handle: Long, samples: ShortArray, count: Int, sampleRate: Int): String?
@@ -243,6 +245,22 @@ class VoskEngine : DirectPcmSttEngine, CancellableSttEngine {
         }
     }
 
+    /**
+     * One consumer drains endpoints and replaces the draft in a single poll.
+     * Use this instead of the cumulative getPartialTranscript/finalize pair.
+     * After all audio pushes complete, finish once to settle the last phrase.
+     */
+    suspend fun takeCaptionSnapshot(finish: Boolean = false): VoskCaptionSnapshot =
+        withContext(inferenceDispatcher) {
+            if (!_isInitialized || nativeHandle == 0L) throw SttError.NotInitialized()
+            try {
+                parseVoskCaptions(nativeTakeVoskCaptions(nativeHandle, finish))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                throw SttError.ProcessingFailed(e.message ?: "Vosk caption snapshot failed")
+            }
+        }
+
     override suspend fun getPartialTranscript(): PartialTranscript? =
         withContext(inferenceDispatcher) {
             if (!_isInitialized || nativeHandle == 0L) return@withContext null
@@ -352,6 +370,18 @@ private data class VoskWord(
     val end: Double,
     val confidence: Float
 )
+
+data class VoskCaptionSnapshot(val finals: List<String>, val partial: String)
+
+internal fun parseVoskCaptions(json: String): VoskCaptionSnapshot {
+    val root = requireNotNull(JsonInterop.objectOrNull(json)) { "Invalid Vosk caption snapshot" }
+    val draft = requireNotNull(JsonInterop.stringOrNull(root, "partial")) { "Missing Vosk draft" }
+    val lines = requireNotNull(JsonInterop.arrayOrNull(root, "finals")) { "Missing Vosk finals" }
+    val finals = List(lines.length()) { index ->
+        requireNotNull(lines.opt(index) as? String) { "Invalid Vosk final" }.trim()
+    }.filter { it.isNotEmpty() }
+    return VoskCaptionSnapshot(finals, draft.trim())
+}
 
 internal fun parseVoskPartialJson(json: String): String {
     val root = JsonInterop.objectOrNull(json)
