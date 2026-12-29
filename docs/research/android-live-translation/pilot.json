@@ -1,0 +1,3038 @@
+{
+  "schema": "hearth-translation-research-v1",
+  "date": "2026-12-29",
+  "purpose": "Exploratory only. See evidence.md. Never combine Android and Windows timings.",
+  "attribution": "Google FLEURS, Conneau et al. (2022), normalized test transcripts, https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Three aligned pilot sentences selected. Chinese inter-character spaces removed.",
+  "profiles": {
+    "android": [
+      "SM-S908E",
+      "small",
+      "hy"
+    ],
+    "windows": [
+      "Windows x64 CPU AMD Ryzen 7 7800X3D",
+      "vox",
+      "sub",
+      "mini",
+      "zhiyi",
+      "melser1",
+      "melser2"
+    ]
+  },
+  "windows_artifacts": [
+    {
+      "id": "vox",
+      "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/mt-models",
+      "revision": "mt-models",
+      "files": [
+        {
+          "file": "sherpa-onnx-voxnexus-mt-0.6b-int4.tar.bz2",
+          "bytes": 402992503,
+          "sha256": "61e4beb2d6ab530a2eccbf47c247e3a1f8a199c58eaf7e9b8367cf6ffbec513c"
+        },
+        {
+          "file": "decoder.onnx",
+          "bytes": 431829,
+          "sha256": "53356cf7c786f789ecf6c1f36132048d7737136d2f2fc8e5bc12a7617e4148a0"
+        },
+        {
+          "file": "encoder.onnx",
+          "bytes": 843263,
+          "sha256": "0fdf89eb8f0af4e169ff6ca29861905a9e557e192977e1be018334a218497f61"
+        },
+        {
+          "file": "GEMMA_TERMS",
+          "bytes": 14059,
+          "sha256": "8f14717ad1cb6e783cae8dc238640e5e15315ca0cbccba58dd96cc8da5b117a8"
+        },
+        {
+          "file": "LICENSE",
+          "bytes": 20676,
+          "sha256": "e7dfddce21a6631b28db9f4641e9e57adda3ec77d8f7fad17dc2d7b0b4a36370"
+        },
+        {
+          "file": "NOTICE",
+          "bytes": 1958,
+          "sha256": "ba2e8525e158f14dfc711031bcec9cb3c6a54548cc528fd81f60b768b5a0eb9e"
+        },
+        {
+          "file": "original-README.md",
+          "bytes": 14187,
+          "sha256": "1e32dece2a184066c077bf66b3af66670325938707f20f8d39af580bf083b05c"
+        },
+        {
+          "file": "README.md",
+          "bytes": 2407,
+          "sha256": "07ad07f9b316ee3e48bb1181b2b6cdc24e07308873c455cad1b8b502c1f944de"
+        },
+        {
+          "file": "shared_weights.data",
+          "bytes": 468433584,
+          "sha256": "a7b663f7b5e109af89bfe8b2e091872b92579b0b4d158770313e3f5fdcd5e89e"
+        },
+        {
+          "file": "tokenizer.json",
+          "bytes": 15722628,
+          "sha256": "ed25f90f3be0b2933c2bd0d65ee724d26ab3898abd6bf9caaf393a92c1a855e3"
+        },
+        {
+          "file": "tokenizer_config.json",
+          "bytes": 2025,
+          "sha256": "aeb6146bdf1c9a96ff10e403166b3b2eaa42053718f592974fc9de6add6180f3"
+        }
+      ]
+    },
+    {
+      "id": "melser",
+      "source": "https://huggingface.co/melser/es-en-translate-tiny-en-es-v67",
+      "revision": "43ef953b176c06f4b48fe30f9ce1eb068f917cb9",
+      "files": [
+        {
+          "file": "config.json",
+          "bytes": 223,
+          "sha256": "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af"
+        },
+        {
+          "file": "model.bin",
+          "bytes": 71044937,
+          "sha256": "27f9a348676b550a14c742c917e306f7bbfc9d637cc388f177de2e7d837b1e5d"
+        },
+        {
+          "file": "shared_vocabulary.json",
+          "bytes": 1276136,
+          "sha256": "040e48c9d00734f48506e052695837720bd1f6aa01c70636cde83038362baf19"
+        },
+        {
+          "file": "source.spm",
+          "bytes": 801636,
+          "sha256": "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791"
+        },
+        {
+          "file": "target.spm",
+          "bytes": 825924,
+          "sha256": "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3"
+        }
+      ]
+    },
+    {
+      "id": "zhiyi",
+      "source": "https://huggingface.co/zhiyi-ime/zhiyi-ime-translator-0.5B",
+      "revision": "505f1b3a329e384b9280c4218b048f43645e7f80",
+      "files": [
+        {
+          "file": "zhiyi-mt-v5-1226-Q4_K_M.gguf",
+          "bytes": 321517856,
+          "sha256": "33aa67c7abf3b9edf1e61383921c9e39bc7b1653de999ce1a47beda275c9e309"
+        }
+      ]
+    },
+    {
+      "id": "sub",
+      "source": "https://huggingface.co/17slever17/translate-plamo-3-sub-0.8b-GGUF",
+      "revision": "bfa8e1b5479fcd3c39afff869edac566467046a6",
+      "files": [
+        {
+          "file": "translate-plamo-3-sub-0.8b-Q4_K_M.gguf",
+          "bytes": 573127296,
+          "sha256": "8489334ce6c49a562402caf90ec36e9dc94554e226d712d1d0e1de0d4da85d5a"
+        }
+      ]
+    },
+    {
+      "id": "mini",
+      "source": "https://huggingface.co/Caldalis/MiniTranslator-2B-GGUF",
+      "revision": "9651d6ea24e6f26fea451a893510f3cd346c96fd",
+      "files": [
+        {
+          "file": "MiniTranslator-2B-Q4_K_M.gguf",
+          "bytes": 1561318176,
+          "sha256": "e7ebfd5120803c59163ed0cb44725c1e43e97be8434b031474c36ef32a867114"
+        }
+      ]
+    }
+  ],
+  "android_pins": {
+    "small": "24e8b51720b7267cfd8faacedce50128bf11c4327f039632a494deb5e1c421f6",
+    "hy": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
+    "parakeet": "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
+    "nemotron": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae"
+  },
+  "android_events": {
+    "parakeet_live": [
+      {
+        "id": "fleurs-en-1994",
+        "first_source_ms": 1434.412864,
+        "first_target_ms": 3553.840259,
+        "last_input_ms": 8642.19708,
+        "final_target_ms": 7283.270935
+      },
+      {
+        "id": "fleurs-en-1738",
+        "first_source_ms": 2998.707447,
+        "first_target_ms": 3348.162967,
+        "last_input_ms": 8284.027288,
+        "final_target_ms": 8471.985101
+      },
+      {
+        "id": "fleurs-en-1897",
+        "first_source_ms": 2999.827135,
+        "first_target_ms": 3473.330051,
+        "last_input_ms": 7141.062185,
+        "final_target_ms": 7590.011143
+      },
+      {
+        "id": "fleurs-en-1677",
+        "first_source_ms": 1322.811301,
+        "first_target_ms": 1573.986926,
+        "last_input_ms": 5942.409477,
+        "final_target_ms": 6792.788279
+      },
+      {
+        "id": "fleurs-en-1747",
+        "first_source_ms": 1330.088957,
+        "first_target_ms": 1674.255832,
+        "last_input_ms": 3602.924634,
+        "final_target_ms": 3842.555206
+      },
+      {
+        "id": "fleurs-en-1958",
+        "first_source_ms": 1320.729114,
+        "first_target_ms": 1622.928593,
+        "last_input_ms": 6721.234581,
+        "final_target_ms": 7940.780362
+      },
+      {
+        "id": "fleurs-en-1682",
+        "first_source_ms": 1788.73276,
+        "first_target_ms": 2070.996041,
+        "last_input_ms": 15642.306244,
+        "final_target_ms": 15938.24489
+      }
+    ],
+    "nemotron_auto": [
+      {
+        "id": "fleurs-en-1746",
+        "first_source_ms": 1767.034583,
+        "first_target_ms": 2523.152083,
+        "last_input_ms": 7942.748956,
+        "final_target_ms": 9431.361143
+      },
+      {
+        "id": "fleurs-ru-1746",
+        "first_source_ms": 1762.767812,
+        "first_target_ms": 3203.292551,
+        "last_input_ms": 7262.533382,
+        "final_target_ms": 8986.834788
+      },
+      {
+        "id": "fleurs-ar-1746",
+        "first_source_ms": 1412.433594,
+        "first_target_ms": 1894.669896,
+        "last_input_ms": 5642.472863,
+        "final_target_ms": 7071.015623
+      },
+      {
+        "id": "fleurs-es-1746",
+        "first_source_ms": 1774.344114,
+        "first_target_ms": 2211.048228,
+        "last_input_ms": 8762.043434,
+        "final_target_ms": 10191.748173
+      },
+      {
+        "id": "fleurs-zh-1746",
+        "first_source_ms": 2071.40802,
+        "first_target_ms": 2840.412082,
+        "last_input_ms": 6301.673331,
+        "final_target_ms": 8314.580934
+      }
+    ]
+  },
+  "references": {
+    "1871": {
+      "en": "in the warm climate of the middle east the house was not so important",
+      "es": "en medio del cálido clima del oriente medio la casa no era de mayor importancia",
+      "ru": "в тёплом климате ближнего востока дом не имел особого значения",
+      "ar": "في مناخ الشرق الأوسط الدافئ لم يكن للمنزل أهميّة كبيرة",
+      "zh": "在中东温暖的气候中房子并不是多重要"
+    },
+    "1880": {
+      "en": "thus the pencil was a good friend to many people when it came out",
+      "es": "por ello cuando se inventó el lápiz ganó muchos amigos",
+      "ru": "таким образом карандаш стал хорошим другом для многих людей когда появился",
+      "ar": "ومن ثمّ كان القلم الرصاص صديقاً جيداً لكثير من الناس عندما ظهر",
+      "zh": "因此铅笔一问世就成了许多人的心头好"
+    },
+    "1957": {
+      "en": "he referred to the rumors as political chatter and silliness",
+      "es": "calificó de «habladuría política y boberías» a los rumores",
+      "ru": "он назвал эти слухи политической болтовнёй и глупостью",
+      "ar": "وقال عن الشائعات بأنها ثرثرةٌ سياسيةٌ وسخافةٌ",
+      "zh": "他把谣言称为政治碎碎念和愚蠢行为"
+    }
+  },
+  "directions": [
+    {
+      "source": "en",
+      "target": "es",
+      "tests": {
+        "small": {
+          "chrf2": 40.75,
+          "outputs": {
+            "1871": {
+              "text": "en el clima cálido del Medio Oriente la casa no era tan importante",
+              "ms": 518.173854
+            },
+            "1880": {
+              "text": "El lápiz era un buen amigo para muchas personas cuando salió.",
+              "ms": 542.80052
+            },
+            "1957": {
+              "text": "Se refirió a los rumores como un chatro político y una estupidez",
+              "ms": 608.781875
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 42.45,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no era tan importante.",
+              "ms": 2342.550728
+            },
+            "1880": {
+              "text": "Así que el lápiz fue un buen amigo para muchas personas cuando apareció.",
+              "ms": 4150.745572
+            },
+            "1957": {
+              "text": "Se refirió a los rumores como charla política y tonterías.",
+              "ms": 3626.487551
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 42.5,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no era tan importante.",
+              "ms": 148.437
+            },
+            "1880": {
+              "text": "Por lo tanto, el lápiz fue un buen aliado para muchas personas cuando salió al mercado.",
+              "ms": 269.249
+            },
+            "1957": {
+              "text": "Él calificó esos rumores como tonterías políticas.",
+              "ms": 138.049
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 42.77,
+          "outputs": {
+            "1871": {
+              "text": "en el clima cálido del Medio Oriente, la casa no era tan importante.",
+              "ms": 208.053
+            },
+            "1880": {
+              "text": "por eso el lápiz fue un buen amigo de mucha gente cuando salió.",
+              "ms": 227.12
+            },
+            "1957": {
+              "text": "llamó a los rumores a chismes políticos y tonterías.",
+              "ms": 219.428
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 44.26,
+          "outputs": {
+            "1871": {
+              "text": "En el cálido clima del Medio Oriente, la casa no era tan importante.",
+              "ms": 672.991
+            },
+            "1880": {
+              "text": "así, el lápiz fue un buen amigo para muchas personas cuando salió al mercado.",
+              "ms": 702.328
+            },
+            "1957": {
+              "text": "Se refirió a los rumores como chismes políticos y tonterías.",
+              "ms": 638.373
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 43.06,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no era tan importante.",
+              "ms": 216.254
+            },
+            "1880": {
+              "text": "así el lápiz fue un buen amigo para muchas personas cuando salió",
+              "ms": 211.473
+            },
+            "1957": {
+              "text": "se referió a los rumores como charla política y tontería",
+              "ms": 191.935
+            }
+          }
+        },
+        "melser1": {
+          "chrf2": 44.97,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Oriente Medio no era tan importante la casa",
+              "ms": 21.2
+            },
+            "1880": {
+              "text": "Así, cuando salió el lápiz era un buen amigo para mucha gente cuando lo salió.",
+              "ms": 24.936
+            },
+            "1957": {
+              "text": "Se refirió a los rumores como charlas políticas y tonterías",
+              "ms": 18.528
+            }
+          }
+        },
+        "melser2": {
+          "chrf2": 47.6,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Oriente Medio la casa no era tan importante.",
+              "ms": 26.297
+            },
+            "1880": {
+              "text": "Así el lápiz era un buen amigo para mucha gente cuando salió.",
+              "ms": 26.385
+            },
+            "1957": {
+              "text": "Se refirió a los rumores como charlas políticas y tonterías",
+              "ms": 23.11
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "en",
+      "target": "ru",
+      "tests": {
+        "small": {
+          "chrf2": 60.1,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не был так важен",
+              "ms": 618.249843
+            },
+            "1880": {
+              "text": "Так что ручка была хорошим другом для многих людей, когда она вышла.",
+              "ms": 594.571615
+            },
+            "1957": {
+              "text": "Он назвал эти слухи политическим шутом и глупостью.",
+              "ms": 514.389375
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 76.71,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не был так важен.",
+              "ms": 3536.198749
+            },
+            "1880": {
+              "text": "Поэтому карандаш стал хорошим другом для многих людей, когда он появился на свет.",
+              "ms": 5043.949686
+            },
+            "1957": {
+              "text": "Он назвал эти слухи политической болтовнёй и глупостью.",
+              "ms": 4216.319581
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 71.68,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не имел такого большого значения.",
+              "ms": 162.15
+            },
+            "1880": {
+              "text": "Таким образом, карандаш стал хорошим помощником для многих людей, когда он появился.",
+              "ms": 226.46
+            },
+            "1957": {
+              "text": "Он назвал эти слухи политическими разговорами и абсуртом.",
+              "ms": 163.129
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 62.83,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не был так важен.",
+              "ms": 280.851
+            },
+            "1880": {
+              "text": "Таким образом, карандаш стал хорошим другом многих людей, когда вышел.",
+              "ms": 254.618
+            },
+            "1957": {
+              "text": "Он называл слухи политическими разговорами и глупостью.",
+              "ms": 301.592
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 66.17,
+          "outputs": {
+            "1871": {
+              "text": "В теплой климате Ближнего Востока дом не так важен.",
+              "ms": 678.418
+            },
+            "1880": {
+              "text": "Таким образом, когда она вышла, карандаш стал хорошим другом для многих людей.",
+              "ms": 813.485
+            },
+            "1957": {
+              "text": "Он назвал эти слухи политической шумом и бредом.",
+              "ms": 615.015
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 65.32,
+          "outputs": {
+            "1871": {
+              "text": "В тёплом климате Ближнего Востока дом не был настолько важен.",
+              "ms": 235.743
+            },
+            "1880": {
+              "text": "таким образом, карандаш был хорошим другом для многих людей, когда вышел на рынок",
+              "ms": 255.073
+            },
+            "1957": {
+              "text": "он называл слухи политическим болтовням и глупостями",
+              "ms": 210.494
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "en",
+      "target": "ar",
+      "tests": {
+        "small": {
+          "chrf2": 43.73,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط لم يكن المنزل مهمًا جدًا",
+              "ms": 613.795781
+            },
+            "1880": {
+              "text": "لذلك كان القلم صديقًا جيدًا للعديد من الناس عندما خرج",
+              "ms": 673.87125
+            },
+            "1957": {
+              "text": "ويشير إلى الشائعات بأنها محادثة سياسية وغباء.",
+              "ms": 584.080989
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 37.98,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ لشرق آسيا، لم تكن البيت مهمة للغاية.",
+              "ms": 3875.447499
+            },
+            "1880": {
+              "text": "لذلك، كان القلم صديقًا جيدًا للكثير من الناس عند صنعه.",
+              "ms": 4446.292602
+            },
+            "1957": {
+              "text": "قال إن الشائعات تلك هي مجرد أقوال سياسية وهراء.",
+              "ms": 4020.011821
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 54.59,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط، لم يكن المنزل ذا أهمية كبيرة.",
+              "ms": 163.542
+            },
+            "1880": {
+              "text": "وهكذا، كان القلم رفيقًا رائعًا للكثير من الناس عندما ظهر.",
+              "ms": 217.686
+            },
+            "1957": {
+              "text": "لقد وصف هذه الشائعات بأنها مجرد ثرثرة سياسية وسخافة.",
+              "ms": 203.279
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 55.72,
+          "outputs": {
+            "1871": {
+              "text": "في المناطق المدارية الدافئة في الشرق الأوسط، لم يكن المنزل يكتسب أهمية كبيرة.",
+              "ms": 383.956
+            },
+            "1880": {
+              "text": "لذا كان القلم الرصاصي صديقاً جيداً للكثير من الناس عندما صدر.",
+              "ms": 337.685
+            },
+            "1957": {
+              "text": "وصف الشائعات بأنها مجرد حديث سياسي ومجرد سخرية.",
+              "ms": 277.121
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 49.07,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط، لم يكن المنزل ذا أهمية كبيرة.",
+              "ms": 1658.283
+            },
+            "1880": {
+              "text": "ومن ثم، أصبحت القلم صديقًا جيدًا للكثير من الناس عندما صدرت.",
+              "ms": 2578.181
+            },
+            "1957": {
+              "text": "وأشار إلى الشائعات بأنها حديث سياسي وغريب.",
+              "ms": 1293.327
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "tests": {
+        "small": {
+          "chrf2": 30.78,
+          "outputs": {
+            "1871": {
+              "text": "在中东的温暖气候中,房子并不重要。",
+              "ms": 477.169375
+            },
+            "1880": {
+              "text": "因此,铅笔是许多人的好朋友,当它出发时",
+              "ms": 552.658958
+            },
+            "1957": {
+              "text": "他把谣言称为政治聊天和愚蠢。",
+              "ms": 466.561302
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 29.6,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候下，房子并不那么重要。",
+              "ms": 2656.988593
+            },
+            "1880": {
+              "text": "因此，铅笔在问世后成为许多人的好伙伴",
+              "ms": 3183.889582
+            },
+            "1957": {
+              "text": "他把那些传闻视为政治闲言碎语和愚蠢之言",
+              "ms": 3240.039374
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 25.11,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候中,房子并没有那么重要。",
+              "ms": 127.743
+            },
+            "1880": {
+              "text": "因此,当这支铅笔问世时,它对很多人来说都是很好的帮手。",
+              "ms": 203.349
+            },
+            "1957": {
+              "text": "他将这些传闻称为政治炒作与无稽之谈。",
+              "ms": 155.522
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 31.72,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候下，房子并不那么重要。",
+              "ms": 174.685
+            },
+            "1880": {
+              "text": "因此，这支铅笔在问世时，成了许多人的好朋友。",
+              "ms": 214.4
+            },
+            "1957": {
+              "text": "他将这些传闻称为政治闲谈和胡闹。",
+              "ms": 186.392
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 28.02,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候下，房子并不那么重要。",
+              "ms": 527.544
+            },
+            "1880": {
+              "text": "因此，铅笔在问世后成了许多人很好的伙伴。",
+              "ms": 2356.642
+            },
+            "1957": {
+              "text": "他將這些謠言視為政治上的空談與愚蠢之舉。",
+              "ms": 699.617
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 31.0,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候中，房屋并没有那么重要。",
+              "ms": 145.255
+            },
+            "1880": {
+              "text": "因此，它问世后成了许多人的好朋友。",
+              "ms": 148.189
+            },
+            "1957": {
+              "text": "他把那些传闻称作政治闲聊和愚蠢。",
+              "ms": 142.578
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "es",
+      "target": "en",
+      "tests": {
+        "small": {
+          "chrf2": 48.42,
+          "outputs": {
+            "1871": {
+              "text": "in the middle of the warm weather in the Middle East, the house was not more important",
+              "ms": 628.325937
+            },
+            "1880": {
+              "text": "When the pencil was invented, he made many friends.",
+              "ms": 454.127292
+            },
+            "1957": {
+              "text": "He called rumors as “political speech and drunkeness”.",
+              "ms": 576.283385
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 54.82,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, the house was not of great importance.",
+              "ms": 3494.828801
+            },
+            "1880": {
+              "text": "Because of this, when the pencil was invented, it gained many friends",
+              "ms": 3682.197707
+            },
+            "1957": {
+              "text": "Described the rumors as “political gossip and nonsense”",
+              "ms": 3522.048696
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 53.37,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, the house wasn't of much importance.",
+              "ms": 197.95
+            },
+            "1880": {
+              "text": "That's why, when the pencil was invented, I won many friends.",
+              "ms": 168.875
+            },
+            "1957": {
+              "text": "He described the rumors as \"political talk and nonsense\".",
+              "ms": 166.319
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 52.75,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, a house was not of great importance.",
+              "ms": 181.809
+            },
+            "1880": {
+              "text": "which is why when the pencil was invented, it gained many friends.",
+              "ms": 177.62
+            },
+            "1957": {
+              "text": "classified the rumors as \"political talk and nonsense\"",
+              "ms": 168.755
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 48.64,
+          "outputs": {
+            "1871": {
+              "text": "In the midst of the warm Middle Eastern climate, the house wasn’t of much importance.",
+              "ms": 686.156
+            },
+            "1880": {
+              "text": "Therefore, when the pencil was invented, it gained many friends.",
+              "ms": 1957.031
+            },
+            "1957": {
+              "text": "He labeled the rumors as “politically charged and ridiculous.”",
+              "ms": 523.07
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 58.1,
+          "outputs": {
+            "1871": {
+              "text": "Amid the warm climate of the Middle East, the house was not of great importance.",
+              "ms": 207.962
+            },
+            "1880": {
+              "text": "Therefore, when the pencil was invented, it gained many friends.",
+              "ms": 183.64
+            },
+            "1957": {
+              "text": "described the rumors as \"political chatter and vulgarity.\"",
+              "ms": 162.935
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "es",
+      "target": "ru",
+      "tests": {
+        "small": {
+          "chrf2": 32.19,
+          "outputs": {
+            "1871": {
+              "text": "В условиях теплого климата на Ближнем Востоке дом не был более важным.",
+              "ms": 648.107344
+            },
+            "1880": {
+              "text": "Когда мы изобрели оловку, он завоевал много друзей.",
+              "ms": 574.097499
+            },
+            "1957": {
+              "text": "Он назвал слухи «политической говорностью и пьянством».",
+              "ms": 616.12151
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 46.68,
+          "outputs": {
+            "1871": {
+              "text": "Под жарким климатом Центрального Востока дом не имел особого значения.",
+              "ms": 4102.907916
+            },
+            "1880": {
+              "text": "Поэтому, когда был изобретен карандаш, он завоевал много друзей.",
+              "ms": 5051.145675
+            },
+            "1957": {
+              "text": "Он назвал слухи «политическими сплетнями и глупостями».",
+              "ms": 4889.283019
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 54.3,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не имел особого значения.",
+              "ms": 266.652
+            },
+            "1880": {
+              "text": "Благодаря этому, когда была изобретена ручка, у меня появилось много друзей.",
+              "ms": 177.657
+            },
+            "1957": {
+              "text": "Он назвал эти слухи «политическими разговорами и чушью».",
+              "ms": 172.958
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 38.91,
+          "outputs": {
+            "1871": {
+              "text": "в условиях теплой погоды в Юго-Восточном регионе дом не имел особого значения.",
+              "ms": 434.975
+            },
+            "1880": {
+              "text": "поэтому, когда выдумали карандаш, у него появилось много друзей.",
+              "ms": 283.105
+            },
+            "1957": {
+              "text": "охаркал слухи как «политические рассуждения и глупости»",
+              "ms": 340.425
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 39.16,
+          "outputs": {
+            "1871": {
+              "text": "В теплой средиземноморской климате дом не имел особого значения",
+              "ms": 699.431
+            },
+            "1880": {
+              "text": "Поэтому, когда был изобретен карандаш, он завоевал множество друзей.",
+              "ms": 1522.046
+            },
+            "1957": {
+              "text": "Оценил слухи как «политическую болтовню и шалости».",
+              "ms": 734.673
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 42.69,
+          "outputs": {
+            "1871": {
+              "text": "Среди тёплого климата Среднего Востока дом не имел особой значимости.",
+              "ms": 305.655
+            },
+            "1880": {
+              "text": "Поэтому, когда карандаш был изобретён, он завоевал много друзей.",
+              "ms": 268.426
+            },
+            "1957": {
+              "text": "назвал слухи «политической шутливостью и пустыми словами»",
+              "ms": 215.674
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "es",
+      "target": "ar",
+      "tests": {
+        "small": {
+          "chrf2": 34.53,
+          "outputs": {
+            "1871": {
+              "text": "في وسط المناخ الدافئ في الشرق الأوسط ، لم يكن المنزل أكثر أهمية",
+              "ms": 587.548802
+            },
+            "1880": {
+              "text": "عندما اختراع القلم ، فاز العديد من الأصدقاء",
+              "ms": 457.627552
+            },
+            "1957": {
+              "text": "ووصفت \"الخطر السياسي والخطر\" إلى الشائعات",
+              "ms": 578.177552
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 37.25,
+          "outputs": {
+            "1871": {
+              "text": "في مناخ الحرارة في الشرق الأوسط، لم تكن المنزلة ذات أهمية كبيرة.",
+              "ms": 4215.998384
+            },
+            "1880": {
+              "text": "لذلك، عندما تم اختراع القلم، حصل على الكثير من الأصدقاء.",
+              "ms": 4553.960832
+            },
+            "1957": {
+              "text": "وصف الأخبار المتداولة بأنها “شائعات سياسية وهراء”.",
+              "ms": 4502.149894
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 42.64,
+          "outputs": {
+            "1871": {
+              "text": "في ظل المناخ الدافئ في الشرق الأوسط، لم يكن المنزل ذا أهمية كبيرة",
+              "ms": 211.885
+            },
+            "1880": {
+              "text": "وبسبب ذلك، عندما تم اختراع القلم الرصاص، حصلت على العديد من الأصدقاء",
+              "ms": 198.176
+            },
+            "1957": {
+              "text": "وصف الشائعات بأنها \"كلام سياسي وهراء\".",
+              "ms": 166.752
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 34.68,
+          "outputs": {
+            "1871": {
+              "text": "في ظل الطقس الدافئ في شرق الواقع، لم تكن المنزلة ذات أهمية كبيرة.",
+              "ms": 342.322
+            },
+            "1880": {
+              "text": "لذلك عندما اختُرعت القلمة، اكتسب الكثير من الأصدقاء.",
+              "ms": 325.485
+            },
+            "1957": {
+              "text": "وصف الشائعات بأنها «كلام سياسي وهراء»",
+              "ms": 246.345
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 34.4,
+          "outputs": {
+            "1871": {
+              "text": "في وسط المناخ الحار للشرق الأوسط، لم يكن المنزل ذا أهمية كبيرة.",
+              "ms": 1706.842
+            },
+            "1880": {
+              "text": "لذلك، حقق الطلاشيع عددًا كبيرًا من الأصدقاء.",
+              "ms": 1909.689
+            },
+            "1957": {
+              "text": "وصفت الشائعات بأنها «خطاب سياسي وغرغريات»",
+              "ms": 1362.066
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "es",
+      "target": "zh",
+      "tests": {
+        "small": {
+          "chrf2": 16.53,
+          "outputs": {
+            "1871": {
+              "text": "在中东的温暖气候中间,房子并不重要。",
+              "ms": 516.142604
+            },
+            "1880": {
+              "text": "因为当他发明了铅笔时,他赢得了许多朋友。",
+              "ms": 604.413698
+            },
+            "1957": {
+              "text": "她称“政治口语和酒”为谣言",
+              "ms": 489.655729
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 18.63,
+          "outputs": {
+            "1871": {
+              "text": "在中东的温暖气候中，这所房子并不重要。",
+              "ms": 3209.382134
+            },
+            "1880": {
+              "text": "因此，当铅笔被发明出来后，它便获得了许多朋友。",
+              "ms": 3770.862133
+            },
+            "1957": {
+              "text": "他将那些谣言称为“政治谣言和无稽之谈”",
+              "ms": 3714.736769
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 22.79,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候中,这座房子并没有什么特别的重要性。",
+              "ms": 178.807
+            },
+            "1880": {
+              "text": "正因如此,当铅笔被发明时,我赢得了许多朋友。",
+              "ms": 170.278
+            },
+            "1957": {
+              "text": "他将这些传闻称为\"政治言论与胡言乱语\"。",
+              "ms": 185.648
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 14.04,
+          "outputs": {
+            "1871": {
+              "text": "在中东地区温暖的气候下，房屋并不重要。",
+              "ms": 163.998
+            },
+            "1880": {
+              "text": "因此，当这支铅笔被发明时，它赢得了很多朋友。",
+              "ms": 236.735
+            },
+            "1957": {
+              "text": "将传闻定性为“政治胡言乱语”",
+              "ms": 174.582
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 24.9,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候中，房子并不那么重要。",
+              "ms": 492.906
+            },
+            "1880": {
+              "text": "因此，当铅笔被发明出来时，它便赢得了许多朋友。",
+              "ms": 510.417
+            },
+            "1957": {
+              "text": "他将这些谣言定性为“政治说辞与无聊的废话”。",
+              "ms": 566.46
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 22.48,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候之中，这所房子并不算很重要。",
+              "ms": 186.019
+            },
+            "1880": {
+              "text": "因此，铅笔发明时，它赢得了许多朋友。",
+              "ms": 176.126
+            },
+            "1957": {
+              "text": "将这些传闻称作“政治闲聊与流言蜚语”。",
+              "ms": 180.252
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "tests": {
+        "small": {
+          "chrf2": 62.04,
+          "outputs": {
+            "1871": {
+              "text": "in the warm climate of the Middle East, the house was not of particular importance.",
+              "ms": 656.414583
+            },
+            "1880": {
+              "text": "This is the way the pencil became a good friend for many people when it appeared.",
+              "ms": 647.029323
+            },
+            "1957": {
+              "text": "He called these rumors political bulldoziness and stupidity.",
+              "ms": 578.211458
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 62.64,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, the house didn’t have much importance.",
+              "ms": 3912.135103
+            },
+            "1880": {
+              "text": "In this way, the pencil became a good friend for many people when it appeared.",
+              "ms": 4512.341092
+            },
+            "1957": {
+              "text": "He called these rumors political chatter and nonsense.",
+              "ms": 3557.261353
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 54.93,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, a home didn't hold much importance.",
+              "ms": 232.926
+            },
+            "1880": {
+              "text": "In this way, the pencil became a good friend for many people when it was introduced.",
+              "ms": 199.427
+            },
+            "1957": {
+              "text": "He called these rumors political nonsense and nonsense.",
+              "ms": 152.504
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 58.66,
+          "outputs": {
+            "1871": {
+              "text": "in the warm climate of the Near East, a house was of little importance.",
+              "ms": 203.641
+            },
+            "1880": {
+              "text": "thus the pencil became a good friend to many people when it appeared.",
+              "ms": 182.115
+            },
+            "1957": {
+              "text": "he called these rumors political gossip and nonsense.",
+              "ms": 204.358
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 48.26,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Near East, the house had no particular significance.",
+              "ms": 605.439
+            },
+            "1880": {
+              "text": "Thus, when the pencil appeared, it became a good friend for many people.",
+              "ms": 628.429
+            },
+            "1957": {
+              "text": "He called these rumors political bullfighting and foolishness.",
+              "ms": 465.134
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 51.18,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the nearby East, the house did not matter much.",
+              "ms": 191.669
+            },
+            "1880": {
+              "text": "In this way, the pencil became a good friend of many people when it appeared",
+              "ms": 230.491
+            },
+            "1957": {
+              "text": "he called these rumors political gossip and stupidity",
+              "ms": 133.743
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ru",
+      "target": "es",
+      "tests": {
+        "small": {
+          "chrf2": 39.84,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no tenía ninguna importancia.",
+              "ms": 580.683177
+            },
+            "1880": {
+              "text": "De esta manera, el lápiz se convirtió en un buen amigo para muchas personas cuando apareció.",
+              "ms": 729.379479
+            },
+            "1957": {
+              "text": "Se llama a estos rumores una burla política y una estupidez.",
+              "ms": 570.757291
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 43.08,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Oriente Medio, la casa no tenía ninguna importancia especial.",
+              "ms": 4368.951925
+            },
+            "1880": {
+              "text": "De esta manera, el lápiz se convirtió en un buen amigo para muchas personas, cuando apareció.",
+              "ms": 5490.684216
+            },
+            "1957": {
+              "text": "Él consideró esas habladurías como tonterías políticas y estupidez.",
+              "ms": 4736.827499
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 41.72,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no tenía mucha importancia.",
+              "ms": 183.412
+            },
+            "1880": {
+              "text": "Así, el lápiz se convirtió en un buen aliado para muchas personas cuando apareció.",
+              "ms": 181.884
+            },
+            "1957": {
+              "text": "Él calificó esos rumores como tonterías políticas y tonterías.",
+              "ms": 177.19
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 45.11,
+          "outputs": {
+            "1871": {
+              "text": "en el cálido clima del Oriente Próximo, la casa no era especialmente importante.",
+              "ms": 205.352
+            },
+            "1880": {
+              "text": "de este modo, el lápiz se convirtió en un buen amigo para muchas personas cuando apareció",
+              "ms": 214.474
+            },
+            "1957": {
+              "text": "llamó a estas rumores a tontería política y estupidez.",
+              "ms": 169.118
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 38.04,
+          "outputs": {
+            "1871": {
+              "text": "En un clima cálido del Oriente Medio, la casa no tenía mucho valor.",
+              "ms": 715.108
+            },
+            "1880": {
+              "text": "Así, el lápiz se convirtió en un buen amigo para muchas personas cuando apareció.",
+              "ms": 785.484
+            },
+            "1957": {
+              "text": "Él calificó esas rumores de politica balbuzon y estupidez.",
+              "ms": 762.486
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 35.9,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del este cercano, la casa no tenía especial importancia.",
+              "ms": 220.693
+            },
+            "1880": {
+              "text": "Así, el lápiz se convirtió en un buen amigo para muchas personas cuando apareció",
+              "ms": 230.309
+            },
+            "1957": {
+              "text": "llamó a estos rumores de chismes políticos y de tontería",
+              "ms": 202.742
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ru",
+      "target": "ar",
+      "tests": {
+        "small": {
+          "chrf2": 46.58,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط ، لم يكن المنزل مهمًا خاصًا.",
+              "ms": 690.955156
+            },
+            "1880": {
+              "text": "لذلك أصبحت القلم صديقاً جيداً للعديد من الناس عندما ظهرت",
+              "ms": 711.102135
+            },
+            "1957": {
+              "text": "ووصف هذه الشائعات بأنه مجرد غباء سياسي.",
+              "ms": 537.742396
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 46.27,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأدنى، لم يكن للمنزل أهمية خاصة.",
+              "ms": 4788.575207
+            },
+            "1880": {
+              "text": "وبهذه الطريقة، أصبح القلم صديقًا جيدًا للكثير من الناس عندما ظهر.",
+              "ms": 5891.185779
+            },
+            "1957": {
+              "text": "قال إن هذه الشائعات هي مجرد كلام سياسي وهراء.",
+              "ms": 4536.06979
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 54.8,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط، لم يكن المنزل مهمًا إلى حد كبير.",
+              "ms": 201.433
+            },
+            "1880": {
+              "text": "وبالتالي، أصبح القلم الرصاص صديقًا جيدًا لكثير من الناس عندما ظهر",
+              "ms": 205.909
+            },
+            "1957": {
+              "text": "لقد وصف هذه الشائعات بأنها مجرد ثرثرة سياسية وحماقة.",
+              "ms": 202.939
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 54.35,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأدنى، لم يكن للمنزل أهمية خاصة.",
+              "ms": 315.856
+            },
+            "1880": {
+              "text": "وهكذا أصبحت القلمة صديقاً جيداً للكثير من الناس عندما ظهرت",
+              "ms": 313.845
+            },
+            "1957": {
+              "text": "وصف هذه الشائعات بأنها مجرد هراء سياسي وحماقة.",
+              "ms": 259.964
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 38.45,
+          "outputs": {
+            "1871": {
+              "text": "ففي المناخ الدافئ في شرق البلدان المثلية، لم يكن للمنزل أهمية بالغة.",
+              "ms": 1793.824
+            },
+            "1880": {
+              "text": "وبالتالي، أصبح القلم صديقًا جيدًا للكثير من الأشخاص عندما ظهر.",
+              "ms": 1871.216
+            },
+            "1957": {
+              "text": "وصفها بأنها خدعة سياسية وبكراوة.",
+              "ms": 1132.065
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "tests": {
+        "small": {
+          "chrf2": 16.4,
+          "outputs": {
+            "1871": {
+              "text": "在东方的温暖气候中,房屋并不重要。",
+              "ms": 524.743593
+            },
+            "1880": {
+              "text": "这样,铅笔成为许多人的好朋友,当它出现时",
+              "ms": 539.992291
+            },
+            "1957": {
+              "text": "他称这些谣言是政治愚蠢和愚蠢。",
+              "ms": 475.919271
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 19.86,
+          "outputs": {
+            "1871": {
+              "text": "在中东的温暖气候下，房屋并没有什么特殊意义。",
+              "ms": 3841.044321
+            },
+            "1880": {
+              "text": "因此，当铅笔出现后，它便成了许多人的好朋友。",
+              "ms": 4319.788227
+            },
+            "1957": {
+              "text": "他称这些传言为政治闲言碎语和愚蠢言论",
+              "ms": 3947.482811
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 26.18,
+          "outputs": {
+            "1871": {
+              "text": "在中东温暖的气候中,房屋并没有什么特别的重要性。",
+              "ms": 198.46
+            },
+            "1880": {
+              "text": "因此,当铅笔出现时,它已经成为了许多人的好伴侣。",
+              "ms": 180.536
+            },
+            "1957": {
+              "text": "他称这些谣言是政治上的胡言乱语,也是愚蠢之举。",
+              "ms": 191.889
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 27.26,
+          "outputs": {
+            "1871": {
+              "text": "在近东温暖的气候下，房子并不重要。",
+              "ms": 156.734
+            },
+            "1880": {
+              "text": "因此，当“圆珠”出现时，它成了许多人的好朋友。",
+              "ms": 192.312
+            },
+            "1957": {
+              "text": "他将这些传闻称为政治谈论和愚蠢。",
+              "ms": 156.652
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 19.57,
+          "outputs": {
+            "1871": {
+              "text": "在气候温暖的中东，一栋房子其实并不算什么。",
+              "ms": 545.839
+            },
+            "1880": {
+              "text": "因此，当铅笔问世时，它便成了许多人生活中的好伙伴。",
+              "ms": 573.74
+            },
+            "1957": {
+              "text": "他称这些传言为政治说辞和愚蠢至极的东西。",
+              "ms": 557.365
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 23.67,
+          "outputs": {
+            "1871": {
+              "text": "在近东温暖的气候中，房屋并无什么特别意义。",
+              "ms": 195.044
+            },
+            "1880": {
+              "text": "就这样，铅笔在问世时成了许多人的良伴。",
+              "ms": 160.16
+            },
+            "1957": {
+              "text": "他称这些传闻是政治闲聊与愚蠢。",
+              "ms": 151.513
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ar",
+      "target": "en",
+      "tests": {
+        "small": {
+          "chrf2": 51.5,
+          "outputs": {
+            "1871": {
+              "text": "In the warm Middle East climate, the house was not very important.",
+              "ms": 555.915364
+            },
+            "1880": {
+              "text": "The pen was a good friend of many people when he appeared.",
+              "ms": 510.059375
+            },
+            "1957": {
+              "text": "He said it was a political and ridiculous rumor.",
+              "ms": 451.101094
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 67.15,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, the house didn’t have much importance.",
+              "ms": 4253.946196
+            },
+            "1880": {
+              "text": "And thus, the pen was a good friend to many people when it came into existence.",
+              "ms": 4892.41953
+            },
+            "1957": {
+              "text": "He said about the rumors that they are political chatter and nonsense.",
+              "ms": 4138.462602
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 58.22,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, a home didn't hold much importance.",
+              "ms": 168.393
+            },
+            "1880": {
+              "text": "And thus, the pencil became a good friend for many people when it came into existence.",
+              "ms": 198.082
+            },
+            "1957": {
+              "text": "He said that the rumors are political nonsense and nonsense.",
+              "ms": 177.783
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 70.27,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, a house was not of great importance.",
+              "ms": 196.089
+            },
+            "1880": {
+              "text": "And so the pencil was a good friend to many people when it appeared.",
+              "ms": 196.346
+            },
+            "1957": {
+              "text": "He said of the rumors that they were political chatter and nonsense.",
+              "ms": 184.774
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 57.92,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of East Central, the house wasn’t very important.",
+              "ms": 742.144
+            },
+            "1880": {
+              "text": "And then, when it came out, the black pen was a good friend to many people.",
+              "ms": 909.417
+            },
+            "1957": {
+              "text": "And regarding the rumors, he said they were political nonsense.",
+              "ms": 682.673
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ar",
+      "target": "es",
+      "tests": {
+        "small": {
+          "chrf2": 39.74,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no era de gran importancia.",
+              "ms": 606.23427
+            },
+            "1880": {
+              "text": "El lápiz era un buen amigo de muchas personas cuando apareció.",
+              "ms": 536.868698
+            },
+            "1957": {
+              "text": "Se dice que es un rumor político y ridículo.",
+              "ms": 455.101198
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 38.6,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Oriente Medio, la casa no tenía mucha importancia.",
+              "ms": 4927.795311
+            },
+            "1880": {
+              "text": "Y así, la pluma era una buena amiga para muchas personas cuando apareció.",
+              "ms": 5089.039893
+            },
+            "1957": {
+              "text": "Dijo sobre las rumores que son solo chismes políticos y tonterías.",
+              "ms": 4641.95479
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 46.38,
+          "outputs": {
+            "1871": {
+              "text": "En el cálido clima del Medio Oriente, una casa no era de mucha importancia.",
+              "ms": 242.922
+            },
+            "1880": {
+              "text": "Por lo tanto, el lápiz fue un buen amigo para muchas personas cuando apareció",
+              "ms": 179.808
+            },
+            "1957": {
+              "text": "Él dijo que los rumores son chismes políticos y tonterías.",
+              "ms": 170.662
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 47.89,
+          "outputs": {
+            "1871": {
+              "text": "En el cálido clima de Oriente Medio, la casa no era de gran importancia.",
+              "ms": 233.174
+            },
+            "1880": {
+              "text": "Así, el lápiz de flecha fue un buen amigo para mucha gente cuando apareció.",
+              "ms": 226.812
+            },
+            "1957": {
+              "text": "Dijo que las rumores eran una charla política y una locura.",
+              "ms": 149.691
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 36.11,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del este medio, el hogar no tenía mucha importancia.",
+              "ms": 884.585
+            },
+            "1880": {
+              "text": "Y luego, el lápiz de pluma fue un buen amigo para muchas personas cuando apareció.",
+              "ms": 1002.258
+            },
+            "1957": {
+              "text": "Y dijo sobre las rumores que eran una broma política y tonta.",
+              "ms": 760.735
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ar",
+      "target": "ru",
+      "tests": {
+        "small": {
+          "chrf2": 37.1,
+          "outputs": {
+            "1871": {
+              "text": "В теплых условиях на Ближнем Востоке дом не был очень важен.",
+              "ms": 639.572708
+            },
+            "1880": {
+              "text": "И пульт был хорошим другом многих людей, когда он появился.",
+              "ms": 575.40776
+            },
+            "1957": {
+              "text": "Он сказал, что это политический и абсурдный слух.",
+              "ms": 555.115468
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 62.78,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не имел особого значения.",
+              "ms": 5233.894425
+            },
+            "1880": {
+              "text": "И поэтому перо было хорошим другом для многих людей, когда оно появилось.",
+              "ms": 5775.202602
+            },
+            "1957": {
+              "text": "Он сказал о слухах, что это политическая чепуха и глупость.",
+              "ms": 5131.152289
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 68.81,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не имел особого значения.",
+              "ms": 246.92
+            },
+            "1880": {
+              "text": "Поэтому карандаш стал хорошим другом для многих людей, когда он появился.",
+              "ms": 202.833
+            },
+            "1957": {
+              "text": "Он сказал, что слухи — это политические сплетни и абсурдность.",
+              "ms": 199.396
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 49.83,
+          "outputs": {
+            "1871": {
+              "text": "В теплом море Ближнего Востока дом не имел большого значения.",
+              "ms": 293.453
+            },
+            "1880": {
+              "text": "И потом перо с металлом оказалось хорошим другом многих людей, когда появилось",
+              "ms": 338.55
+            },
+            "1957": {
+              "text": "Он сказал, что слухи о ней являются политическими разговорами и бессмысленными.",
+              "ms": 445.326
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 56.71,
+          "outputs": {
+            "1871": {
+              "text": "В теплой климате Восточной Азии дом не имел особого значения",
+              "ms": 862.684
+            },
+            "1880": {
+              "text": "Итак, когда появился стрелковый карандаш, он был хорошим другом для многих людей.",
+              "ms": 1035.227
+            },
+            "1957": {
+              "text": "Оставив о слухах, он сказал, что они — политические и глупые трюки.",
+              "ms": 1021.294
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "ar",
+      "target": "zh",
+      "tests": {
+        "small": {
+          "chrf2": 14.0,
+          "outputs": {
+            "1871": {
+              "text": "在温暖的中东气候中,家居并不重要。",
+              "ms": 517.783333
+            },
+            "1880": {
+              "text": "然后,当它出现时,它是许多人的好朋友。",
+              "ms": 536.897239
+            },
+            "1957": {
+              "text": "他们说,这是一个政治和荒谬的谣言。",
+              "ms": 511.917083
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 21.23,
+          "outputs": {
+            "1871": {
+              "text": "在温暖的中东气候下，房屋并没有什么重要的意义。",
+              "ms": 4052.834322
+            },
+            "1880": {
+              "text": "因此，当笔出现后，它就成了许多人的好朋友。",
+              "ms": 4498.715728
+            },
+            "1957": {
+              "text": "他说关于那些谣言只是政治上的闲言碎语和愚蠢言论。",
+              "ms": 4253.644113
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 19.1,
+          "outputs": {
+            "1871": {
+              "text": "在温暖的中东气候中,房屋并没有那么重要的意义。",
+              "ms": 170.915
+            },
+            "1880": {
+              "text": "因此,当铅笔出现时,它便成了许多人的好朋友。",
+              "ms": 181.583
+            },
+            "1957": {
+              "text": "他称那些传闻纯属政治谣言,毫无意义。",
+              "ms": 162.764
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 11.57,
+          "outputs": {
+            "1871": {
+              "text": "在温和的中东气候下，家居并不重要。",
+              "ms": 159.831
+            },
+            "1880": {
+              "text": "因此，当火笔出现时，它对许多人来说是个好朋友。",
+              "ms": 200.761
+            },
+            "1957": {
+              "text": "他称传闻为政治胡言乱语，且荒诞不经。",
+              "ms": 184.088
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 11.88,
+          "outputs": {
+            "1871": {
+              "text": "在中东的炎热气候下，房子并不那么重要。",
+              "ms": 704.105
+            },
+            "1880": {
+              "text": "因此，钢笔在出现后，对很多人来说是个不错的伙伴。",
+              "ms": 738.948
+            },
+            "1957": {
+              "text": "他称那些传闻都是政治上的无聊恶作剧。",
+              "ms": 688.399
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "tests": {
+        "small": {
+          "chrf2": 50.33,
+          "outputs": {
+            "1871": {
+              "text": "The house is not so important in warm climate in the Middle East.",
+              "ms": 523.483125
+            },
+            "1880": {
+              "text": "The pencil is a good idea for many people.",
+              "ms": 407.015885
+            },
+            "1957": {
+              "text": "He called rumors political fractures and stupid behavior.",
+              "ms": 528.161926
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 57.38,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, houses are not very important.",
+              "ms": 3227.519791
+            },
+            "1880": {
+              "text": "Therefore, as soon as the pencil came out, it became a favorite among many people.",
+              "ms": 3516.894999
+            },
+            "1957": {
+              "text": "He called the rumors political chatter and foolish behavior.",
+              "ms": 2915.223905
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 50.69,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, a house isn't that important.",
+              "ms": 304.988
+            },
+            "1880": {
+              "text": "Therefore, as soon as the pencil was invented, it became a favorite among many people.",
+              "ms": 194.028
+            },
+            "1957": {
+              "text": "He called rumors political nonsense and foolish behavior.",
+              "ms": 145.796
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 50.46,
+          "outputs": {
+            "1871": {
+              "text": "A house is not very important in the warm climate of the Middle East.",
+              "ms": 169.044
+            },
+            "1880": {
+              "text": "So as soon as the pencil was invented, it became a favorite of many.",
+              "ms": 180.779
+            },
+            "1957": {
+              "text": "He called the rumors political ramblings and foolish acts.",
+              "ms": 160.715
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 54.49,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, houses aren’t that important.",
+              "ms": 590.595
+            },
+            "1880": {
+              "text": "Therefore, the pencil became a favorite for many people once it was invented.",
+              "ms": 558.489
+            },
+            "1957": {
+              "text": "He calls rumors political chatter and stupid behavior.",
+              "ms": 447.399
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 57.48,
+          "outputs": {
+            "1871": {
+              "text": "In the warm climate of the Middle East, houses are not that important.",
+              "ms": 204.714
+            },
+            "1880": {
+              "text": "Therefore, as soon as the pencil was invented, it became a favorite among many people.",
+              "ms": 234.556
+            },
+            "1957": {
+              "text": "He calls the rumors political chatter and foolish behavior.",
+              "ms": 130.681
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "zh",
+      "target": "es",
+      "tests": {
+        "small": {
+          "chrf2": 40.12,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido de Oriente Medio, la casa no es tan importante.",
+              "ms": 593.138854
+            },
+            "1880": {
+              "text": "Por eso, el lápiz se convierte en el corazón de muchos.",
+              "ms": 548.868906
+            },
+            "1957": {
+              "text": "Se llama a los rumores fracturas políticas y estúpidas.",
+              "ms": 526.097292
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 32.62,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, las casas no son tan importantes.",
+              "ms": 3902.276666
+            },
+            "1880": {
+              "text": "Por lo tanto, desde que apareció el lápiz, se convirtió en el favorito de muchas personas.",
+              "ms": 4303.2213
+            },
+            "1957": {
+              "text": "Él llama a las rumores de “chismes políticos” y comportamientos estúpidos.",
+              "ms": 4272.746665
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 36.56,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, una casa no es tan importante.",
+              "ms": 268.1
+            },
+            "1880": {
+              "text": "Por lo tanto, desde su aparición, el lápiz se convirtió en algo muy querido por muchas personas.",
+              "ms": 203.259
+            },
+            "1957": {
+              "text": "Él calificó los rumores como meros comentarios políticos y comportamientos estúpidos.",
+              "ms": 181.811
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 39.4,
+          "outputs": {
+            "1871": {
+              "text": "En el cálido clima de Oriente Medio, una casa no es tan importante.",
+              "ms": 189.354
+            },
+            "1880": {
+              "text": "Por eso, en cuanto apareció la lápiz, se convirtió en una de los favoritos de muchos.",
+              "ms": 234.551
+            },
+            "1957": {
+              "text": "Llamó a las rumores como chismes políticos y actos estúpidos.",
+              "ms": 209.131
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 30.79,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, las casas no son muy importantes.",
+              "ms": 701.061
+            },
+            "1880": {
+              "text": "Por eso, el lápiz, al ser inventado, se convirtió en el favorito de muchas personas.",
+              "ms": 816.788
+            },
+            "1957": {
+              "text": "Ella lo llama politica y estupidez.",
+              "ms": 471.969
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 34.8,
+          "outputs": {
+            "1871": {
+              "text": "En el clima cálido del Medio Oriente, la casa no es tan importante.",
+              "ms": 236.176
+            },
+            "1880": {
+              "text": "Por lo tanto, el lápiz, en cuanto llegó a la existencia, se convirtió en el favorito de muchas personas.",
+              "ms": 334.553
+            },
+            "1957": {
+              "text": "Llaman rumores discusiones políticas y conductas estúpidas.",
+              "ms": 186.911
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "tests": {
+        "small": {
+          "chrf2": 37.98,
+          "outputs": {
+            "1871": {
+              "text": "В теплых климатах на Ближнем Востоке дом не так важен",
+              "ms": 626.505833
+            },
+            "1880": {
+              "text": "Но если б шерсть была, то это стало для многих.",
+              "ms": 477.902916
+            },
+            "1957": {
+              "text": "Он назвал эти слухи политическим фракциями и глупостью.",
+              "ms": 587.636822
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 45.88,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дома не так важны.",
+              "ms": 4101.536613
+            },
+            "1880": {
+              "text": "Поэтому, как только появился карандаш, он стал любимцем многих людей.",
+              "ms": 4402.431248
+            },
+            "1957": {
+              "text": "Он называет слухи политическими бреднями и глупыми действиями.",
+              "ms": 4373.358801
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 45.81,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не так уж и важен.",
+              "ms": 277.211
+            },
+            "1880": {
+              "text": "Поэтому с самого начала карандаш стал любимцем многих людей.",
+              "ms": 170.782
+            },
+            "1957": {
+              "text": "Он называет слухи политическими высказываниями и глупыми действиями.",
+              "ms": 183.448
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 47.24,
+          "outputs": {
+            "1871": {
+              "text": "В теплом климате Ближнего Востока дом не так важен.",
+              "ms": 268.211
+            },
+            "1880": {
+              "text": "Поэтому с самого появления карандаша он стал любимцем многих людей.",
+              "ms": 303.481
+            },
+            "1957": {
+              "text": "Он называет слухи политическими мелочами и глупостями.",
+              "ms": 344.107
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 40.34,
+          "outputs": {
+            "1871": {
+              "text": "В теплой климате на Ближнем Востоке дома не так уж и важны",
+              "ms": 771.937
+            },
+            "1880": {
+              "text": "Поэтому появление карандаша стало любимым выбором для многих людей.",
+              "ms": 652.822
+            },
+            "1957": {
+              "text": "Он называет эти слухи политическими нелепицами и глупыми действиями.",
+              "ms": 785.937
+            }
+          }
+        },
+        "zhiyi": {
+          "chrf2": 47.15,
+          "outputs": {
+            "1871": {
+              "text": "В тёплом климате Ближнего Востока дом не так уж и важен.",
+              "ms": 242.414
+            },
+            "1880": {
+              "text": "Поэтому карандаш с появлением стал любимым предметом многих людей.",
+              "ms": 238.002
+            },
+            "1957": {
+              "text": "Он называет слухи политическими шутками и глупыми поступками.",
+              "ms": 204.351
+            }
+          }
+        }
+      }
+    },
+    {
+      "source": "zh",
+      "target": "ar",
+      "tests": {
+        "small": {
+          "chrf2": 34.61,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط ، المنزل ليس مهمًا جدًا.",
+              "ms": 645.033333
+            },
+            "1880": {
+              "text": "لذلك ، عندما تصبح الرصاص مفيدة للكثيرين.",
+              "ms": 491.6775
+            },
+            "1957": {
+              "text": "ووصف الشائعات بأنه كسر سياسي وأفعال غباء.",
+              "ms": 588.969166
+            }
+          }
+        },
+        "hy": {
+          "chrf2": 36.95,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط، لا تكون البيوت مهمة للغاية.",
+              "ms": 4298.39854
+            },
+            "1880": {
+              "text": "لذلك، منذ ظهور القلم الرصاص، أصبح محبوبًا لدى الكثير من الناس.",
+              "ms": 4793.5463
+            },
+            "1957": {
+              "text": "وصف الروايات الخاطئة بأنها أفكار سياسية تافهة وأفعال غبية.",
+              "ms": 4374.516874
+            }
+          }
+        },
+        "vox": {
+          "chrf2": 38.11,
+          "outputs": {
+            "1871": {
+              "text": "في المناخ الدافئ في الشرق الأوسط، لا يكون المنزل ذا أهمية كبيرة.",
+              "ms": 260.851
+            },
+            "1880": {
+              "text": "لذلك، بمجرد ظهوره، أصبح القلم الحبر المفضل لدى الكثيرين.",
+              "ms": 205.62
+            },
+            "1957": {
+              "text": "لقد وصف الشائعات بأنها مجرد تصريحات سياسية وأفعال غبية.",
+              "ms": 204.897
+            }
+          }
+        },
+        "sub": {
+          "chrf2": 34.83,
+          "outputs": {
+            "1871": {
+              "text": "في ظل المناخ الدافئ في الشرق الأوسط، لا تُعد المنازل أمراً مهماً.",
+              "ms": 331.645
+            },
+            "1880": {
+              "text": "لذلك أصبحت أقلام الرصاص المفضلة لدى الكثيرين بمجرد ظهورها.",
+              "ms": 353.055
+            },
+            "1957": {
+              "text": "وصف الشائعات بأنها تفاصيل سياسية وأفعال غبية.",
+              "ms": 257.863
+            }
+          }
+        },
+        "mini": {
+          "chrf2": 30.77,
+          "outputs": {
+            "1871": {
+              "text": "فالمناخ الدافئ في شرق أوسط المنطقة ليس كبيراً في الأهمية",
+              "ms": 1575.021
+            },
+            "1880": {
+              "text": "لذلك، أصبحت القلم شيئًا يحبه الكثير من الناس.",
+              "ms": 1369.131
+            },
+            "1957": {
+              "text": "وأطلق على الأخبار المزاحة أنها أخبار سياسية غريبة وغبية",
+              "ms": 1676.368
+            }
+          }
+        }
+      }
+    }
+  ],
+  "captions": [
+    {
+      "clip": "fleurs-en-1994",
+      "line": 0,
+      "source": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+      "android_small": "Sin necesidad de decir, si conoces un idioma romántico, será más fácil para ti aprender portugués.",
+      "windows": {
+        "vox": {
+          "translation": "Obviamente, si conoces un idioma románico, te resultará más fácil aprender portugués.",
+          "ms": 237.951
+        },
+        "mini": {
+          "translation": "No es necesario decir que, si conoces una lengua románica, será más fácil para ti aprender portugués.",
+          "ms": 982.732,
+          "decoded": 26
+        },
+        "zhiyi": {
+          "translation": "Huelga decir que, si conoces un idioma de las relaciones románticas, te resultará más fácil aprender portugués.",
+          "ms": 352.752,
+          "decoded": 30,
+          "prefill": 58
+        },
+        "sub": {
+          "translation": "Sobra decir que, si conoces un idioma romántico, te resultará más fácil aprender portugués.",
+          "ms": 333.895,
+          "decoded": 32
+        },
+        "melser1": {
+          "translation": "Ni siquiera es necesario decir, si conoces un idioma romántico, será más fácil aprender portugués.",
+          "ms": 28.676
+        },
+        "melser2": {
+          "translation": "No es necesario decir, si conoces un idioma romántico, será más fácil aprender portugués.",
+          "ms": 32.215
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1738",
+      "line": 0,
+      "source": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would.",
+      "android_small": "También atacó cualquier cosa que entró en el agua, incluso un dinosaurio gigante como T Rex.",
+      "windows": {
+        "vox": {
+          "translation": "También atacaba cualquier cosa que entraba al agua, incluso un dinosaurio gigante como el T Rex.",
+          "ms": 246.915
+        },
+        "mini": {
+          "translation": "También atacaba a todo lo que entrara en el agua, incluso a un dinosaurio gigante como el T-Rex.",
+          "ms": 983.204,
+          "decoded": 29
+        },
+        "zhiyi": {
+          "translation": "También atacó cualquier cosa que entrara en el agua, incluso a un dinosaurio gigante como el T Rex.",
+          "ms": 247.854,
+          "decoded": 28,
+          "prefill": 56
+        },
+        "sub": {
+          "translation": "También atacaba a cualquier cosa que entrara al agua, incluso a un dinosaurio gigante como el T Rex.",
+          "ms": 316.048,
+          "decoded": 31
+        },
+        "melser1": {
+          "translation": "También atacó cualquier cosa que entró al agua, incluso un dinosaurio gigante como T Rex.",
+          "ms": 32.133
+        },
+        "melser2": {
+          "translation": "También atacó cualquier cosa que entró en el agua, incluso un dinosaurio gigante como T Rex.",
+          "ms": 40.36
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1738",
+      "line": 1,
+      "source": "no match for it.",
+      "android_small": "No hay partido para ello.",
+      "windows": {
+        "vox": {
+          "translation": "No hay rival para ello.",
+          "ms": 91.262
+        },
+        "mini": {
+          "translation": "No hay coincidencia para ello.",
+          "ms": 348.046,
+          "decoded": 9
+        },
+        "zhiyi": {
+          "translation": "no tiene nada que ver con ello.",
+          "ms": 97.291,
+          "decoded": 9,
+          "prefill": 42
+        },
+        "sub": {
+          "translation": "no hay nada que pueda competir.",
+          "ms": 124.616,
+          "decoded": 10
+        },
+        "melser1": {
+          "translation": "No hay coincidencia para ello.",
+          "ms": 11.382
+        },
+        "melser2": {
+          "translation": "No hay coincidencia para ello.",
+          "ms": 12.286
+        }
+      },
+      "history_windows": {
+        "sub": {
+          "translation": "no tiene nada que enfrentarlo.",
+          "ms": 186.759,
+          "decoded": 10
+        },
+        "zhiyi": {
+          "translation": "no tiene nada que conmoverlo.",
+          "ms": 107.883,
+          "decoded": 10,
+          "prefill": 62
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1897",
+      "line": 0,
+      "source": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+      "android_small": "En el norte, la región está limitada por el Sahel y en el sur y oeste por el Océano Atlántico.",
+      "windows": {
+        "vox": {
+          "translation": "Al norte, la región está delimitada por el Sahel, y al sur y oeste, por el Océano Atlántico.",
+          "ms": 305.71
+        },
+        "mini": {
+          "translation": "Al norte, la región está delimitada por el Sahel y al sur y al oeste por el Océano Atlántico.",
+          "ms": 999.32,
+          "decoded": 30
+        },
+        "zhiyi": {
+          "translation": "En el norte, la región está limitada por el Sahel y, en el sur y el oeste, por el Océano Atlántico.",
+          "ms": 301.773,
+          "decoded": 34,
+          "prefill": 60
+        },
+        "sub": {
+          "translation": "Al norte, la región está delimitada por el Sahel y al sur y oeste por el océano Atlántico.",
+          "ms": 302.756,
+          "decoded": 29
+        },
+        "melser1": {
+          "translation": "En el norte, la región está limitada por el safeón y en el sur y occidental por el Océano Atlántico.",
+          "ms": 35.615
+        },
+        "melser2": {
+          "translation": "En el norte, la región está limitada por el safeón y en el sur y occidental por el Océano Atlántico.",
+          "ms": 43.486
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1677",
+      "line": 0,
+      "source": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+      "android_small": "Hoy en día, los únicos insectos que no pueden arrastrar sus alas son las flechas de dragón y las flechas de madura.",
+      "windows": {
+        "vox": {
+          "translation": "Hoy en día, los únicos insectos que no pueden plegar sus alas son las libélulas y las libélulas.",
+          "ms": 291.66
+        },
+        "mini": {
+          "translation": "Hoy en día, los únicos insectos que no pueden doblar sus alas son las libélulas y las mayfly.",
+          "ms": 962.457,
+          "decoded": 29
+        },
+        "zhiyi": {
+          "translation": "Hoy, los únicos insectos que no pueden recortar sus alas son las libélulas y las libélulas.",
+          "ms": 248.339,
+          "decoded": 28,
+          "prefill": 55
+        },
+        "sub": {
+          "translation": "Hoy, los únicos insectos que no pueden doblarlas las alas son las libélulas y las moscas.",
+          "ms": 319.063,
+          "decoded": 30
+        },
+        "melser1": {
+          "translation": "Hoy, los únicos insectos que no pueden doblar sus alas son libélulas y pueden ser las libebres.",
+          "ms": 36.748
+        },
+        "melser2": {
+          "translation": "Hoy día, los únicos insectos que no pueden doblar sus alas son libélulas y pueden llegar a ser libélulas.",
+          "ms": 48.862
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1747",
+      "line": 0,
+      "source": "Fellow wrestlers also paid tribute to Luna.",
+      "android_small": "Los combatientes también han dado homenaje a Luna.",
+      "windows": {
+        "vox": {
+          "translation": "Los compañeros luchadores también rindieron homenaje a Luna.",
+          "ms": 139.468
+        },
+        "mini": {
+          "translation": "Los compañeros luchadores también rindieron homenaje a Luna.",
+          "ms": 546.369,
+          "decoded": 16
+        },
+        "zhiyi": {
+          "translation": "Otros luchadores también hicieron un homenaje a Luna.",
+          "ms": 140.823,
+          "decoded": 16,
+          "prefill": 45
+        },
+        "sub": {
+          "translation": "Los compañeros luchadores también le rindieron homenaje a Luna.",
+          "ms": 235.609,
+          "decoded": 20
+        },
+        "melser1": {
+          "translation": "Los luchadores también rindieron homenaje a Luna.",
+          "ms": 17.56
+        },
+        "melser2": {
+          "translation": "Otros luchadores también rindieron homenaje a Luna.",
+          "ms": 20.956
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1958",
+      "line": 0,
+      "source": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+      "android_small": "La ciudad está en contratos fuertes con el resto de las ciudades del país porque es más de una flaira árabe que de una africana.",
+      "windows": {
+        "vox": {
+          "translation": "La ciudad está en estrecha relación con el resto de las ciudades del país, ya que tiene más características árabes que africanas.",
+          "ms": 237.572
+        },
+        "mini": {
+          "translation": "La ciudad está en marcamente contraste con el resto de las ciudades del país, porque es más de estilo árabe que de estilo africano.",
+          "ms": 1303.6,
+          "decoded": 34
+        },
+        "zhiyi": {
+          "translation": "La ciudad está en estrechos acuerdos con los demás pueblos del país porque tiene más un toque árabe que un africano.",
+          "ms": 266.853,
+          "decoded": 35,
+          "prefill": 64
+        },
+        "sub": {
+          "translation": "La ciudad está muy estrecha de contrato con las demás ciudades del país porque tiene más un aire árabe que afro.",
+          "ms": 367.94,
+          "decoded": 32
+        },
+        "melser1": {
+          "translation": "La ciudad está en dura contratada con el resto de las ciudades del país porque es más de un estilo árabe que de un africano.",
+          "ms": 39.977
+        },
+        "melser2": {
+          "translation": "La ciudad está en dura contratada con el resto de las ciudades del país porque es más de un estilo árabe que de un africano.",
+          "ms": 49.718
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1682",
+      "line": 0,
+      "source": "While no one knows for certain who wrote it, it is known that early in its life a large parchment document",
+      "android_small": "Aunque nadie sabe con certeza quién lo escribió, se sabe que a principios de su vida un gran documento de parchamento",
+      "windows": {
+        "vox": {
+          "translation": "Aunque nadie sabe con certeza quién lo escribió, se sabe que, desde sus inicios, se trataba de un documento en forma de pergamino de gran tamaño.",
+          "ms": 262.232
+        },
+        "mini": {
+          "translation": "Aunque nadie sabe con certeza quién lo escribió, se sabe que, al principio de su vida, un gran documento en pergamino",
+          "ms": 1040.955,
+          "decoded": 30
+        },
+        "zhiyi": {
+          "translation": "Aunque nadie sabe con certeza quién lo escribió, se sabe que, a principios de su vida, un documento de gran tamaño en papel pergamino",
+          "ms": 317.699,
+          "decoded": 37,
+          "prefill": 59
+        },
+        "sub": {
+          "translation": "Si bien nadie sabe con certeza quién lo escribió, se sabe que en sus inicios, un gran documento de pergamino",
+          "ms": 376.792,
+          "decoded": 35
+        },
+        "melser1": {
+          "translation": "Aunque nadie sabe de seguro quién lo escribió, se sabe que temprano en su vida un documento de gran pergamino",
+          "ms": 30.648
+        },
+        "melser2": {
+          "translation": "Si bien nadie sabe de seguro quién lo escribió, se sabe que a principios de su vida un gran documento de pergamino",
+          "ms": 43.756
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1682",
+      "line": 1,
+      "source": "It measures twenty nine free force inches by twenty four half.",
+      "android_small": "Mide veinte nueve pulgadas de fuerza libre por veinte y cuatro mitad.",
+      "windows": {
+        "vox": {
+          "translation": "Mide veintinueve pulgadas libres por veinticuatro medio.",
+          "ms": 128.349
+        },
+        "mini": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veinticuatro mitades.",
+          "ms": 742.205,
+          "decoded": 23
+        },
+        "zhiyi": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veinticuatro y media.",
+          "ms": 192.494,
+          "decoded": 23,
+          "prefill": 49
+        },
+        "sub": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veincua y cuatro de medio.",
+          "ms": 251.366,
+          "decoded": 23
+        },
+        "melser1": {
+          "translation": "Mide veintinueve pulgadas libres por veinticuatro medios.",
+          "ms": 16.884
+        },
+        "melser2": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veinte cuatro mitad.",
+          "ms": 26.493
+        }
+      },
+      "history_windows": {
+        "sub": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veincua y cuatro medias.",
+          "ms": 302.52,
+          "decoded": 22
+        },
+        "zhiyi": {
+          "translation": "Mide veintinueve pulgadas de fuerza libre por veinticuatro pulgadas y media.",
+          "ms": 231.411,
+          "decoded": 26,
+          "prefill": 70
+        }
+      }
+    },
+    {
+      "clip": "fleurs-en-1682",
+      "line": 2,
+      "source": "half inches was rolled up for storage.",
+      "android_small": "La mitad de pulgadas se volvió para almacenamiento.",
+      "windows": {
+        "vox": {
+          "translation": "Se enrolló media pulgada para guardarla.",
+          "ms": 92.429
+        },
+        "mini": {
+          "translation": "La mitad de las pulgadas se plegó para almacenamiento.",
+          "ms": 593.214,
+          "decoded": 18
+        },
+        "zhiyi": {
+          "translation": "media pulgada se dobló para almacenamiento.",
+          "ms": 123.907,
+          "decoded": 13,
+          "prefill": 45
+        },
+        "sub": {
+          "translation": "me puse a rollar media pulgada para guardarlo.",
+          "ms": 187.652,
+          "decoded": 16
+        },
+        "melser1": {
+          "translation": "Se enrolló media pulgadas para almacenar.",
+          "ms": 14.783
+        },
+        "melser2": {
+          "translation": "Se enrolló media pulgadas para almacenar.",
+          "ms": 17.813
+        }
+      },
+      "history_windows": {
+        "sub": {
+          "translation": "Meso de pulgadas se enrollaba para su almacenamiento.",
+          "ms": 225.523,
+          "decoded": 17
+        },
+        "zhiyi": {
+          "translation": "se acortaron media pulgada para su almacenamiento.",
+          "ms": 145.312,
+          "decoded": 14,
+          "prefill": 62
+        }
+      }
+    }
+  ],
+  "controlled_sub": {
+    "pairs": [
+      {
+        "previous": "My brother finished work.",
+        "spanish": "Mi hermano terminó de trabajar.",
+        "text": "He was exhausted.",
+        "without": {
+          "translation": "Estaba agotado.",
+          "ms": 111.816,
+          "decoded": 6
+        },
+        "with_history": {
+          "translation": "Estaba agotado.",
+          "ms": 154.441,
+          "decoded": 6
+        }
+      },
+      {
+        "previous": "My sister finished work.",
+        "spanish": "Mi hermana terminó de trabajar.",
+        "text": "She was exhausted.",
+        "without": {
+          "translation": "Estaba agotada.",
+          "ms": 117.398,
+          "decoded": 6
+        },
+        "with_history": {
+          "translation": "Estaba agotada.",
+          "ms": 142.556,
+          "decoded": 6
+        }
+      },
+      {
+        "previous": "I am talking about my sister.",
+        "spanish": "Estoy hablando de mi hermana.",
+        "text": "My friend is tired.",
+        "without": {
+          "translation": "Mi amigo está cansado.",
+          "ms": 111.598,
+          "decoded": 8
+        },
+        "with_history": {
+          "translation": "Mi amiga está cansada.",
+          "ms": 165.077,
+          "decoded": 9
+        }
+      },
+      {
+        "previous": "I am talking about my brother.",
+        "spanish": "Estoy hablando de mi hermano.",
+        "text": "My friend is tired.",
+        "without": {
+          "translation": "Mi amigo está cansado.",
+          "ms": 108.619,
+          "decoded": 8
+        },
+        "with_history": {
+          "translation": "Mi amigo está cansado.",
+          "ms": 185.154,
+          "decoded": 8
+        }
+      },
+      {
+        "previous": "I work at a bank.",
+        "spanish": "Trabajo en un banco.",
+        "text": "I manage the branch.",
+        "without": {
+          "translation": "Yo me encargo de la sucursal.",
+          "ms": 139.882,
+          "decoded": 10
+        },
+        "with_history": {
+          "translation": "Gestiono la sucursal.",
+          "ms": 188.729,
+          "decoded": 10
+        }
+      },
+      {
+        "previous": "We were fishing by the river.",
+        "spanish": "Estábamos pescando junto al río.",
+        "text": "I sat on the bank.",
+        "without": {
+          "translation": "Me senté sobre la orilla del mar.",
+          "ms": 149.623,
+          "decoded": 11
+        },
+        "with_history": {
+          "translation": "Me senté en la orilla.",
+          "ms": 181.191,
+          "decoded": 9
+        }
+      },
+      {
+        "previous": "The bat flew out of the cave.",
+        "spanish": "El murciélago salió volando de la cueva.",
+        "text": "The bat is black.",
+        "without": {
+          "translation": "El murciélago es negro.",
+          "ms": 127.228,
+          "decoded": 9
+        },
+        "with_history": {
+          "translation": "El murciélago es negro.",
+          "ms": 282.145,
+          "decoded": 9
+        }
+      },
+      {
+        "previous": "I bought a new baseball bat.",
+        "spanish": "Compré un bate de béisbol nuevo.",
+        "text": "The bat is black.",
+        "without": {
+          "translation": "El murciélago es negro.",
+          "ms": 117.3,
+          "decoded": 9
+        },
+        "with_history": {
+          "translation": "El bate es negro.",
+          "ms": 169.362,
+          "decoded": 7
+        }
+      },
+      {
+        "previous": "The doctor is a woman.",
+        "spanish": "La doctora es una mujer.",
+        "text": "The doctor is here.",
+        "without": {
+          "translation": "El médico está aquí.",
+          "ms": 147.34,
+          "decoded": 10
+        },
+        "with_history": {
+          "translation": "La doctora está aquí.",
+          "ms": 181.16,
+          "decoded": 8
+        }
+      },
+      {
+        "previous": "The doctor is a man.",
+        "spanish": "El doctor es un hombre.",
+        "text": "The doctor is here.",
+        "without": {
+          "translation": "El médico está aquí.",
+          "ms": 110.261,
+          "decoded": 10
+        },
+        "with_history": {
+          "translation": "El doctor está aquí.",
+          "ms": 153.626,
+          "decoded": 7
+        }
+      }
+    ],
+    "joined": [
+      {
+        "text": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would. no match for it.",
+        "translation": "También atacó a cualquier cosa que entrara al agua, incluso a un dinosaurio gigante como el T Rex. No le pudo dar la vuelta.",
+        "ms": 439.223,
+        "decoded": 39
+      },
+      {
+        "text": "It also attacked anything that entered the water, even a giant dinosaur such as T Rex would be no match for it.",
+        "translation": "También atacaba a cualquier cosa que entrara al agua; incluso un dinosaurio gigante como el T Rex no sería capaz de hacerle frente.",
+        "ms": 423.238,
+        "decoded": 39
+      },
+      {
+        "text": "Even a giant dinosaur such as T. rex would be no match for it.",
+        "translation": "Incluso un dinosaurio gigante como el T. rex no sería capaz de hacerle frente.",
+        "ms": 271.485,
+        "decoded": 23
+      }
+    ]
+  },
+  "controlled_zhiyi": [
+    {
+      "phrase": "bank.",
+      "context": "We were fishing by the river",
+      "standalone": {
+        "translation": "banco.",
+        "ms": 57.177,
+        "decoded": 4,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "orilla.",
+        "ms": 77.554,
+        "decoded": 4,
+        "prefill": 48
+      }
+    },
+    {
+      "phrase": "bank.",
+      "context": "I deposited cash at the",
+      "standalone": {
+        "translation": "banco.",
+        "ms": 60.897,
+        "decoded": 4,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "banco.",
+        "ms": 69.565,
+        "decoded": 4,
+        "prefill": 47
+      }
+    },
+    {
+      "phrase": "bat.",
+      "context": "At dusk a winged animal flew into the attic. It was a",
+      "standalone": {
+        "translation": "bat.",
+        "ms": 46.324,
+        "decoded": 3,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "tortuga.",
+        "ms": 99.776,
+        "decoded": 5,
+        "prefill": 56
+      }
+    },
+    {
+      "phrase": "bat.",
+      "context": "He stepped up to home plate and swung his",
+      "standalone": {
+        "translation": "bat.",
+        "ms": 49.696,
+        "decoded": 3,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "bate.",
+        "ms": 89.195,
+        "decoded": 4,
+        "prefill": 51
+      }
+    },
+    {
+      "phrase": "light.",
+      "context": "Her suitcase was surprisingly",
+      "standalone": {
+        "translation": "ligero.",
+        "ms": 68.053,
+        "decoded": 4,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "ligera.",
+        "ms": 67.657,
+        "decoded": 4,
+        "prefill": 46
+      }
+    },
+    {
+      "phrase": "light.",
+      "context": "The room was dark. He switched on the",
+      "standalone": {
+        "translation": "ligero.",
+        "ms": 54.075,
+        "decoded": 4,
+        "prefill": 39
+      },
+      "result": {
+        "translation": "la luz.",
+        "ms": 76.512,
+        "decoded": 4,
+        "prefill": 51
+      }
+    },
+    {
+      "phrase": "I saw her.",
+      "context": "I was looking for my sister.",
+      "standalone": {
+        "translation": "La vi.",
+        "ms": 57.096,
+        "decoded": 4,
+        "prefill": 41
+      },
+      "result": {
+        "translation": "La vi.",
+        "ms": 93.234,
+        "decoded": 4,
+        "prefill": 50
+      }
+    },
+    {
+      "phrase": "I saw her.",
+      "context": "I was looking for my sister. Yesterday",
+      "standalone": {
+        "translation": "La vi.",
+        "ms": 55.097,
+        "decoded": 4,
+        "prefill": 41
+      },
+      "result": {
+        "translation": "La vi.",
+        "ms": 78.148,
+        "decoded": 4,
+        "prefill": 52
+      }
+    }
+  ]
+}
