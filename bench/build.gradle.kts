@@ -15,8 +15,8 @@ android {
         applicationId = "com.sal7one.hearth.bench"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") } }
     }
@@ -36,8 +36,7 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true // Same extraction as Hearth, so libraries load by name.
         // The app's ONNX engines share libhearth_qwen and use the bundled ONNX Runtime.
-        jniLibs.keepDebugSymbols += setOf("**/libhearth_*.so", "**/libtransiber_translation*.so", "**/libonnxruntime.so", "**/libvosk.so")
-        jniLibs.excludes += "**/libtransiber_ct2.so"
+        jniLibs.keepDebugSymbols += setOf("**/libhearth_*.so", "**/libtransiber_translation*.so", "**/libtransiber_ct2.so", "**/libonnxruntime.so", "**/libvosk.so")
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }

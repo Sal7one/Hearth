@@ -62,7 +62,7 @@ def selected_files(catalog, ids):
         if not re.fullmatch(r"[a-zA-Z0-9_.-]+", model) or not catalog.get(model):
             raise SystemExit(f"Unknown model {model}. Choose one of: {', '.join(catalog)}")
         for name, digest in catalog[model].items():
-            if (not re.fullmatch(r"\w[\w.-]*\.(?:gguf|bin|tar\.bz2|zip|tstt|tzf\.gz|onnx\.gz)", name, re.ASCII)
+            if (not re.fullmatch(r"\w[\w.-]*\.(?:gguf|bin|tar\.bz2|zip|tstt|tzf\.gz|onnx\.gz|json|model|onnx|spm)", name, re.ASCII)
                     or not re.fullmatch("[0-9a-f]{64}", digest)):
                 raise SystemExit(f"Invalid model entry for {model}")
             if name in needed and needed[name] != digest:

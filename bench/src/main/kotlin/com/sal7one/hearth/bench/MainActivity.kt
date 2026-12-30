@@ -184,7 +184,7 @@ private fun BenchApp(state: UiState, model: BenchViewModel) {
             Fact("Dot product", support(Variant.DOTPROD))
             Fact("Matrix multiply", support(Variant.I8MM))
             Fact("Models on device", "${state.present.size} of ${Models.all.size}")
-            Body("Bench uses bundled English clips and English-to-Arabic sentences. All measurements run on this device.")
+            Body("Bench uses bundled English speech clips and English/Arabic translation sentences. All measurements run on this device.")
             if (Device.emulator) Body("Emulated times do not reflect phone performance.")
         }
         Overlay.GUIDE -> Sheet("Choose a test", { overlay = null }) {

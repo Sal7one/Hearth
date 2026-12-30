@@ -13,16 +13,18 @@ def setting(model, seconds, **changes):
 
 class SpeechChartTests(unittest.TestCase):
     def test_all_speech_exports_have_unique_chart_names_and_matching_baselines(self):
-        self.assertEqual(25, len(chart.BASELINES))
+        self.assertEqual(31, len(chart.BASELINES))
         self.assertEqual("baseline-t8", chart.BASELINES["whisper-small-q5_1"])
         for key in ("tstt-parakeet-110m", "tstt-conformer-small", "tstt-cohere-nano-q8",
-                    "tinyasr-en-es-it-pt", "tinyasr-en-ru-uk", "parakeet-tdt-ctc-110m",
-                    "parakeet-unified-en-0.6b", "cohere-transcribe-2.0-nano-q8"):
+                    "tinyasr-en-es-it-pt", "tinyasr-en-ru-uk", "tinyasr-en-fa", "tinyasr-en-km", "tinyasr-uz",
+                    "parakeet-tdt-ctc-110m", "parakeet-unified-en-0.6b",
+                    "cohere-transcribe-2.0-nano-q8", "cohere-transcribe-2.0",
+                    "cohere-nano-nemotron-3-speakers", "moonshine-base-en-v2"):
             self.assertEqual("baseline-t4", chart.BASELINES[key])
         rows = chart.select([setting(model, 7) for model in chart.BASELINES])
         labels = {node.text for node in ET.fromstring(chart.chart(rows)).findall("{*}text")}
         expected = {**chart.NAMES, "cohere-transcribe-2.0-nano": "Cohere Nano Q4 GGUF"}
-        self.assertEqual(25, len(set(expected.values()) & labels))
+        self.assertEqual(31, len(set(expected.values()) & labels))
 
     def test_matches_report_choice_and_shows_both_unstable_errors(self):
         model = "cohere-transcribe-2.0-nano"

@@ -77,6 +77,23 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 bench.selected_files({"model": {name: "a" * 64}}, ["all"])
 
+    def test_ct2_and_marian_component_files_and_shared_diarization_weights_validate(self):
+        ct2_files = {
+            "ct2-melser-v67-en-es-model.bin": "1" * 64,
+            "ct2-melser-v67-en-es-config.json": "2" * 64,
+            "ct2-melser-v67-en-es-shared_vocabulary.json": "3" * 64,
+            "ct2-melser-v67-en-es-src.spm.model": "4" * 64,
+            "ct2-melser-v67-en-es-tgt.spm.model": "5" * 64,
+        }
+        marian_files = {
+            "source.spm": "6" * 64,
+            "tokenizer.json": "7" * 64,
+            "encoder_model_quantized.onnx": "8" * 64,
+            "decoder_model_merged_quantized.onnx": "9" * 64,
+        }
+        catalog = {"ct2-melser-v67-en-es": ct2_files, "marian-en-ar": marian_files}
+        self.assertEqual({**ct2_files, **marian_files}, bench.selected_files(catalog, ["all"]))
+
     def test_rejects_bad_hash_before_copy(self):
         self.tiny.write_bytes(b"fake")
         with self.assertRaisesRegex(SystemExit, "Checksum"):

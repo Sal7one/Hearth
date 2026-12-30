@@ -86,7 +86,7 @@ class InsightsTest {
     }
 
     @Test fun translationsUseShippedAsTheBaselineAndRequireUnchangedText() {
-        val translator = Models.all.first { it.kind == Kind.TRANSLATION }
+        val translator = Models.all.first { it.translation != null }
         val shipped = Run(Config(Variant.SHIPPED, translator.threads), listOf(List(4) { 200.0 }), List(4) { "نص" })
         val altered = Run(Config(Variant.BASELINE, translator.threads), listOf(List(4) { 100.0 }), List(4) { "نص جديد" })
         val saved = listOf(altered, shipped, shipped, altered)
@@ -96,5 +96,21 @@ class InsightsTest {
         assertEquals(shipped.config, result.recommended!!.config)
         assertTrue(result.rows.all { it.wordErrors == null })
         assertNull(insightFor(translator, listOf(altered, altered), refs).baseline)
+
+        // Single-config CT2 (Melser v67 EN->ES) reports a baseline time with no false speedup.
+        val melser = Models.all.single { it.id == "ct2-melser-v67-en-es" }
+        val melserRun = Run(Config(Variant.SHIPPED, 2), listOf(List(4) { 40.0 }), List(4) { "Hola" }, identity = melser.identity)
+        val melserInsight = insightFor(melser, listOf(melserRun, melserRun), refs)
+        assertEquals(160.0, melserInsight.baseline!!.totalMs!!, 1e-9)
+        assertNull(melserInsight.recommended)
+        assertEquals(0, melserInsight.failureCount)
+
+        // Marian ONNX compares thread counts against SHIPPED-t4 and requires identical text.
+        val marian = Models.all.single { it.id == "marian-en-es" }
+        val t4 = Run(Config(Variant.SHIPPED, 4), listOf(List(4) { 100.0 }), List(4) { "Hola" }, identity = marian.identity)
+        val t2 = Run(Config(Variant.SHIPPED, 2), listOf(List(4) { 50.0 }), List(4) { "Hola" }, identity = marian.identity)
+        val marianInsight = insightFor(marian, listOf(t4, t2, t2, t4), refs)
+        assertEquals(2.0, marianInsight.recommended!!.speedUp!!, 1e-9)
+        assertEquals(Config(Variant.SHIPPED, 2), marianInsight.recommended!!.config)
     }
 }

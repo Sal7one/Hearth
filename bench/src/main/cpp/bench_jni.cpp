@@ -109,7 +109,10 @@ J::Object speech(const J& job, const std::vector<std::string>& items) {
         session.reset();
         return transcript;
     });
-    result.emplace_back("info", session.executionInfo());
+    std::string info = session.executionInfo();
+    const std::string library = text(job, "library");
+    if (library.size() >= 11 && library.compare(library.size() - 11, 11, "_i8mm_q8.so") == 0) info += " · ARM I8MM packed Q8";
+    result.emplace_back("info", info);
     result.emplace_back("loadMs", load);
     return result;
 }

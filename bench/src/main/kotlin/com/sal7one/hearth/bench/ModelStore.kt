@@ -14,11 +14,14 @@ import kotlin.coroutines.coroutineContext
 /** Model files in the app's external folder, so a computer can also copy them in over USB. */
 class ModelStore(private val folder: File, privateRoot: File) {
     private val expanded = BenchArchives(privateRoot)
-    fun paths(model: BenchModel): Map<String, File> = if (model.archive != null) expanded.paths(model)
+    fun paths(model: BenchModel): Map<String, File> = if (model.archive != null || model.stagedDirectory) expanded.paths(model)
         else model.files.associate { it.role to file(it) }
     suspend fun prepare(model: BenchModel) {
         model.files.forEach { verify(it) }
-        model.archive?.let { expanded.prepare(model, file(it)) }
+        when {
+            model.archive != null -> expanded.prepare(model, file(checkNotNull(model.archive)))
+            model.stagedDirectory -> expanded.prepareFiles(model, model.files.associateWith(::file))
+        }
     }
     fun file(part: ModelFile) = File(folder, part.name)
     private fun verified(part: ModelFile) = File(folder, "${part.name}.sha256")

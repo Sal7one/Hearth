@@ -29,9 +29,11 @@ import java.nio.ByteOrder
 class Material(context: Context) {
     val clips: List<String>
     val sentences: List<String>
+    private val sentencesBySource: Map<String, List<String>>
     val audioSeconds: Double
     init {
-        val english = english(context)
+        val all = cases(context)
+        val english = all.filter { it.getString("source") == "en" }
         val spoken = spoken(english)
         var samples = 0
         clips = spoken.map { case ->
@@ -42,13 +44,20 @@ class Material(context: Context) {
         }
         audioSeconds = samples / 16000.0
         sentences = english.filter { it.optString("target") == "ar" }.map { it.getString("text") }.take(4)
+        val arabic = all.filter { it.getString("source") == "ar" && it.optString("target") == "en" }
+            .map { it.getString("text") }.take(4)
+        sentencesBySource = mapOf("en" to sentences, "ar" to arabic)
     }
 
+    fun sentencesFor(source: String): List<String> =
+        sentencesBySource[source] ?: error("No bundled translation sentences for source language $source")
+
     companion object {
-        private fun english(context: Context): List<JSONObject> {
+        private fun cases(context: Context): List<JSONObject> {
             val cases = JSONObject(context.assets.open("benchmark-suite.json").bufferedReader().readText()).getJSONArray("cases")
-            return List(cases.length()) { cases.getJSONObject(it) }.filter { it.getString("source") == "en" }
+            return List(cases.length()) { cases.getJSONObject(it) }
         }
+        private fun english(context: Context) = cases(context).filter { it.getString("source") == "en" }
         private fun spoken(cases: List<JSONObject>) = cases.filter { it.has("audio") && !it.isNull("audio") }
         /** The publisher's transcripts, in the order of [clips]. */
         fun references(context: Context) = spoken(english(context)).map { it.getString("reference") }
@@ -94,12 +103,22 @@ class Runner(private val context: Context, private val store: ModelStore, privat
                 .put("library", if (suffix.isEmpty()) "" else model.library + suffix + ".so")
                 // The matrix build reuses the dot-product plugin source, and so its entry point.
                 .put("symbol", if (variant.gpu) "hearth_whisper_vulkan_api_v1" else "hearth_whisper_dotprod_api_v1")
-            Kind.TRANSLATION -> if (variant == Variant.SHIPPED || variant.gpu) job.put("kind", "shipped").put("library", model.library + suffix + ".so")
-                .put("symbol", when (variant) { Variant.VULKAN -> "LocalTranslationVulkanNative"; Variant.OPENCL -> "LocalTranslationOpenClNative"; else -> "LocalTranslationNative" })
-                else job.put("kind", "translation").put("library", "libhearth_bench_translation_${variant.id}.so")
+            Kind.TRANSLATION -> when {
+                model.ct2 != null -> job.put("kind", "ct2").put("modelId", model.ct2.id)
+                    .put("source", model.language).put("target", checkNotNull(model.targetLanguage))
+                model.marian -> job.put("kind", "marian").put("treeSha256", checkNotNull(model.treeSha256))
+                    .put("source", model.language).put("target", checkNotNull(model.targetLanguage))
+                variant == Variant.SHIPPED || variant.gpu -> job.put("kind", "shipped").put("library", model.library + suffix + ".so")
+                    .put("symbol", when (variant) { Variant.VULKAN -> "LocalTranslationVulkanNative"; Variant.OPENCL -> "LocalTranslationOpenClNative"; else -> "LocalTranslationNative" })
+                else -> job.put("kind", "translation").put("library", "libhearth_bench_translation_${variant.id}.so")
+            }
         }
         val spec = model.translation
-        val items = if (spec == null) material.clips else material.sentences.map { spec.prompt(it, "en", "ar") }
+        val items = when {
+            spec != null -> material.sentencesFor(model.language).map { spec.prompt(it, model.language, checkNotNull(model.targetLanguage)) }
+            model.kind == Kind.TRANSLATION -> material.sentencesFor(model.language)
+            else -> material.clips
+        }
         return job.put("promptMode", spec?.promptMode ?: 0).put("items", JSONArray(items))
     }
 

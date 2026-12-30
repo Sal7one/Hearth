@@ -95,6 +95,15 @@ class SpeechReportTests(unittest.TestCase):
         self.assertEqual([True, False, False], [row.recommended for row in rows])
         self.assertFalse(rows[2].stable)
 
+    def test_shipped_i8mm_q8_variant_is_accepted_and_recommended(self):
+        base = run(threads=4, ms=120)
+        packed = run("i8mm_q8", threads=4, ms=60)
+        results = report.comparison([export([base, packed, packed, base], "cohere-transcribe-2.0-nano-q8")], REFS)
+        rows = results["cohere-transcribe-2.0-nano-q8"]
+        self.assertEqual("i8mm_q8-t4", rows[1].config)
+        self.assertAlmostEqual(2.0, rows[1].speedup)
+        self.assertTrue(rows[1].recommended)
+
     def test_published_outputs_have_no_device_details_text_or_raw_errors(self):
         data = export([run()] * 2 + [run("i8mm", 4, 50)] * 2 + [run("vulkan", error="crash /private/key")])
         data["models"]["=private"] = [run()]

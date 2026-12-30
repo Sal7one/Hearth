@@ -23,6 +23,8 @@ SPEECH_MODELS = {
     "nemotron-3.5-asr-0.6b": ("Nemotron 3.5 ASR", "baseline"),
     "transcribepsy-250m-eu-sub-q8": ("TranscribePsy 250M", "baseline-t4"),
     "cohere-transcribe-2.0-nano": ("Cohere Transcribe 2 Nano", "baseline-t4"),
+    "cohere-transcribe-2.0": ("Cohere Transcribe 2 · 2B", "baseline-t4"),
+    "cohere-nano-nemotron-3-speakers": ("Cohere Nano + Nemotron 3", "baseline-t4"),
     "fun-asr-mlt-nano-2512": ("Fun-ASR MLT Nano", "baseline-t4"),
     "voxtral-mini-4b-realtime-2602": ("Voxtral Mini Realtime", "baseline-t4"),
     "owsm-v4-base-102m": ("OWSM v4 Base", "baseline-t4"),
@@ -31,6 +33,7 @@ SPEECH_MODELS = {
     "phonon-2": ("Phonon 2", "baseline-t4"),
     "phonon-2.5": ("Phonon 2.5", "baseline-t4"),
     "moonshine-tiny-en-v2": ("Moonshine Tiny EN", "baseline-t4"),
+    "moonshine-base-en-v2": ("Moonshine Base EN", "baseline-t4"),
     "omnilingual-ctc-300m-v2-int8": ("Omnilingual CTC 300M", "baseline-t4"),
     "qwen3-asr-0.6b": ("Qwen3-ASR 0.6B", "baseline-t4"),
     "vosk-small-en-us-0.15": ("Vosk Small EN", "baseline"),
@@ -40,12 +43,15 @@ SPEECH_MODELS = {
     "cohere-transcribe-2.0-nano-q8": ("Cohere Nano Q8 GGUF", "baseline-t4"),
     "tinyasr-en-es-it-pt": ("TinyASR EN/ES/IT/PT", "baseline-t4"),
     "tinyasr-en-ru-uk": ("TinyASR EN/RU/UK", "baseline-t4"),
+    "tinyasr-en-fa": ("TinyASR EN/FA", "baseline-t4"),
+    "tinyasr-en-km": ("TinyASR EN/KM", "baseline-t4"),
+    "tinyasr-uz": ("TinyASR EN/UZ", "baseline-t4"),
     "tstt-parakeet-110m": ("tstt · Parakeet 110M", "baseline-t4"),
     "tstt-conformer-small": ("tstt · Conformer Small", "baseline-t4"),
     "tstt-cohere-nano-q8": ("tstt · Cohere Nano Q8", "baseline-t4"),
 }
 BASELINES = {model: config for model, (_, config) in SPEECH_MODELS.items()}
-VARIANTS = {"baseline", "dotprod", "dotprod_repack", "i8mm", "i8mm_repack", "vulkan", "opencl"}
+VARIANTS = {"baseline", "dotprod", "dotprod_repack", "i8mm", "i8mm_repack", "i8mm_q8", "vulkan", "opencl"}
 
 
 def same_export(runs):

@@ -22,8 +22,12 @@ class RunService : Service() {
             val answer = Bundle()
             try {
                 val job = JSONObject(request.toString(Charsets.UTF_8))
-                val result = if (job.getString("kind") == "vosk") BenchVosk.run(applicationContext, job)
-                    else NativeBench.run(request)
+                val result = when (job.getString("kind")) {
+                    "vosk" -> BenchVosk.run(applicationContext, job)
+                    "ct2" -> BenchCt2.run(job)
+                    "marian" -> BenchMarian.run(applicationContext, job)
+                    else -> NativeBench.run(request)
+                }
                 answer.putByteArray(RESULT, result)
             } catch (e: Throwable) { answer.putString(FAILURE, e.toString()) }
             reply.send(Message.obtain().apply { data = answer })

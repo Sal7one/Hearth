@@ -43,6 +43,13 @@ internal data class Score(val model: BenchModel, val insight: Insight, val mode:
 
 internal fun Config.describe() = title() + (threads?.takeUnless { variant.gpu }?.let { " · $it threads" } ?: "")
 
+private fun languageName(code: String) = when (code) {
+    "en" -> "English"
+    "ar" -> "Arabic"
+    "es" -> "Spanish"
+    else -> code
+}
+
 private fun quality(candidate: Row, standard: Row?): String {
     val words = candidate.wordErrors?.let { error ->
         if (standard?.wordErrors == null || standard.wordErrors == error) "${percent(error)} word error rate"
@@ -184,7 +191,7 @@ internal fun Details(score: Score, runs: List<Run>, back: () -> Unit) {
             item {
                 Body(if (score.model.speech)
                     "Word error rate counts missed, extra and substituted words against the reference. Lower is better. Exact matches also count punctuation and case."
-                    else "Each setting translates four English sentences into Arabic. Text agreement with the standard build does not measure translation accuracy.",
+                    else "Each setting translates four bundled ${languageName(score.model.language)} sentences into ${languageName(score.model.targetLanguage ?: "ar")}. Text agreement with the standard build does not measure translation accuracy.",
                     Modifier.padding(top = 6.dp))
             }
         }

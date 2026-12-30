@@ -21,21 +21,28 @@ class BenchSessionTest {
             assertEquals(full, model.planFor(RunMode.FULL, cpu, 8))
             assertEquals(full.filterNot { it.variant.gpu }, model.planFor(RunMode.CPU, cpu, 8))
             val quick = when {
+                model.ct2 != null -> listOf(Config(Variant.SHIPPED, 2))
+                model.marian -> listOf(Config(Variant.SHIPPED, 4), Config(Variant.SHIPPED, 2))
+                model.hasShippedI8mmQ8 -> listOf(full.first(), Config(Variant.I8MM_Q8, model.threads))
                 model.cpuThreadsOnly -> listOf(base, Config(Variant.BASELINE, 2))
                 model.archive != null -> full.take(2)
                 else -> listOf(full.first(), Config(Variant.DOTPROD, model.threads))
             }
-            assertEquals(quick, model.planFor(RunMode.QUICK, cpu, 8))
+            assertEquals(model.id, quick, model.planFor(RunMode.QUICK, cpu, 8))
         }
     }
 
     @Test fun quickUsesOnlyAvailableCpuSettingsOnOlderPhones() {
         val whisper = Models.all.first { it.kind == Kind.WHISPER }
         val fixed = Models.all.first { it.threads == null }
-        val translation = Models.all.first { it.kind == Kind.TRANSLATION }
+        val ggufTranslation = Models.all.first { it.translation != null }
+        val ct2Translation = Models.all.first { it.ct2 != null }
+        val marianTranslation = Models.all.first { it.marian }
         assertEquals(listOf(Config(Variant.BASELINE, whisper.threads), base), whisper.planFor(RunMode.QUICK, emptySet(), 4))
         assertEquals(listOf(Config(Variant.BASELINE, null)), fixed.planFor(RunMode.QUICK, emptySet(), 4))
-        assertEquals(listOf(Variant.SHIPPED, Variant.BASELINE), translation.planFor(RunMode.QUICK, emptySet(), 4).map { it.variant })
+        assertEquals(listOf(Variant.SHIPPED, Variant.BASELINE), ggufTranslation.planFor(RunMode.QUICK, emptySet(), 4).map { it.variant })
+        assertEquals(listOf(Config(Variant.SHIPPED, 2)), ct2Translation.planFor(RunMode.QUICK, emptySet(), 4))
+        assertEquals(listOf(Config(Variant.SHIPPED, 4), Config(Variant.SHIPPED, 2)), marianTranslation.planFor(RunMode.QUICK, emptySet(), 4))
     }
 
     @Test fun replacingALegacyResultKeepsOtherModelsWithoutInventingDates() {

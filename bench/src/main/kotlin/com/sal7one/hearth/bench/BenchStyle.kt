@@ -75,6 +75,7 @@ internal fun Config.title() = when (variant) {
     Variant.DOTPROD_REPACK -> "Dot product · repacked"
     Variant.I8MM -> "Matrix multiply"
     Variant.I8MM_REPACK -> "Matrix multiply · repacked"
+    Variant.I8MM_Q8 -> "Hearth I8MM Q8"
     Variant.OPENCL -> "OpenCL GPU"
     Variant.VULKAN -> "Vulkan GPU"
 }

@@ -46,26 +46,29 @@ describes how to test other runtimes on the same phone and measure live subtitle
 
 | Mode | What runs |
 | --- | --- |
-| Quick | Standard and one CPU alternative when available. tstt, Parakeet, TinyASR and ONNX engines compare four threads with two. Vosk has one configuration. |
-| CPU | All CPU builds and thread counts in the Bench plan for the engine. |
+| Quick | Standard and one CPU alternative when available. Cohere Nano Q8 and Nemotron 3.5 Q8 compare against Hearth’s shipped `I8MM Q8` library on I8MM phones. tstt, Parakeet, TinyASR, ONNX speech and Marian ONNX compare four threads with two. Vosk and CTranslate2 have one configuration. |
+| CPU | All CPU builds and thread counts in the Bench plan for the engine, including Hearth’s shipped `I8MM Q8` build where available. |
 | Full | The CPU sweep plus experimental Vulkan or OpenCL where available. Driver failures can interrupt a test. |
 
 ### Check what Hearth actually runs
 
-The separate Bench APK [opens each speech library explicitly](src/main/cpp/bench_jni.cpp).
-Its `_i8mm_repack` experiment and Quick comparisons skip Hearth’s automatic
-CPU selection. To check that selection, run **Hearth’s built-in local benchmark**
-on CPU with Cohere Nano Q8 (GGUF) or Nemotron 3.5 Q8. Look for
-`ARM I8MM packed Q8` under [Runtime evidence](../app/src/main/java/com/sal7one/transiber/benchmark/BenchmarkResultsTable.kt).
+The separate Bench APK [opens each speech library explicitly](src/main/cpp/bench_jni.cpp),
+including Hearth’s shipped `libhearth_transcribe_cpp_i8mm_q8.so` and
+`libhearth_nemotron_i8mm_q8.so` (`i8mm_q8`) builds alongside the generic
+`_i8mm_repack` experiments. To check Hearth’s automatic CPU selection end to end,
+run **Hearth’s built-in local benchmark** on CPU with Cohere Nano Q8 (GGUF) or
+Nemotron 3.5 Q8. Look for `ARM I8MM packed Q8` under
+[Runtime evidence](../app/src/main/java/com/sal7one/transiber/benchmark/BenchmarkResultsTable.kt).
 `ARMv8.2 dot product` indicates a fallback. See the
 [Android and Quest production checks](../docs/benchmarks/2026-12-29-production-i8mm/README.md)
 for the paired test with automatic selection enabled and disabled.
 
 ## Engine coverage
 
-Bench lists **25 speech entries across 17 Android speech paths** and **5 translation
-entries**. Different file formats, precisions and engines have separate results.
-The 17 paths include two Cohere backends and one shared tstt backend.
+Bench lists **31 speech entries across 17 Android speech paths** and **18 translation
+entries across all 3 local Android translation engines** (CTranslate2, Marian ONNX
+and GGUF / llama.cpp). Different file formats, precisions and engines have separate results.
+The 17 speech paths include two Cohere backends and one shared tstt backend.
 [Choosing speech engines](../docs/benchmarks/2026-12-26-speech-engines.md) covers
 language fit and streaming candidates.
 
@@ -73,13 +76,16 @@ language fit and streaming candidates.
 | --- | --- | --- |
 | tstt (experimental) | Conformer Small Q8, Parakeet 110M Q8, Cohere Transcribe 2 Nano Q8 | CPU threads on ARM64. Each uses its own `.tstt` file. |
 | Parakeet | TDT-CTC 110M Q8, Unified English 0.6B Q8 | CPU thread counts using the same English recognizer as Hearth. |
-| transcribe.cpp | Cohere Transcribe 2 Nano Q4 and Q8, Cohere Transcribe Arabic, Fun-ASR MLT Nano, Voxtral Mini Realtime | Compare CPU builds, thread counts and optional Vulkan. The two Nano downloads share a backend and save separate results. |
-| NeMo GGML | Nemotron 3.5 ASR 0.6B | CPU builds. The engine controls threads. |
+| transcribe.cpp | Cohere Transcribe 2 Nano Q4 and Q8, Cohere Transcribe 2 (2B) Q4, Cohere Nano + Nemotron 3 Speakers, Cohere Transcribe Arabic, Fun-ASR MLT Nano, Voxtral Mini Realtime | Compare CPU builds (including shipped `i8mm_q8` for Nano Q8), thread counts and optional Vulkan. |
+| NeMo GGML | Nemotron 3.5 ASR 0.6B | CPU builds including shipped `i8mm_q8`. The engine controls threads. |
 | Dedicated native backends | TranscribePsy 250M, Audar V1 Flash, OWSM v4 Base | CPU builds and threads. TranscribePsy also has GPU paths. |
-| Sherpa / ONNX Runtime | Phonon 2, Phonon 2.5, Moonshine Tiny EN, Qwen3-ASR 0.6B, Omnilingual CTC 300M v2 | Threads. The runtime selects CPU kernels internally. |
+| Sherpa / ONNX Runtime | Phonon 2, Phonon 2.5, Moonshine Tiny EN, Moonshine Base EN, Qwen3-ASR 0.6B, Omnilingual CTC 300M v2 | Threads. The runtime selects CPU kernels internally. |
 | Vosk | Small US English 0.15 | One CPU result through Hearth’s batch recognizer. |
-| TinyASR | INT4 English / Spanish / Italian / Portuguese and English / Russian / Ukrainian | CPU threads with the publisher’s Silero VAD and the streaming decoder. Both use English for this suite. |
+| TinyASR | All 5 English-capable INT4 packs (`en-es-it-pt`, `en-ru-uk`, `en-fa`, `en-km`, `uz`) | CPU threads with the publisher’s Silero VAD and the streaming decoder. All use English for this suite. |
 | whisper.cpp | Tiny Q5_1, Small Q5_1, Large v3 Turbo Q5_0 | CPU builds, thread counts and optional Vulkan. |
+| CTranslate2 (`libtransiber_ct2.so`) | SMaLL-100 INT8 (EN→AR), QuickMT EN↔AR, Melser v67 EN→ES, Jisr 50M EN↔AR (FP32 and INT8) | Shipped ARM64 Ruy runtime (2 threads, greedy). |
+| Marian ONNX (`libcommon_jni.so`) | OPUS-MT EN→AR, AR→EN, EN→ES | CPU thread counts (4, 2, 3, 6, 8) using Hearth’s ONNX Runtime. |
+| GGUF / llama.cpp (`libtransiber_translation*.so`) | Hy-MT2 1.8B, HY-MT1.5 1.8B, Index-Translate 2B, MiLMMT-46 1B, TranslateGemma 4B, EuroLLM 1.7B, Riva-Translate 4B v2 | Shipped baseline, CPU builds, thread counts, Vulkan and OpenCL. |
 
 Pick speech IDs explicitly to run only recognition. All speech tests here use
 English, including the bilingual Arabic model. The
