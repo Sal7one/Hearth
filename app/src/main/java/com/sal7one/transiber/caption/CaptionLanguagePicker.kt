@@ -24,7 +24,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sal7one.common_jni.language.LanguageCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.transiber.byok.CloudConfigStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Keep the full picker available for dialects and other languages in the active pack. */
+@Composable
+internal fun TinyAsrLanguageButtons(selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    val text = rememberUiText()
+    val active = TinyAsrEnglishArabic.forLanguage(selected)
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("en", "ar").forEach { code ->
+            val label = text.languageLabel(LanguageCatalog.option(code))
+            FilterChip(
+                selected = active == TinyAsrEnglishArabic.forLanguage(code),
+                onClick = { onSelect(code) },
+                enabled = enabled,
+                label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TinyAsrCaptionButtons(
+    config: CaptionOverlayConfig,
+    installed: List<LocalSpeechModel>,
+    enabled: Boolean,
+    update: ((CaptionOverlayConfig) -> CaptionOverlayConfig) -> Unit,
+) {
+    if (config.engine != CaptionEngineChoice.TINYASR || config.mode != CaptionMode.CAPTIONS) return
+    val candidates = remember(installed, config.modelId) { mutableStateOf<List<LocalSpeechModel>?>(null) }
+    LaunchedEffect(candidates) {
+        candidates.value = withContext(Dispatchers.IO) { resolveTinyAsrCopies(installed, config.modelId) }
+    }
+    val models = tinyAsrCaptionSwitches(config, candidates.value ?: return)
+    if (models.isEmpty()) return
+    TinyAsrLanguageButtons(config.streamLanguage, enabled) { code ->
+        val model = models.getValue(code)
+        update { it.switchTinyAsrLanguage(code, model) }
+    }
+}
 
 /** Shared app entry points; overlay supplies its own in-window presentation callback. */
 @Composable

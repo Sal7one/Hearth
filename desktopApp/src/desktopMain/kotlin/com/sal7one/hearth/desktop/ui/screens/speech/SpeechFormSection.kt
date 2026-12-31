@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
+import com.sal7one.hearth.desktop.ui.DesktopScreen
 import com.sal7one.hearth.desktop.ui.components.ButtonSize
 import com.sal7one.hearth.desktop.ui.components.ButtonTone
 import com.sal7one.hearth.desktop.ui.components.Chip
@@ -62,6 +64,11 @@ internal fun SpeechFormSection(
                     size = ButtonSize.Small,
                 )
             }
+            if (state.selectedEngineId == "tinyasr-local" &&
+                TinyAsrEnglishArabic.packs.all { pack -> state.models.any { it.id == pack.id } }) {
+                HearthButton("English + Arabic preset", { actions.onNavigate(DesktopScreen.PRESETS) },
+                    tone = ButtonTone.Secondary, size = ButtonSize.Small)
+            }
             if (state.selectedModelId != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(
@@ -94,7 +101,9 @@ internal fun SpeechFormSection(
             )
             state.languageIssue?.let { Text(it, style = HearthType.small, color = colors.err) }
             Text(
-                "Local translation needs an explicit language. Whisper passes its detected language on; cloud recognition does not.",
+                if (state.selectedEngineId == "tinyasr-local")
+                    "TinyASR listens to one language at a time. With both English and Arabic packs installed, choose either here."
+                else "Local translation needs an explicit language. Whisper passes its detected language on; cloud recognition does not.",
                 style = HearthType.small,
                 color = colors.muted,
             )

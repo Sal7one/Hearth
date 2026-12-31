@@ -79,6 +79,10 @@ visible in either mode.
 
 ## TinyASR presets
 
+Want captions in **both English and Arabic** on the same device? Current source
+builds offer a [two-pack setup](models/tinyasr.md#english--arabic) in the app.
+The JSON files below each select a single spoken language and an optional translator.
+
 These Android recipes require **0.31.0 or later**. [Check the Android release
 status](installing-qa.md) before importing. Pick a file based on what you hear
 and what you want to read. For example, if someone speaks English and you

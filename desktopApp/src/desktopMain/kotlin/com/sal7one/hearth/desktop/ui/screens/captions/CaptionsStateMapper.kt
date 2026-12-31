@@ -66,7 +66,7 @@ internal fun captionsState(
         overlayVisible = overlayVisible,
         deviceName = deviceName,
         inputLabel = inputLabel,
-        languages = pipelineLanguages(config, capabilities, catalog),
+        languages = spokenLanguages(config, capabilities, catalog, installations),
         readinessIssue = PipelineStage.entries.filter { it == PipelineStage.STT || config.selection(it) != null }
             .firstNotNullOfOrNull { stageSetupIssue(config, it, capabilities, installations, catalog) },
         systemAudioAvailable = systemAudioAvailable,

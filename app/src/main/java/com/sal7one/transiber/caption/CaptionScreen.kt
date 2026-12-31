@@ -74,6 +74,7 @@ fun CaptionScreen(
     val scope = rememberCoroutineScope()
     val registry = remember { ModelRegistry.getInstance(context) }
     val registered by registry.registeredModels.collectAsStateWithLifecycle()
+    val running by CaptionCaptureService.running.collectAsStateWithLifecycle()
     var config by remember { mutableStateOf(CaptionOverlayConfig()) }
     var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var cloudMode by remember { mutableStateOf(CloudConfigStore.sttMode(context)) }
@@ -232,6 +233,7 @@ fun CaptionScreen(
                     )
                 }
             }
+            TinyAsrCaptionButtons(config, localSpeechModels, enabled = !running, update = update)
             CaptionLanguageFields(config, update)
             if (config.mode == CaptionMode.TRANSLATE) {
                 Row(

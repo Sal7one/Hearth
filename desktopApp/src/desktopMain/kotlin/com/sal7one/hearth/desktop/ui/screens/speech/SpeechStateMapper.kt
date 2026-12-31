@@ -15,7 +15,7 @@ import com.sal7one.hearth.desktop.ui.screens.settings.connectionConfigured
 import com.sal7one.hearth.desktop.ui.screens.settings.engineRuntimeLabel
 import com.sal7one.hearth.desktop.ui.screens.settings.verifiedSelectionMatches
 import com.sal7one.hearth.desktop.ui.screens.settings.computeSettings
-import com.sal7one.hearth.desktop.ui.language.pipelineLanguages
+import com.sal7one.hearth.desktop.ui.language.spokenLanguages
 
 /**
  * Resolves the speech page from the real descriptors, catalog, saved configuration
@@ -33,7 +33,7 @@ internal fun speechState(
     val speechEngines = capabilities.filter { it.stage == PipelineStage.STT }
     val chosen = config.selection(PipelineStage.STT)
     val descriptor = speechEngines.firstOrNull { it.id == chosen?.engineId }
-    val languages = pipelineLanguages(config, capabilities, catalog)
+    val languages = spokenLanguages(config, capabilities, catalog, installations)
 
     fun engineOption(engine: EngineDescriptor): ChoiceOption = ChoiceOption(
         id = engine.id,

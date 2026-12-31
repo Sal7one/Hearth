@@ -1,5 +1,6 @@
 package com.sal7one.hearth.desktop.ui.screens.presets
 
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 
 internal object BuiltInPresets {
@@ -9,8 +10,15 @@ internal object BuiltInPresets {
     private val nanoPresets = definitions(NANO)
     private val streamingPresets = definitions(STREAMING)
 
-    fun forCatalog(catalog: List<DesktopModelCard>): List<PresetDefinition> =
-        if (catalog.any { it.id == NANO }) nanoPresets else streamingPresets
+    fun forCatalog(catalog: List<DesktopModelCard>, sourceLanguage: String = "en"): List<PresetDefinition> {
+        val presets = if (catalog.any { it.id == NANO }) nanoPresets else streamingPresets
+        if (sourceLanguage == "ar" || sourceLanguage !in TinyAsrEnglishArabic.arabic.languages) return presets
+        return presets.map { preset ->
+            val other = preset.alternateSpeech
+            if (other?.modelId == TinyAsrEnglishArabic.arabic.id)
+                preset.copy(alternateSpeech = other.copy(language = sourceLanguage)) else preset
+        }
+    }
 
     private fun definitions(speech: String) = listOf(
         PresetDefinition(
@@ -19,6 +27,15 @@ internal object BuiltInPresets {
             description = "Try Parakeet 110M for quick local transcription. It was the faster of the two Parakeet models in our English test.",
             speechId = "parakeet-tdt-ctc-110m",
             sourceLanguage = "en",
+            featured = true,
+        ),
+        PresetDefinition(
+            id = "tinyasr-english-arabic",
+            title = "TinyASR · English + Arabic",
+            description = "Download both offline packs together. Pick one spoken language at a time. Switch languages or choose an Arabic dialect from Home before starting captions.",
+            speechId = TinyAsrEnglishArabic.english.id,
+            sourceLanguage = "en",
+            alternateSpeech = PresetSpeech("ar", TinyAsrEnglishArabic.arabic.id),
             featured = true,
         ),
         PresetDefinition(

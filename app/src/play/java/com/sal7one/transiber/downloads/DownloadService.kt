@@ -15,8 +15,12 @@ import androidx.documentfile.provider.DocumentFile
 import com.sal7one.transiber.MainActivity
 import com.sal7one.hearth.core.downloads.Aria2Request
 import com.sal7one.hearth.core.downloads.Aria2Transfer
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.transiber.caption.LocalSpeechModels
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -36,6 +40,8 @@ class DownloadService : Service() {
     private val transferSlots = DownloadWorkSlots { settings.read().simultaneousFiles }
     // Atomic model installs are serialized: related multipart imports share their destination.
     private val preparationSlots = DownloadWorkSlots { 1 }
+    // Serialize just the identical TinyASR frontends. Decoder downloads can still overlap.
+    private val tinyVadTransfer = Mutex()
     private val client = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS)
         .followSslRedirects(false).build()
     override fun onBind(intent: Intent?) = null
@@ -74,7 +80,11 @@ class DownloadService : Service() {
                         downloads.pendingIds().forEach { id ->
                         if (jobs.containsKey(id)) return@forEach
                         val task = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
-                            try { runDownload(id) }
+                            try {
+                                val modelId = downloads.record(id)?.optString("model").orEmpty()
+                                if (TinyAsrVadReuse.matchesPin(modelId)) tinyVadTransfer.withLock { runDownload(id) }
+                                else runDownload(id)
+                            }
                             catch (e: CancellationException) {
                                 if (downloads.record(id)?.optString("phase") !in setOf(null, "Paused", "Waiting"))
                                     downloads.update(id) { it.put("phase", "Paused").put("error", "Transfer interrupted. Resume continues saved bytes.") }
@@ -147,14 +157,24 @@ class DownloadService : Service() {
         }
         var staged: File? = null
         var target: Uri? = null
-        while (settings.read().unmeteredOnly && !unmetered()) {
+        val cachedVad = if (TinyAsrVadReuse.matchesPin(modelId) && !record.optBoolean("restart") &&
+            record.optString("uri").isBlank() && !stagingFile(id).exists()) cachedTinyVad(id) else null
+        while (cachedVad == null && settings.read().unmeteredOnly && !unmetered()) {
             currentCoroutineContext().ensureActive()
             downloads.progress(id) { it.put("networkWait", true) }
             publish("Waiting for an unmetered network")
             delay(1500)
         }
         downloads.progress(id) { it.remove("networkWait") }
-        transferSlots.withSlot {
+        if (cachedVad != null) {
+            // Preserve independent originals, deletion, repair and the normal verification/install path.
+            DownloadStorage.requireSpace(this, asset, 0L, record.optString("tree").isNotBlank())
+            staged = stagingFile(id).apply { writeBytes(cachedVad) }
+            downloads.progress(id) {
+                it.put("backend", "local").put("bytes", cachedVad.size).put("transferredBytes", 0)
+                    .put("phase", "Verifying").put("preparingQueued", true)
+            }
+        } else transferSlots.withSlot {
             val policy = settings.read()
             val selection = if (asset != null && asset.ranges.isEmpty()) selectAria2Runtime(policy.backend) { Aria2Backend.prepare(this) }
                 else Aria2RuntimeSelection(null)
@@ -245,6 +265,24 @@ class DownloadService : Service() {
             install(id, modelId, asset)
         }
     }
+    private suspend fun cachedTinyVad(id: Long): ByteArray? {
+        // Imports may have no download record. The next pack still verifies the same pinned bytes.
+        val store = LocalSpeechModels(File(filesDir, "speech-models"))
+        for (model in store.inspect().models) {
+            currentCoroutineContext().ensureActive()
+            if (TinyAsrCatalog.find(model.profile.id) == null) continue
+            val file = File(model.root, TinyAsrCatalog.vad.filename)
+            TinyAsrVadReuse.read { file.inputStream() }?.let { return it }
+        }
+        for (other in downloads.list()) {
+            currentCoroutineContext().ensureActive()
+            if (other.id == id || !other.complete || !TinyAsrVadReuse.matchesPin(other.modelId)) continue
+            val uri = downloads.record(other.id)?.optString("uri")?.takeIf(String::isNotBlank) ?: continue
+            TinyAsrVadReuse.read { contentResolver.openInputStream(Uri.parse(uri)) }?.let { return it }
+        }
+        return null
+    }
+
     private suspend fun verifySaved(id: Long, asset: DownloadAsset?) {
         val record = downloads.record(id) ?: throw CancellationException("Download removed")
         downloads.progress(id) { it.put("phase", "Verifying") }

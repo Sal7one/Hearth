@@ -4,9 +4,11 @@ import com.sal7one.common_jni.speech.SpeechBackend
 import com.sal7one.common_jni.speech.SpeechModelPackage
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.transiber.byok.CloudConfigStore.SttMode
 import com.sal7one.transiber.caption.*
 import com.sal7one.transiber.downloads.DownloadAssets
+import com.sal7one.transiber.downloads.TinyAsrVadReuse
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -63,6 +65,63 @@ class TinyAsrTest {
         val ar = CaptionLanguageModel(SpeechProfile.TINYASR_AR.id)
         assertEquals("ar-levantine", CaptionLanguages.effectiveSource(arabic, SttMode.BATCH, ar))
         assertEquals("ar", CaptionLanguages.translationSource(arabic, SttMode.BATCH, ar))
+    }
+
+    @Test fun captionSwitchChangesBothTheInstalledIdAndExplicitLanguage() {
+        val english = LocalSpeechModel("speech-english", SpeechProfile.TINYASR_EN_ES_IT_PT, File("en"))
+        val another = LocalSpeechModel("speech-alternate", SpeechProfile.TINYASR_EN_RU_UK, File("ru"))
+        val arabic = LocalSpeechModel("speech-arabic", SpeechProfile.TINYASR_AR, File("ar"))
+        val all = listOf(another, arabic, english)
+        val start = CaptionOverlayConfig(engine = CaptionEngineChoice.TINYASR, modelId = english.id, streamLanguage = "en")
+        assertTrue(tinyAsrCaptionSwitches(start, listOf(english)).isEmpty())
+        assertTrue(tinyAsrCaptionSwitches(start.copy(mode = CaptionMode.TRANSLATE), all).isEmpty())
+        assertTrue(tinyAsrCaptionSwitches(start.copy(modelId = "missing"), all).isEmpty())
+        assertEquals(another, tinyAsrCaptionSwitches(start.copy(modelId = another.id), all)["en"])
+        assertEquals(start, start.switchTinyAsrLanguage("ar", english))
+        assertEquals(start, start.switchTinyAsrLanguage("auto", arabic))
+        val next = start.switchTinyAsrLanguage("ar", tinyAsrCaptionSwitches(start, all).getValue("ar"))
+        assertEquals(start.copy(modelId = arabic.id, streamLanguage = "ar"), next)
+        assertEquals(start, next.switchTinyAsrLanguage("en", tinyAsrCaptionSwitches(next, all).getValue("en")))
+        val gulf = next.copy(streamLanguage = "ar-gulf")
+        assertEquals(gulf, gulf.switchTinyAsrLanguage("ar", arabic))
+    }
+
+    @Test fun onlyVerifiedTinyAsrFrontendBytesAreReusable() {
+        for (pack in TinyAsrEnglishArabic.packs) {
+            assertTrue(TinyAsrVadReuse.matchesPin(pack.id + "-frontend"))
+            assertFalse(TinyAsrVadReuse.matchesPin(pack.id + "-model"))
+        }
+        assertFalse(TinyAsrVadReuse.matchesPin("tinyasr-unknown-frontend"))
+        assertNull(TinyAsrVadReuse.read { throw SecurityException("No longer available") })
+        assertNull(TinyAsrVadReuse.read { byteArrayOf(1).inputStream() })
+        assertNull(TinyAsrVadReuse.read { ByteArray(TinyAsrCatalog.vad.bytes.toInt()).inputStream() })
+        assertNull(TinyAsrVadReuse.read { ByteArray(TinyAsrCatalog.vad.bytes.toInt() + 1).inputStream() })
+    }
+
+    @Test fun installedArabicAndEnglishRemainIndependentWithACopiedVad() {
+        val path = System.getenv("HEARTH_TINYASR_MODELS")
+        assumeTrue("Set HEARTH_TINYASR_MODELS to the publisher directory", !path.isNullOrBlank())
+        val files = File(requireNotNull(path))
+        assumeTrue("Include the Arabic pack", files.resolve(TinyAsrEnglishArabic.arabic.model.filename).isFile)
+        val root = Files.createTempDirectory("tinyasr-pair").toFile()
+        try {
+            val store = LocalSpeechModels(root)
+            val english = checkNotNull(SpeechComponents.find(TinyAsrEnglishArabic.english.id))
+            val arabic = checkNotNull(SpeechComponents.find(TinyAsrEnglishArabic.arabic.id))
+            val first = store.installComponents(english, { files.resolve(it.fileName).inputStream() })
+            val vad = checkNotNull(TinyAsrVadReuse.read { first.root.resolve(TinyAsrCatalog.vad.filename).inputStream() })
+            val second = store.installComponents(arabic, {
+                if (it.role == "frontend") vad.inputStream() else files.resolve(it.fileName).inputStream()
+            })
+            assertEquals(first, store.installComponents(english, { error("Verified English pack should be reused") }))
+            assertEquals(2, store.list().size)
+            val damaged = second.copy(id = "damaged", root = root.resolve("damaged"))
+            assertTrue(damaged.root.mkdirs())
+            val checked = resolveTinyAsrCopies(listOf(damaged, first, second), first.id)
+            assertEquals(listOf(first, second), checked)
+            assertTrue(first.root.deleteRecursively())
+            assertTrue(SpeechCatalogInstallations(root).matchesComponents(second, arabic, true))
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun evenSelfConsistentReplacementFilesCannotOverridePublisherPins() {

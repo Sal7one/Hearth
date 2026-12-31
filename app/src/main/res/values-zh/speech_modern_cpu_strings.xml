@@ -27,4 +27,10 @@
     <string name="speech_tstt_import">请导入 SPE Labs 发布的原始 .tstt 文件。保留原文件名，以便 Hearth 验证模型。</string>
     <string name="setup_preset_saved_timing">已保存的计时设置</string>
     <string name="setup_preset_saved_timing_detail">保留每段最长 %1$s 秒、停顿 %2$s 秒的设置。点按此卡片切换到自动计时。</string>
+    <string name="setup_tinyasr_pair">TinyASR · 英语和阿拉伯语</string>
+    <string name="setup_tinyasr_pair_detail">安装两个语言包即可离线使用字幕。每次识别一种语言，开始前可在“实时字幕”中切换。</string>
+    <string name="setup_tinyasr_start">初始识别语言</string>
+    <string name="setup_tinyasr_import">每个语言包单独导入一个 ZIP。请将两个文件保持压缩状态，直接放入相应 ZIP 的根目录。</string>
+    <string name="setup_tinyasr_import_pack">导入 %1$s</string>
+    <string name="setup_tinyasr_download_pair">下载两个语言包</string>
 </resources>

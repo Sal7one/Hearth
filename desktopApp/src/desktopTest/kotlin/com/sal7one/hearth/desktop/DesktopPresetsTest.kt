@@ -10,6 +10,8 @@ import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelLibrary
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.ui.screens.home.homeState
+import com.sal7one.hearth.desktop.ui.language.spokenLanguages
+import com.sal7one.hearth.desktop.ui.language.withSpokenLanguage
 import com.sal7one.hearth.desktop.ui.screens.models.ModelsFilter
 import com.sal7one.hearth.desktop.ui.screens.models.modelsState
 import com.sal7one.hearth.desktop.ui.screens.presets.BuiltInPresets
@@ -31,6 +33,57 @@ class DesktopPresetsTest {
         mapOf("sources" to "en", "targets" to "ar"))
     private val voice = card("supertonic-3", "supertonic-local", PipelineStage.TTS, setOf("en", "ar"), 401)
     private val whisper = card("whisper-base-q5_1", "whisper-local", PipelineStage.STT, setOf("multilingual"), 60)
+
+    private val tinyEn = card("tinyasr-en-es-it-pt", "tinyasr-local", PipelineStage.STT, setOf("en", "es", "it", "pt"), 34)
+    private val tinyAr = card("tinyasr-ar", "tinyasr-local", PipelineStage.STT, setOf("ar", "ar-gulf"), 39)
+    private val tinyCatalog = listOf(tinyEn, tinyAr, quickMt)
+    private val tinyEngines = listOf(descriptor(tinyEn), descriptor(quickMt))
+    private val tinyInstalled = tinyCatalog.associate { it.id to DesktopModelStatus(true, Path.of("/models/${it.id}")) }
+    private val tinyVerified = tinyCatalog.associate {
+        it.id to EngineSelection(it.engineId, it.id, tinyInstalled.getValue(it.id).path.toString(), options = mapOf("profile" to it.id))
+    }
+
+    @Test fun tinyAsrPreparesBothPacksAndOnlyOpensTheChosenLanguage() {
+        val definitions = BuiltInPresets.forCatalog(tinyCatalog)
+        val pair = definitions.single { it.id == "tinyasr-english-arabic" }
+        fun view(files: Map<String, DesktopModelStatus>, config: PipelineConfig = PipelineConfig()) =
+            presetsState(definitions, tinyCatalog, files, config, tinyEngines).presets.single { it.id == pair.id }
+
+        assertTrue(presetsState(definitions, listOf(tinyEn), emptyMap(), PipelineConfig()).presets.none { it.id == pair.id })
+        assertEquals(listOf(tinyEn.id, tinyAr.id), view(emptyMap()).downloadIds)
+        assertEquals(73L, view(emptyMap()).downloadBytes)
+        assertEquals(listOf(tinyAr.id), view(tinyInstalled - tinyAr.id).downloadIds)
+        assertEquals(listOf("en", "ar"), view(tinyInstalled).speechLanguages)
+        assertFailsWith<IllegalArgumentException> {
+            applyDesktopPreset(PipelineConfig(), pair, tinyEngines, tinyCatalog, (tinyVerified - tinyAr.id)::get)
+        }
+        val ar = applyDesktopPreset(PipelineConfig(), pair.withSpeechLanguage("ar"), tinyEngines, tinyCatalog, tinyVerified::get)
+        assertEquals("ar", ar.sourceLanguage)
+        assertEquals(tinyVerified[tinyAr.id], ar.speech)
+        assertNull(ar.translation)
+        assertTrue(view(tinyInstalled, ar).active)
+        assertEquals("ar", view(tinyInstalled, ar).activeLanguage)
+        val dialect = BuiltInPresets.forCatalog(tinyCatalog, "ar-gulf").single { it.id == pair.id }
+        val gulf = applyDesktopPreset(ar, dialect.withSpeechLanguage("ar-gulf"), tinyEngines, tinyCatalog, tinyVerified::get)
+        assertEquals("ar-gulf", gulf.sourceLanguage)
+    }
+
+    @Test fun spokenLanguageSwitchUsesVerifiedPackPreservesTuningAndRespectsTranslationDirection() {
+        val en = PipelineConfig(speech = tinyVerified.getValue(tinyEn.id).copy(options = mapOf("threads" to "2", "profile" to tinyEn.id)),
+            sourceLanguage = "en", targetLanguage = "ar")
+        fun sources(config: PipelineConfig, files: Map<String, DesktopModelStatus> = tinyInstalled) =
+            spokenLanguages(config, tinyEngines, tinyCatalog, files).sources.map { it.code }.toSet()
+        assertEquals(tinyEn.languages, sources(en, tinyInstalled - tinyAr.id))
+        assertEquals(tinyEn.languages + tinyAr.languages, sources(en))
+        assertEquals(setOf("en"), sources(en.copy(translation = tinyVerified[quickMt.id])))
+        assertFailsWith<IllegalArgumentException> { en.withSpokenLanguage("ar") { null } }
+        assertFailsWith<IllegalArgumentException> { en.withSpokenLanguage("ar") { tinyVerified[tinyEn.id] } }
+        val gulf = en.withSpokenLanguage("ar-gulf", tinyVerified::get)
+        assertEquals("ar-gulf", gulf.sourceLanguage)
+        assertEquals(tinyVerified[tinyAr.id]?.modelPath, gulf.speech?.modelPath)
+        assertEquals(mapOf("threads" to "2", "profile" to tinyAr.id), gulf.speech?.options)
+        assertEquals(en, gulf.withSpokenLanguage("en", tinyVerified::get))
+    }
 
     @Test fun fastAndAccuracyPresetsRequireExactModelsAndKeepManualParakeetSettings() {
         val fast = card("parakeet-tdt-ctc-110m", "parakeet-local", PipelineStage.STT, setOf("en"), 120)

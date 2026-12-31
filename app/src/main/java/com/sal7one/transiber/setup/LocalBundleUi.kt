@@ -19,6 +19,7 @@ import com.sal7one.common_jni.translation.TranslationLanguages
 import com.sal7one.hearth.core.models.ModelPerformanceCatalog
 import com.sal7one.hearth.core.models.PerformancePlatform
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.transiber.R
 import com.sal7one.transiber.byok.ByokPolicy
 import com.sal7one.transiber.caption.CaptionEngineChoice
@@ -29,10 +30,12 @@ import com.sal7one.transiber.caption.SpeechAbiPolicy
 import com.sal7one.transiber.caption.SpeechDeliveryPolicy
 import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.caption.SpeechTuningStore
+import com.sal7one.transiber.caption.TinyAsrLanguageButtons
 import com.sal7one.transiber.caption.rememberCaptionSetupResumeRevision
 import com.sal7one.transiber.caption.speechBackend
 import com.sal7one.transiber.downloads.FileDownload
 import com.sal7one.transiber.downloads.FileDownloads
+import com.sal7one.transiber.i18n.languageName
 import com.sal7one.transiber.i18n.rememberUiText
 import com.sal7one.transiber.models.ModelEngineType
 import com.sal7one.transiber.models.ModelRegistry
@@ -90,8 +93,9 @@ internal fun LocalBundleUi(
     }
     var preferredCaptions by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
     var preferredTranslation by rememberSaveable { mutableStateOf<LocalBundleKind?>(null) }
-    val choices = remember(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech) {
+    val choices = remember(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech, config.streamLanguage) {
         LocalBundlePresets.choices(translates, source, target, translationOnly, supportsCt2, supportsArm64Speech)
+            .map { it.withSavedDialect(config.streamLanguage) }
     }
     val preferred = if (translates) preferredTranslation else preferredCaptions
     val liveOptions = !translationOnly && source in LocalBundlePresets.liveLanguages && choices.any { it.kind.live }
@@ -99,10 +103,13 @@ internal fun LocalBundleUi(
     var activeProfile by remember(config.engine, config.modelId, liveOptions) {
         mutableStateOf<SpeechProfile?>(null)
     }
+    var installedProfiles by remember(config.engine, config.modelId, liveOptions) {
+        mutableStateOf(emptySet<SpeechProfile>())
+    }
     val overrides = remember { mutableStateMapOf<SpeechProfile, SpeechTuning?>() }
     val seconds = remember(text.locale) { NumberFormat.getNumberInstance(text.locale) }
     val bundle = LocalBundlePresets.selected(choices, preferred, activeProfile, activeProfile?.let(overrides::get),
-        config.localTranslationModelId)
+        config.localTranslationModelId, installedProfiles)
     var verified by remember { mutableStateOf<Pair<LocalBundlePreset, PortableSetupPreview>?>(null) }
     val preview = verified?.takeIf { it.first == bundle }?.second
     var records by remember { mutableStateOf<List<FileDownload>>(emptyList()) }
@@ -113,9 +120,15 @@ internal fun LocalBundleUi(
     LaunchedEffect(config.engine, config.modelId, liveOptions) {
         if (!liveOptions || config.engine.speechBackend == null || config.modelId.isBlank()) return@LaunchedEffect
         try {
-            activeProfile = withContext(Dispatchers.IO) {
-                LocalSpeechModels(File(context.filesDir, "speech-models")).select(config.engine, config.modelId).profile
+            val (current, installed) = withContext(Dispatchers.IO) {
+                val store = LocalSpeechModels(File(context.filesDir, "speech-models"))
+                val profile = store.select(config.engine, config.modelId).profile
+                val profiles = if (config.engine == CaptionEngineChoice.TINYASR)
+                    store.inspect().models.map { it.profile }.toSet() else emptySet()
+                profile to profiles
             }
+            activeProfile = current
+            installedProfiles = installed
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.message ?: e.toString() }
     }
@@ -144,7 +157,8 @@ internal fun LocalBundleUi(
         }
     }
     val related = records.filter { it.modelId in relatedIds || (it.modelId.isEmpty() && it.title == bundle?.speech?.fileName) }
-    val active = preview?.ready != true && related.any { it.active || it.preparingQueued }
+    // Verifying is already active. A stale queue flag can survive interruption and hide Retry.
+    val active = preview?.ready != true && related.any { it.active }
     val paused = preview?.ready != true && !active && related.any { it.paused }
     val failed = related.firstOrNull { failed -> failed.failed && related.none { other ->
         !other.failed && (if (failed.modelId.isNotBlank()) other.modelId == failed.modelId else other.title == failed.title)
@@ -159,7 +173,7 @@ internal fun LocalBundleUi(
                 // Checks on selection, resume or a completed install, never on each byte tick.
                 val installedState = records.filter { it.installed }.map { it.id to it.installedId }
                 if (installedState != inspectedState) {
-                    verified = selected to actions.preview(selected.setup)
+                    verified = selected to actions.preview(selected)
                     inspectedState = installedState
                 }
             } catch (e: CancellationException) { throw e }
@@ -168,17 +182,19 @@ internal fun LocalBundleUi(
         } while (downloads != null && isActive)
     }
 
-    var importSpeech by rememberSaveable { mutableStateOf(true) }
+    // Keep the chosen pack associated with the document picker across rotation.
+    var importSpeechId by rememberSaveable { mutableStateOf<String?>(null) }
     fun import(uri: Uri, directory: Boolean) {
         val selected = bundle ?: return
+        val speechId = importSpeechId
         scope.launch {
             busy = true
             error = null
             message = null
             try {
                 withContext(Dispatchers.IO) {
-                    val speech = selected.speech.takeIf { importSpeech }
-                    val translation = selected.translatorId.takeUnless { importSpeech }
+                    val speech = speechId?.let { id -> checkNotNull(selected.speechModels.find { it.id == id }) }
+                    val translation = selected.translatorId.takeIf { speechId == null }
                     if (directory) {
                         val pair = checkNotNull(translation?.let(MarianPackage::find))
                         val model = registry.importModelDirectory(uri, pair.treeSha256) ?: error("Unsupported translation folder")
@@ -244,6 +260,9 @@ internal fun LocalBundleUi(
         importing = false
     }
     fun chooseSource(code: String) {
+        if (!translates && bundle?.kind == LocalBundleKind.TINYASR_EN_AR && TinyAsrEnglishArabic.forLanguage(code) != null) {
+            preferredCaptions = LocalBundleKind.TINYASR_EN_AR
+        }
         if (target == code) target = source.takeIf { it != code && targetOptions.any { option -> option.first == it } }
             ?: if (code == "en") "ar" else "en"
         source = code
@@ -254,9 +273,10 @@ internal fun LocalBundleUi(
         clearFeedback()
     }
     val missingBytes = preview?.let {
-        (bundle?.speech?.bytes?.takeIf { _ -> it.missingSpeechCatalogId != null } ?: 0) +
+        (bundle?.missingSpeechBytes(it) ?: 0) +
             it.missingTranslationIds.sumOf(LocalBundlePresets::translationBytes)
     }
+    val paired = bundle?.kind == LocalBundleKind.TINYASR_EN_AR
     val current = bundle?.let {
         preview?.ready == true && it.matchesCurrent(config, preview, it.speech?.profile?.let(overrides::get))
     } ?: false
@@ -289,7 +309,7 @@ internal fun LocalBundleUi(
         }
         if (source == "auto") Text(text(R.string.setup_live_auto_help), style = MaterialTheme.typography.bodySmall)
         val visible = if (!liveOptions || showAll) choices else choices.filter {
-            it == bundle || it.kind == LocalBundleKind.PARAKEET_ACCURACY ||
+            it == bundle || it.kind == LocalBundleKind.TINYASR_EN_AR || it.kind == LocalBundleKind.PARAKEET_ACCURACY ||
                 it.kind == LocalBundleKind.PARAKEET_ACCURACY_TRANSLATION ||
                 it.kind == LocalBundleKind.PARAKEET_MULTILINGUAL_TRANSLATION ||
                 it.kind == LocalBundleKind.STREAMING_TRANSLATION || it.kind == LocalBundleKind.STREAMING_CAPTIONS ||
@@ -297,7 +317,7 @@ internal fun LocalBundleUi(
         }
         visible.forEach { choice ->
             val selected = choice == bundle
-            val models = listOfNotNull(choice.speech?.label, choice.translatorId?.let(TranslationOptions::label))
+            val pair = choice.kind == LocalBundleKind.TINYASR_EN_AR
             val speechMeasurement = choice.speech?.id?.takeIf { choice.kind.timing == null }
                 ?.let { ModelPerformanceCatalog.forModel(it, PerformancePlatform.ANDROID) }
                 ?.firstOrNull { it.language == source }
@@ -327,7 +347,23 @@ internal fun LocalBundleUi(
                             Text(text(choice.kind.title), style = MaterialTheme.typography.titleMedium)
                             Text(text(detail), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(models.joinToString(" + "), style = MaterialTheme.typography.bodyMedium)
+                        if (pair && selected) {
+                            Text(text(R.string.setup_tinyasr_start), style = MaterialTheme.typography.labelLarge)
+                            TinyAsrLanguageButtons(source, enabled = !busy, onSelect = ::chooseSource)
+                            if (preview != null && preview.issues.isEmpty()) {
+                                choice.speechModels.forEach { model ->
+                                    val installed = if (model.id == choice.speech?.id) preview.speechModelId
+                                        else preview.companionSpeechModelId
+                                    val status = if (installed == null) R.string.ui_download_health_not_installed
+                                        else R.string.ui_installed_e0586
+                                    val code = if (model.id == TinyAsrEnglishArabic.arabic.id) "ar" else "en"
+                                    Text("${text.languageName(code)} · ${text(status)}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        } else if (!pair) {
+                            val models = listOfNotNull(choice.speech?.label, choice.translatorId?.let(TranslationOptions::label))
+                            Text(models.joinToString(" + "), style = MaterialTheme.typography.bodyMedium)
+                        }
                         Text(text(R.string.setup_bundle_total, mib(choice.downloadBytes)), style = MaterialTheme.typography.labelMedium)
                         if (selected && current) Text(text(R.string.setup_preset_current), style = MaterialTheme.typography.labelMedium)
                         if (selected && choice.kind.timing != null && ByokPolicy.FEATURE_BYOK) {
@@ -360,6 +396,7 @@ internal fun LocalBundleUi(
             preview.ready -> Text(text(R.string.setup_bundle_ready), color = MaterialTheme.colorScheme.primary)
             active -> Text(text(R.string.setup_bundle_pending))
             paused -> Text(text(R.string.setup_preset_queue_paused))
+            paired && !ByokPolicy.FEATURE_BYOK -> Text(text(R.string.setup_tinyasr_import))
             missingBytes != null && missingBytes > 0 ->
                 Text(text(R.string.setup_preset_remaining, mib(missingBytes)), style = MaterialTheme.typography.bodyMedium)
         }
@@ -376,40 +413,50 @@ internal fun LocalBundleUi(
                 message = null
                 try {
                     if (preview?.ready == true) {
-                        bundle.apply(preferred, { actions.apply(it, liveOverlay = bundle.kind.live) }) { id, timing ->
+                        bundle.apply(preferred, { actions.apply(bundle) }) { id, timing ->
                             if (timing == null) SpeechTuningStore.clear(context, id)
                             else SpeechTuningStore.save(context, id, timing)
                         }
                         message = text(R.string.setup_preset_applied)
                         onDone()
                     } else {
-                        actions.downloadMissing(bundle.setup)
+                        actions.downloadMissing(bundle)
                         revision++
                     }
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { error = e.message ?: e.toString() }
                 finally { busy = false }
             } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(text(if (preview?.ready == true) R.string.setup_bundle_use else R.string.setup_preset_download_missing))
+            Text(text(when {
+                preview?.ready == true -> R.string.setup_bundle_use
+                paired && preview?.missingSpeechCatalogIds?.size == 2 -> R.string.setup_tinyasr_download_pair
+                else -> R.string.setup_preset_download_missing
+            }))
         }
         if (onDownloads != null && ByokPolicy.FEATURE_BYOK && related.isNotEmpty()) TextButton(onClick = onDownloads) {
             Text(text(R.string.setup_bundle_downloads))
         }
         if (bundle != null) {
-            OutlinedButton(onClick = { importing = !importing }, enabled = !busy,
+            val canImport = !paired || preview?.ready != true
+            if (canImport) OutlinedButton(onClick = { importing = !importing }, enabled = !busy,
                 modifier = Modifier.fillMaxWidth()) { Text(text(R.string.setup_bundle_import)) }
-            if (importing) {
-                bundle.speech?.let {
-                    val files = it.components?.parts?.joinToString("\n") { part -> part.fileName }
-                    Text(if (files == null) it.fileName else "ZIP\n$files", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { importSpeech = true; filePicker.launch(arrayOf("*/*")) }, enabled = !busy) {
-                        Text(text(R.string.setup_bundle_import_speech))
+            if (canImport && importing) {
+                if (paired && ByokPolicy.FEATURE_BYOK)
+                    Text(text(R.string.setup_tinyasr_import), style = MaterialTheme.typography.bodySmall)
+                bundle.speechModels.forEach { model ->
+                    if (paired && preview != null && preview.issues.isEmpty() && model.id !in preview.missingSpeechCatalogIds)
+                        return@forEach
+                    val files = model.components?.parts?.joinToString("\n") { part -> part.fileName }
+                    Text(if (files == null) model.fileName else "ZIP\n$files", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { importSpeechId = model.id; filePicker.launch(arrayOf("*/*")) }, enabled = !busy) {
+                        Text(if (paired) text(R.string.setup_tinyasr_import_pack, model.label)
+                            else text(R.string.setup_bundle_import_speech))
                     }
                 }
                 bundle.translatorId?.let { id ->
                     Text(TranslationOptions.label(id), style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = {
-                        importSpeech = false
+                        importSpeechId = null
                         if (MarianPackage.find(id) != null) folderPicker.launch(null) else filePicker.launch(arrayOf("*/*"))
                     }, enabled = !busy) { Text(text(R.string.setup_bundle_import_translation)) }
                 }
@@ -454,6 +501,7 @@ private val LocalBundleKind.title get() = when (this) {
     LocalBundleKind.SHORT_CAPTIONS -> R.string.setup_preset_short_captions
     LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_phonon
     LocalBundleKind.TINYASR_CAPTIONS -> R.string.setup_preset_tinyasr
+    LocalBundleKind.TINYASR_EN_AR -> R.string.setup_tinyasr_pair
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact
     LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced
@@ -476,6 +524,7 @@ private fun LocalBundleKind.detail(translationOnly: Boolean) = when (this) {
     LocalBundleKind.SHORT_CAPTIONS, LocalBundleKind.PHONON_CAPTIONS -> R.string.setup_preset_short_detail
     LocalBundleKind.STREAMING_CAPTIONS -> R.string.setup_preset_streaming_detail
     LocalBundleKind.TINYASR_CAPTIONS -> R.string.speech_tinyasr_note
+    LocalBundleKind.TINYASR_EN_AR -> R.string.setup_tinyasr_pair_detail
     LocalBundleKind.COMPACT_CAPTIONS -> R.string.setup_bundle_compact_detail
     LocalBundleKind.BALANCED_TRANSLATION -> R.string.setup_preset_balanced_detail
     LocalBundleKind.SPEAKER_TRANSLATION -> R.string.setup_preset_speakers_detail

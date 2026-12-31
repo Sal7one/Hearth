@@ -27,4 +27,10 @@
     <string name="speech_tstt_import">Import the original .tstt file from SPE Labs. Keep its filename so Hearth can verify the model.</string>
     <string name="setup_preset_saved_timing">Saved timing</string>
     <string name="setup_preset_saved_timing_detail">Keep your %1$s s limit and %2$s s pause. Tap this card to switch to Auto.</string>
+    <string name="setup_tinyasr_pair">TinyASR · English + Arabic</string>
+    <string name="setup_tinyasr_pair_detail">Install both packs for offline captions. Choose one language at a time and switch in Live captions before you start.</string>
+    <string name="setup_tinyasr_start">Start with</string>
+    <string name="setup_tinyasr_import">Import one ZIP per language pack. Keep both files compressed at the top level of each ZIP.</string>
+    <string name="setup_tinyasr_import_pack">Import %1$s</string>
+    <string name="setup_tinyasr_download_pair">Download both packs</string>
 </resources>

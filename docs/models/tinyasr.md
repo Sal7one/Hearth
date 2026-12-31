@@ -6,6 +6,37 @@ After installing a pack, you can use it offline without an API key. Pick the
 here and add an English → Spanish translator in Hearth. A network translator
 will send text to the service you select.
 
+## English + Arabic
+
+Current Android and desktop source builds offer **TinyASR · English + Arabic**.
+Both packs together use about 64 MiB. Hearth skips packs you already have.
+
+- **Android Play** · In Basic mode, open **Models → Captions**. Set the spoken
+  language to English or Arabic, pick **TinyASR · English + Arabic**, and choose
+  which language to start with. Tap **Download both packs**, then **Use this setup**.
+- **Desktop** · Open **Presets → TinyASR · English + Arabic**. Download the
+  missing packs, then choose **English** or **Arabic** on the preset.
+- **Switch languages offline** · Stop captions and pick the spoken language in
+  **Live captions** on Android or **Home** on desktop. Start captions again.
+  To choose a dialect on Android, select Arabic first and open the spoken
+  language list.
+
+The English pack also covers Spanish, Italian and Portuguese. The Arabic
+pack includes Gulf Arabic and other dialects. TinyASR listens for one
+language at a time. For English speech with Arabic subtitles, select English
+and add an English → Arabic translator.
+
+On Android FOSS, [import two separate ZIPs](#offline-android-import). Each
+contains the original `silero_vad.onnx.gz` plus one speech file. Use
+`en-es-it-pt.tzf.gz` for English and `ar.tzf.gz` for Arabic. If you already have
+one pack, import only the other. To prepare both from the same Downloads folder,
+run these commands in the repository root.
+
+```sh
+python scripts/tinyasr/offline_zip.py en-es-it-pt --models ~/Downloads
+python scripts/tinyasr/offline_zip.py ar --models ~/Downloads
+```
+
 ## Try it
 
 [Desktop 1.1.0 downloads](https://github.com/Sal7one/Hearth/releases/tag/desktop-v1.1.0)

@@ -122,6 +122,7 @@ fun CaptionHome(
             }
             }
             Column(Modifier.fillMaxWidth().glassPanel().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                TinyAsrCaptionButtons(cfg, speech.orEmpty(), enabled = !running, update = ::update)
                 CaptionLanguageFields(cfg, ::update, enabled = !running, compact = true)
                 if (engineReady) CaptionSpeechTimingControls(cfg, ::update)
             }

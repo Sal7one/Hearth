@@ -27,4 +27,10 @@
     <string name="speech_tstt_import">استورد ملف ‎.tstt الأصلي من SPE Labs. احتفظ باسم الملف ليتمكن Hearth من التحقق من النموذج.</string>
     <string name="setup_preset_saved_timing">التوقيت المحفوظ</string>
     <string name="setup_preset_saved_timing_detail">احتفظ بحدّ %1$s ث ووقفة %2$s ث. اضغط على هذه البطاقة لاختيار التوقيت التلقائي.</string>
+    <string name="setup_tinyasr_pair">TinyASR · العربية والإنجليزية</string>
+    <string name="setup_tinyasr_pair_detail">ثبّت الحزمتين لعرض النص دون إنترنت. اختر لغة واحدة في كل مرة وبدّل بينهما في شاشة التسميات المباشرة قبل البدء.</string>
+    <string name="setup_tinyasr_start">لغة البدء</string>
+    <string name="setup_tinyasr_import">استورد ملف ZIP منفصلًا لكل حزمة. اترك الملفين مضغوطين وضعهما مباشرةً داخل ملف ZIP دون مجلدات فرعية.</string>
+    <string name="setup_tinyasr_import_pack">استيراد %1$s</string>
+    <string name="setup_tinyasr_download_pair">تنزيل الحزمتين</string>
 </resources>

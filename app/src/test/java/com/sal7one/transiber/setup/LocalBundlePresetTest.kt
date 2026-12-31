@@ -3,6 +3,8 @@ package com.sal7one.transiber.setup
 import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
+import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.caption.CaptionDisplay
 import com.sal7one.transiber.caption.CaptionEngineChoice
@@ -306,6 +308,51 @@ class LocalBundlePresetTest {
         }
         assertNull(LocalBundlePresets.create(LocalBundleKind.TINYASR_CAPTIONS, "auto", "en"))
         assertNull(LocalBundlePresets.create(LocalBundleKind.TINYASR_CAPTIONS, "zz", "en"))
+    }
+
+    @Test fun englishArabicKeepsBothInstallationsAndActivatesOnlyTheSpokenPack() {
+        val duo = LocalBundleKind.TINYASR_EN_AR
+        val packs = TinyAsrEnglishArabic.packs
+        val profiles = packs.map { SpeechProfile.fromId(it.id) }.toSet()
+        for (source in listOf("en", "ar", "ar-gulf")) {
+            val choices = LocalBundlePresets.choices(false, source, "ar", false, false, true)
+            val bundle = choices.single { it.kind == duo }
+            val primary = checkNotNull(TinyAsrEnglishArabic.forLanguage(source))
+            val companion = packs.single { it != primary }
+            assertEquals(packs.map { it.id }, bundle.speechModels.map { it.id })
+            assertEquals(4, bundle.speechDownloadIds.distinct().size)
+            assertEquals(packs.sumOf { it.model.bytes } + TinyAsrCatalog.vad.bytes, bundle.downloadBytes)
+            assertEquals(source, bundle.setup.speech?.sourceLanguage)
+            assertEquals(primary.id, bundle.setup.speech?.model?.catalogId)
+            assertEquals(companion.id, bundle.companionSpeech?.id)
+            assertEquals(bundle.setup, PortableSetup.parse(bundle.setup.toJson()))
+            val active = SpeechProfile.fromId(primary.id)
+            assertEquals(bundle, LocalBundlePresets.selected(choices, null, active, null, null, profiles))
+            assertEquals(LocalBundleKind.TINYASR_CAPTIONS,
+                LocalBundlePresets.selected(choices, null, active, null, null, setOf(active))?.kind)
+            val empty = PortableSetupPreview(emptyList(), missingSpeechCatalogId = primary.id)
+            val missing = PortableSetupPreview(emptyList(), missingSpeechCatalogId = companion.id)
+            val one = PortableSetupPreview(emptyList(), speechModelId = "first", speechEngine = CaptionEngineChoice.TINYASR)
+            val two = one.copy(speechModelId = "other")
+            assertEquals(bundle.downloadBytes, bundle.missingSpeechBytes(empty.withCompanion(missing)))
+            assertEquals(primary.model.bytes, bundle.missingSpeechBytes(empty.withCompanion(two)))
+            assertEquals(companion.model.bytes, bundle.missingSpeechBytes(one.withCompanion(missing)))
+            assertFalse(one.withCompanion(missing).ready)
+            assertFalse(one.withCompanion(missing.copy(issues = listOf("Damaged"), missingSpeechCatalogId = null)).ready)
+            val ready = one.withCompanion(two)
+            assertTrue(ready.ready)
+            assertEquals(0L, bundle.missingSpeechBytes(ready))
+            val config = PortableSetupPlan.apply(CaptionOverlayConfig(showPartial = false), bundle.setup, ready, duo.live)
+            assertEquals("first", config.modelId)
+            assertTrue(config.showPartial)
+            assertEquals(source, config.streamLanguage)
+            assertEquals(CaptionMode.CAPTIONS, config.mode)
+        }
+        val ar = checkNotNull(LocalBundlePresets.create(duo, "ar", "en"))
+        assertEquals("ar-gulf", ar.withSavedDialect("ar-gulf").setup.speech?.sourceLanguage)
+        assertEquals(ar, ar.withSavedDialect("en"))
+        assertNull(LocalBundlePresets.create(duo, "en", "ar", translationOnly = true))
+        for (source in listOf("es", "auto", "ar-unknown")) assertNull(LocalBundlePresets.create(duo, source, "en"))
     }
 
     @Test fun everyRecipeRetainsAnImmutableCatalogReferenceAcrossJsonExport() {

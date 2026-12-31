@@ -30,8 +30,17 @@ internal data class PortableSetupPreview(
     val missingTranslationIds: List<String> = emptyList(),
     val notes: List<String> = emptyList(),
     val speechEngine: CaptionEngineChoice? = null,
+    val companionSpeechModelId: String? = null,
+    val missingCompanionSpeechCatalogId: String? = null,
 ) {
-    val ready get() = issues.isEmpty() && missingSpeechCatalogId == null && missingTranslationIds.isEmpty()
+    val missingSpeechCatalogIds get() = listOfNotNull(missingSpeechCatalogId, missingCompanionSpeechCatalogId)
+    val ready get() = issues.isEmpty() && missingSpeechCatalogIds.isEmpty() && missingTranslationIds.isEmpty()
+
+    fun withCompanion(other: PortableSetupPreview) = copy(
+        issues = (issues + other.issues).distinct(),
+        companionSpeechModelId = other.speechModelId,
+        missingCompanionSpeechCatalogId = other.missingSpeechCatalogId,
+    )
 }
 
 /** Reuses the production catalog/installers. JSON cannot introduce a download host or executable stage. */
@@ -41,6 +50,14 @@ internal class PortableSetupActions(context: Context) {
     private val speechStore get() = LocalSpeechModels(File(context.filesDir, "speech-models"))
     private val verifier = SetupModelVerifier()
     private val catalogInstallations = SpeechCatalogInstallations(File(context.filesDir, "speech-models"), verifier)
+
+    suspend fun preview(bundle: LocalBundlePreset, fullIntegrity: Boolean = false): PortableSetupPreview {
+        val primary = preview(bundle.setup, fullIntegrity)
+        val other = bundle.companionSpeech ?: return primary
+        val companion = PortableSpeechStage(PortableModelRef(other.family, catalogId = other.id),
+            if (other.profile == SpeechProfile.TINYASR_AR) "ar" else "en")
+        return primary.withCompanion(preview(bundle.setup.copy(speech = companion), fullIntegrity))
+    }
 
     suspend fun preview(setup: PortableSetup, fullIntegrity: Boolean = false): PortableSetupPreview = withContext(Dispatchers.IO) {
         val issues = mutableListOf<String>(); val notes = mutableListOf<String>()
@@ -220,11 +237,18 @@ internal class PortableSetupActions(context: Context) {
         if (matched == null && issues.isNotEmpty()) error(issues.joinToString("\n"))
         return matched?.id
     }
-    suspend fun downloadMissing(setup: PortableSetup) = withContext(Dispatchers.IO) {
+    suspend fun downloadMissing(bundle: LocalBundlePreset) = enqueueMissing {
+        preview(bundle).also { check(it.issues.isEmpty()) { it.issues.joinToString("\n") } }
+    }
+    suspend fun downloadMissing(setup: PortableSetup) = enqueueMissing { preview(setup) }
+
+    private suspend fun enqueueMissing(resolve: suspend () -> PortableSetupPreview) = withContext(Dispatchers.IO) {
         check(ByokPolicy.FEATURE_BYOK) { "Import models in the offline build." }; idle()
         com.sal7one.transiber.runtime.LocalModelPolicy.requireAllowed(context, "model downloads")
-        val state = preview(setup); val downloads = FileDownloads(context)
-        state.missingSpeechCatalogId?.let { id ->
+        val state = resolve()
+        idle()
+        val downloads = FileDownloads(context)
+        state.missingSpeechCatalogIds.forEach { id ->
             val artifact = checkNotNull(SpeechArtifactCatalog.find(id))
             val components = artifact.components
             if (components != null) SpeechComponents.enqueue(context, downloads, components)
@@ -240,9 +264,18 @@ internal class PortableSetupActions(context: Context) {
     private fun idle() {
         check(!CaptionCaptureService.running.value && !ReadingOverlayService.running.value && LocalWorkGate.owner.value == null) { "Stop the current session before applying a setup." }
     }
+    suspend fun apply(bundle: LocalBundlePreset) {
+        idle()
+        applyVerified(bundle.setup, preview(bundle, fullIntegrity = true), bundle.kind.live)
+    }
+
     suspend fun apply(setup: PortableSetup, liveOverlay: Boolean = false) {
-        idle(); val state = preview(setup, fullIntegrity = true)
-        check(state.ready) { (state.issues + listOfNotNull(state.missingSpeechCatalogId) + state.missingTranslationIds).joinToString("\n").ifBlank { "Install the required models first." } }
+        idle()
+        applyVerified(setup, preview(setup, fullIntegrity = true), liveOverlay)
+    }
+
+    private suspend fun applyVerified(setup: PortableSetup, state: PortableSetupPreview, liveOverlay: Boolean) {
+        check(state.ready) { (state.issues + state.missingSpeechCatalogIds + state.missingTranslationIds).joinToString("\n").ifBlank { "Install the required models first." } }
         idle()
         setup.voice?.takeIf { it.choice == CaptionSpeakerChoice.NATIVE }?.let {
             val family = it.family ?: "supertonic"

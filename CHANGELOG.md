@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Android and desktop can [set up TinyASR for English and Arabic](docs/models/tinyasr.md#english--arabic)
+  together. Keep both packs installed and switch the spoken language between sessions.
+  Android FOSS supports the same choice through offline imports.
+
 ## Android 0.34.0 · build 130 and Quest 0.7.0 · build 9
 
 - Android and Quest automatically select packed ARM I8MM for verified Cohere Nano Q8 and Nemotron 3.5 Q8 CPU sessions on compatible devices. Existing models and CPU fallbacks remain available.

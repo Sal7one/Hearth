@@ -28,6 +28,7 @@ import com.sal7one.hearth.desktop.copyToClipboard
 import com.sal7one.hearth.desktop.finalTranscript
 import com.sal7one.hearth.desktop.openPath
 import com.sal7one.hearth.desktop.useVerifiedModel
+import com.sal7one.hearth.desktop.ui.language.withSpokenLanguage
 import com.sal7one.hearth.desktop.withSpeechTuning
 import com.sal7one.hearth.core.PipelineStage
 import com.sal7one.hearth.core.EngineSelection
@@ -237,7 +238,7 @@ internal fun HearthDesktopRoot(
         }
     }
 
-    fun sourceLanguage(code: String) = controller.updateConfig { it.copy(sourceLanguage = code) }
+    fun sourceLanguage(code: String) = controller.updateConfig { it.withSpokenLanguage(code, models::verifiedSelection) }
     fun targetLanguage(code: String) = controller.updateConfig { it.copy(targetLanguage = code) }
     fun swapLanguages() = controller.updateConfig { current ->
         val choices = com.sal7one.hearth.desktop.ui.language.pipelineLanguages(current, controller.capabilities, models.library.catalog,
@@ -396,7 +397,7 @@ internal fun HearthDesktopRoot(
                 navigate(DesktopScreen.DOWNLOADS)
             }
         },
-        onLanguage = { code -> controller.updateConfig { current -> current.copy(sourceLanguage = code) } },
+        onLanguage = ::sourceLanguage,
         onDevice = { id -> deviceId = id?.takeIf(String::isNotBlank) },
         onRefreshDevices = { controller.refreshDevices() },
         onResponsiveness = { level -> withSpeechOptions("windowMs", level.windowMs.toString()) },
@@ -583,7 +584,7 @@ internal fun HearthDesktopRoot(
         },
     )
 
-    val definitions = BuiltInPresets.forCatalog(models.library.catalog)
+    val definitions = BuiltInPresets.forCatalog(models.library.catalog, config.sourceLanguage)
     val presets = presetsState(
         definitions = definitions,
         catalog = models.library.catalog,
@@ -596,8 +597,8 @@ internal fun HearthDesktopRoot(
     )
 
     val presetsActions = PresetsActions(
-        onApply = { id ->
-            val definition = definitions.first { it.id == id }
+        onApply = { id, language ->
+            val definition = definitions.first { it.id == id }.withSpeechLanguage(language)
             controller.updateConfig { current ->
                 applyDesktopPreset(current, definition, controller.capabilities, models.library.catalog, ::verifiedForUse)
             }
@@ -957,7 +958,7 @@ internal fun HearthDesktopRoot(
                             else failure(translate.readinessIssue ?: translate.languages.issue ?: "Configure translation first")
                         },
                         onSwapLanguages = ::swapLanguages,
-                        onSourceLanguage = ::sourceLanguage,
+                        onSourceLanguage = { code -> controller.updateConfig { it.copy(sourceLanguage = code) } },
                         onTargetLanguage = ::targetLanguage,
                         onOpenSetup = {
                             navigate(if (com.sal7one.hearth.desktop.ui.language.stageSetupIssue(config, PipelineStage.TRANSLATION,

@@ -2,9 +2,11 @@ package com.sal7one.hearth.desktop.ui.language
 
 import com.sal7one.hearth.core.*
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
 import com.sal7one.hearth.desktop.selection
+import com.sal7one.hearth.desktop.useVerifiedModel
 import com.sal7one.hearth.desktop.runtime.DesktopCloudRoutes
 import java.util.Locale
 import java.net.URI
@@ -108,6 +110,34 @@ internal fun pipelineLanguages(
     val reverseRiva = family != "riva-translate" || config.sourceLanguage == "en" || config.targetLanguage == "en"
     return PipelineLanguageState(config.sourceLanguage, config.targetLanguage, options(sourceCodes), options(targetCodes),
         config.targetLanguage in reverseSources && config.sourceLanguage in reverseTargets && config.sourceLanguage != "auto" && reverseRiva, issue)
+}
+
+private fun PipelineConfig.otherTinyAsrPack() = speech?.takeIf { route ->
+    route.engineId == "tinyasr-local" && TinyAsrEnglishArabic.packs.any { it.id == route.modelId }
+}?.let { route -> TinyAsrEnglishArabic.packs.single { it.id != route.modelId } }
+
+/** Offer the other pack without widening validation of the currently selected checkpoint. */
+internal fun spokenLanguages(
+    config: PipelineConfig, capabilities: List<EngineDescriptor>, catalog: List<DesktopModelCard>,
+    installations: Map<String, DesktopModelStatus>,
+): PipelineLanguageState {
+    val current = pipelineLanguages(config, capabilities, catalog)
+    val other = config.otherTinyAsrPack() ?: return current
+    val status = installations[other.id]?.takeIf { it.ready && !it.checking && it.path != null } ?: return current
+    val card = catalog.firstOrNull { it.id == other.id && it.engineId == "tinyasr-local" && it.stage == PipelineStage.STT }
+        ?: return current
+    val alternative = config.copy(speech = EngineSelection(card.engineId, card.id, status.path.toString(), options = card.options))
+    val options = pipelineLanguages(alternative, capabilities, catalog).sources.filter { it.code in other.languages }
+    return current.copy(sources = (current.sources + options).distinctBy { it.code }.sortedBy { it.label })
+}
+
+/** Switch the verified checkpoint and its source atomically. Only tuning travels between packs. */
+internal fun PipelineConfig.withSpokenLanguage(code: String, verified: (String) -> EngineSelection?): PipelineConfig {
+    val other = otherTinyAsrPack()?.takeIf { code in it.languages } ?: return copy(sourceLanguage = code)
+    val route = requireNotNull(verified(other.id)?.takeIf {
+        it.modelId == other.id && it.engineId == "tinyasr-local" && it.modelPath.isNotBlank()
+    }) { "Finish preparing ${other.label} before switching the spoken language." }
+    return useVerifiedModel(PipelineStage.STT, route).copy(sourceLanguage = code)
 }
 
 /** Only explicit model/engine Use may repair a forced direction; supported choices and all stages stay intact. */

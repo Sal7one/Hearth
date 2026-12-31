@@ -4,6 +4,7 @@ import com.sal7one.common_jni.speech.SpeechProfile
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.common_jni.translation.TranslationCatalog
 import com.sal7one.hearth.core.models.TinyAsrCatalog
+import com.sal7one.hearth.core.models.TinyAsrEnglishArabic
 import com.sal7one.transiber.caption.SpeechTuning
 import com.sal7one.transiber.caption.sentenceContextLanguages
 import com.sal7one.transiber.models.SpeechArtifact
@@ -24,6 +25,7 @@ internal enum class LocalBundleKind(
     PARAKEET_FAST(false, SpeechProfile.PARAKEET_110M, LocalBundleTiming.FASTER),
     PARAKEET_UNIFIED(false, SpeechProfile.PARAKEET_UNIFIED_EN, LocalBundleTiming.AUTO),
     SHORT_CAPTIONS(false), PHONON_CAPTIONS(false), STREAMING_CAPTIONS(false), COMPACT_CAPTIONS(false), TINYASR_CAPTIONS(false),
+    TINYASR_EN_AR(false),
     COHERE_NANO_Q8(false, SpeechProfile.COHERE_TRANSCRIBE_2_NANO_Q8),
     PARAKEET_ACCURACY_TRANSLATION(true, SpeechProfile.PARAKEET_110M, LocalBundleTiming.AUTO),
     PARAKEET_FAST_TRANSLATION(true, SpeechProfile.PARAKEET_110M, LocalBundleTiming.FASTER),
@@ -38,6 +40,7 @@ internal enum class LocalBundleKind(
 
     // This configures the overlay. A phrase translator can still show live source drafts.
     val live get() = timing == LocalBundleTiming.AUTO ||
+        this == TINYASR_EN_AR ||
         this == STREAMING_CAPTIONS || this == STREAMING_TRANSLATION || this == SENTENCE_TRANSLATION
 }
 
@@ -48,9 +51,29 @@ internal data class LocalBundlePreset(
     val translatorId: String?,
     val downloadBytes: Long,
     val setup: PortableSetup,
+    val companionSpeech: SpeechArtifact? = null,
 ) {
-    val speechDownloadIds: List<String> get() = speech?.components?.parts?.map { it.id }
-        ?: listOfNotNull(speech?.id)
+    // The portable recipe describes the active decoder. Keep both installs independent.
+    val speechModels: List<SpeechArtifact> get() = listOfNotNull(speech, companionSpeech)
+        .sortedBy { it.profile == SpeechProfile.TINYASR_AR }
+    val speechDownloadIds: List<String> get() = speechModels.flatMap { model ->
+        model.components?.parts?.map { it.id } ?: listOf(model.id)
+    }
+
+    fun missingSpeechBytes(preview: PortableSetupPreview): Long {
+        val missing = speechModels.filter { it.id in preview.missingSpeechCatalogIds }
+        if (companionSpeech == null) return missing.sumOf { it.bytes }
+        // Each install includes its own verified VAD copy. The second transfer can reuse the first.
+        return missing.sumOf { it.bytes - TinyAsrCatalog.vad.bytes } +
+            if (missing.size == 2) TinyAsrCatalog.vad.bytes else 0L
+    }
+
+    fun withSavedDialect(language: String): LocalBundlePreset {
+        val stage = setup.speech ?: return this
+        if (speech?.profile != SpeechProfile.TINYASR_AR || stage.sourceLanguage != "ar" ||
+            language !in TinyAsrEnglishArabic.arabic.languages) return this
+        return copy(setup = setup.copy(speech = stage.copy(sourceLanguage = language)))
+    }
 
     // A suggested card or an imported recipe must never erase a per-model override.
     suspend fun apply(
@@ -88,10 +111,13 @@ internal object LocalBundlePresets {
     fun selected(
         choices: List<LocalBundlePreset>, preferred: LocalBundleKind?,
         activeProfile: SpeechProfile?, activeTiming: SpeechTuning?, activeTranslator: String?,
+        installedProfiles: Set<SpeechProfile> = emptySet(),
     ): LocalBundlePreset? {
         choices.firstOrNull { it.kind == preferred }?.let { return it }
         if (activeProfile != null) {
             val sameModel = choices.filter { it.speech?.profile == activeProfile }
+            sameModel.firstOrNull { it.kind == LocalBundleKind.TINYASR_EN_AR &&
+                it.companionSpeech?.profile in installedProfiles }?.let { return it }
             val matches = sameModel.filter { it.kind.timing == null || it.kind.timing.savedOverride == activeTiming }
                 .ifEmpty { sameModel }
             matches.firstOrNull { it.translatorId == activeTranslator }?.let { return it }
@@ -109,7 +135,7 @@ internal object LocalBundlePresets {
             if (translationOnly) available.sortedBy { it.kind != LocalBundleKind.QUICKMT_TRANSLATION }
             else if (!translates && source in liveLanguages && (source != "en" || !supportsArm64Speech))
                 available.sortedBy { it.kind != LocalBundleKind.STREAMING_CAPTIONS }
-            else available.distinctBy { Triple(it.speech?.id, it.translatorId, it.kind.timing) }
+            else available.distinctBy { Triple(it.speechDownloadIds, it.translatorId, it.kind.timing) }
         }
 
     fun translationBytes(id: String): Long =
@@ -172,11 +198,13 @@ internal object LocalBundlePresets {
                 .takeIf { source in it.sourceLanguages && target in it.targetLanguages }?.id ?: return null
             else -> null
         }
-        val tinyPack = if (kind == LocalBundleKind.TINYASR_CAPTIONS) {
-            TinyAsrCatalog.packs.firstOrNull { source in it.languages }
+        val tinyPack = when (kind) {
+            LocalBundleKind.TINYASR_EN_AR -> TinyAsrEnglishArabic.forLanguage(source) ?: return null
+            LocalBundleKind.TINYASR_CAPTIONS -> TinyAsrCatalog.packs.firstOrNull { source in it.languages }
                 ?: TinyAsrCatalog.packs.firstOrNull { pack -> pack.languages.any { TinyAsrCatalog.translationLanguage(it) == source } }
                 ?: return null
-        } else null
+            else -> null
+        }
         val spoken = tinyPack?.languages?.firstOrNull { it == source || TinyAsrCatalog.translationLanguage(it) == source } ?: source
         val artifact = if (translationOnly) null else {
             val short = shortSpeech[source]?.id
@@ -191,7 +219,7 @@ internal object LocalBundlePresets {
                 }
                 LocalBundleKind.SHORT_CAPTIONS -> short
                 LocalBundleKind.PHONON_CAPTIONS -> phonon
-                LocalBundleKind.TINYASR_CAPTIONS -> tinyPack?.id
+                LocalBundleKind.TINYASR_CAPTIONS, LocalBundleKind.TINYASR_EN_AR -> tinyPack?.id
                 LocalBundleKind.STREAMING_CAPTIONS, LocalBundleKind.STREAMING_TRANSLATION,
                 LocalBundleKind.SENTENCE_TRANSLATION, LocalBundleKind.BROAD_TRANSLATION -> streaming.id
                 LocalBundleKind.COMPACT_CAPTIONS -> "whisper-tiny-q5_1"
@@ -206,7 +234,12 @@ internal object LocalBundlePresets {
         val setup = PortableSetup(name = kind.name.lowercase().replace('_', ' '),
             speech = artifact?.let { PortableSpeechStage(PortableModelRef(it.family, catalogId = it.id), spoken) },
             translation = translatorId?.let { PortableTranslationStage(it, source, target) })
+        val companion = if (kind == LocalBundleKind.TINYASR_EN_AR) {
+            val other = TinyAsrEnglishArabic.packs.single { it.id != artifact?.id }
+            SpeechArtifactCatalog.find(other.id) ?: return null
+        } else null
+        val companionBytes = companion?.let { it.bytes - TinyAsrCatalog.vad.bytes } ?: 0L
         return LocalBundlePreset(kind, artifact, translatorId,
-            (artifact?.bytes ?: 0) + (translatorId?.let(::translationBytes) ?: 0), setup)
+            (artifact?.bytes ?: 0) + companionBytes + (translatorId?.let(::translationBytes) ?: 0), setup, companion)
     }
 }

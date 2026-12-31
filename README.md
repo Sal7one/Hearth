@@ -22,6 +22,10 @@ brings [Telegram TinyASR](docs/models/tinyasr.md) to Windows and Mac. Choose a
 spoken language and one of 38 packs. Local captions work offline without an API key.
 Try **Presets → Spanish captions** or [follow the setup guide](docs/desktop.md#try-local-captions).
 
+**English + Arabic captions in current source** · [TinyASR setup](docs/models/tinyasr.md#english--arabic)
+lets you install both languages together on Android and desktop. Choose the
+spoken language before starting captions. Both packs work offline.
+
 **[Android 0.34.0 · build 130](docs/releases/0.34.0.md)** and **Quest 0.7.0**
 can speed up local **Cohere Nano Q8** and **Nemotron 3.5 Q8** on ARM64 devices
 that support I8MM. Select the regular model and CPU. Hearth checks the

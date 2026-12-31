@@ -8,7 +8,7 @@ import java.util.Locale
 import com.sal7one.hearth.core.EngineKind
 import com.sal7one.hearth.desktop.data.DesktopModelCard
 import com.sal7one.hearth.desktop.data.DesktopModelStatus
-import com.sal7one.hearth.desktop.ui.language.pipelineLanguages
+import com.sal7one.hearth.desktop.ui.language.spokenLanguages
 import com.sal7one.hearth.desktop.ui.language.stageSetupState
 
 /**
@@ -42,7 +42,7 @@ internal fun homeState(
     val setup=states.entries.firstOrNull {it.value.issue!=null}
     val pending=states.entries.firstOrNull {it.value.verifying}
     val verifying=setup==null && pending!=null
-    val languages=pipelineLanguages(config,capabilities,catalog)
+    val languages = spokenLanguages(config, capabilities, catalog, installations)
 
     return HomeState(
         sourceLanguage = config.sourceLanguage,

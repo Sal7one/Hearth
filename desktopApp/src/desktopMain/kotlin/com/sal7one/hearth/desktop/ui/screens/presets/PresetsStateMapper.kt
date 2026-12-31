@@ -25,7 +25,8 @@ internal fun presetsState(
 ): PresetsState {
     val cards = catalog.associateBy { it.id }
     val supported = definitions.filter { preset ->
-        preset.stages.all { (stage, id) -> cards[id]?.stage == stage }
+        preset.stages.all { (stage, id) -> cards[id]?.stage == stage } &&
+            (preset.alternateSpeech == null || cards[preset.alternateSpeech.modelId]?.stage == PipelineStage.STT)
     }
     fun unavailable(card: DesktopModelCard): String? {
         val engine = engines?.firstOrNull { it.id == card.engineId && it.stage == card.stage }
@@ -33,10 +34,10 @@ internal fun presetsState(
         return engine?.unavailableReason ?: "${card.name} cannot run on this desktop build."
     }
     val hasCompactStarter = supported.any { preset ->
-        preset.featured && !preset.fallback && preset.stages.values.none { unavailable(cards.getValue(it)) != null }
+        preset.featured && !preset.fallback && preset.modelIds.none { unavailable(cards.getValue(it)) != null }
     }
     return PresetsState(supported.filter { !it.fallback || !hasCompactStarter }.map { preset ->
-        val presetCards = preset.stages.values.map(cards::getValue)
+        val presetCards = preset.modelIds.map(cards::getValue)
         val verifiedPaths = presetCards.associate { it.id to verifiedPath(it.id) }
         val stages = presetCards.map { card ->
             val ready = verifiedPaths[card.id] != null
@@ -51,11 +52,13 @@ internal fun presetsState(
             PresetStage(stageLabel(stage), card.name, ready, activity)
         }
         val downloads = presetCards.filterIndexed { index, _ -> !stages[index].installed && stages[index].activity == null }
-        val source = preset.sourceLanguage
+        val choices = preset.alternateSpeech?.let { listOf(preset.sourceLanguage, it.language) }.orEmpty()
+        val selected = preset.withSpeechLanguage(config.sourceLanguage.takeIf { it in choices })
+        val source = selected.sourceLanguage
         val target = preset.targetLanguage
         val active = PipelineStage.entries.all { stage ->
             val route = config.selection(stage)
-            val id = preset.stages[stage]
+            val id = selected.stages[stage]
             if (id == null) route == null
             else route?.modelId == id && route.engineId == cards.getValue(id).engineId && route.modelPath == verifiedPaths[id]
         } &&
@@ -66,10 +69,13 @@ internal fun presetsState(
             id = preset.id,
             title = preset.title,
             description = preset.description,
-            languages = if (target == null) "${languageLabel(source)} · original captions"
+            languages = if (choices.isNotEmpty()) "Original captions · two packs"
+                else if (target == null) "${languageLabel(source)} · original captions"
                 else "${languageLabel(source)} → ${languageLabel(target)}",
             stages = stages,
             active = active,
+            speechLanguages = choices,
+            activeLanguage = source.takeIf { active },
             downloadIds = downloads.map { it.id },
             downloadBytes = downloads.sumOf { it.bytes },
             totalBytes = presetCards.sumOf { it.bytes },
@@ -78,7 +84,7 @@ internal fun presetsState(
             measurements = presetCards.flatMap { card ->
                 desktopMeasurements(card.id).filter { reading ->
                     when (card.stage) {
-                        PipelineStage.STT -> source == "auto" || reading.language == source
+                        PipelineStage.STT -> card.id == selected.speechId && (source == "auto" || reading.language == source)
                         PipelineStage.TRANSLATION -> reading.language == "$source→$target"
                         PipelineStage.TTS -> reading.language == target && reading.title.endsWith(" · ${preset.voiceStyle}")
                         null -> false
@@ -96,6 +102,12 @@ internal fun applyDesktopPreset(
     catalog: List<DesktopModelCard>,
     verified: (String) -> EngineSelection?,
 ): PipelineConfig {
+    definition.alternateSpeech?.let { other ->
+        val card = catalog.firstOrNull { it.id == other.modelId && it.stage == PipelineStage.STT }
+        require(card != null && verified(other.modelId)?.let {
+            it.modelId == card.id && it.engineId == card.engineId && it.modelPath.isNotBlank()
+        } == true) { "Finish preparing both speech packs before using this preset." }
+    }
     val routes = definition.stages.mapValues { (stage, id) ->
         val card = requireNotNull(catalog.firstOrNull { it.id == id && it.stage == stage }) {
             "The preset is unavailable on this build."

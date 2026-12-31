@@ -17,6 +17,7 @@ import com.sal7one.hearth.desktop.ui.components.Chip
 import com.sal7one.hearth.desktop.ui.components.ChipTone
 import com.sal7one.hearth.desktop.ui.components.HearthButton
 import com.sal7one.hearth.desktop.ui.components.HearthCard
+import com.sal7one.hearth.desktop.ui.language.languageLabel
 import com.sal7one.hearth.desktop.ui.screens.models.ModelMeasurements
 import com.sal7one.hearth.desktop.ui.screens.models.formatBytes
 import com.sal7one.hearth.desktop.ui.theme.HearthTheme
@@ -84,8 +85,15 @@ internal fun PresetCard(
 @Composable
 internal fun PresetPrimaryAction(preset: PresetView, actions: PresetsActions) {
     when {
-        preset.unavailableReason != null || preset.ready && preset.active -> Unit
-        preset.ready -> HearthButton("Use preset", { actions.onApply(preset.id) }, tone = ButtonTone.Primary, size = ButtonSize.Small)
+        preset.unavailableReason != null -> Unit
+        preset.ready && preset.speechLanguages.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            preset.speechLanguages.forEach { code ->
+                HearthButton(languageLabel(code), { actions.onApply(preset.id, code) },
+                    enabled = code != preset.activeLanguage, tone = ButtonTone.Primary, size = ButtonSize.Small)
+            }
+        }
+        preset.ready && preset.active -> Unit
+        preset.ready -> HearthButton("Use preset", { actions.onApply(preset.id, null) }, tone = ButtonTone.Primary, size = ButtonSize.Small)
         preset.downloadIds.isNotEmpty() -> HearthButton("Download ${formatBytes(preset.downloadBytes)}",
             { actions.onDownload(preset.id) }, tone = ButtonTone.Secondary, size = ButtonSize.Small)
         else -> HearthButton("View progress", actions.onOpenDownloads, tone = ButtonTone.Ghost, size = ButtonSize.Small)
