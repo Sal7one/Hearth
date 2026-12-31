@@ -1,0 +1,1433 @@
+[
+  {
+    "model": "Vosk Small",
+    "model_id": "vosk-model-small-en-us-0.15",
+    "engine": "vosk-local",
+    "measured_utc": "2026-12-31T20:02:02+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · Vosk 0.3.42 (Kaldi) · tree-verified",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1692.9635,
+    "decode_ms": 1537.6028,
+    "realtime": 36.39431458,
+    "edits": 37,
+    "edits_by_pass": [
+      37,
+      37,
+      37
+    ],
+    "units": 140,
+    "error_pct": 26.42857143,
+    "download_mb": 41.205931,
+    "weights_sha256": {
+      "model-tree-sha256-v1": "1855931c4d84fa0f731a5a7906c1356837335d49ee7f2ca6a6a32389bac7f8e8"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 914.7317,
+        "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 205.0001,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 536.4974,
+          "text": "they also attacked anything that entered the water even a giant dinosaurs such as t rex would be no match for it",
+          "edits": 2
+        },
+        "fleurs-en-1897": {
+          "ms": 348.2434,
+          "text": "in the north the region is bounded by the saw hill and in the south and west by that lana ocean",
+          "edits": 4
+        },
+        "fleurs-en-1677": {
+          "ms": 296.705,
+          "text": "today the only insects that cannot fall back their wings or dragon flies in may flies",
+          "edits": 5
+        },
+        "fleurs-en-1747": {
+          "ms": 150.755,
+          "text": "fellow wrestlers also paid tribute to luna",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 426.625,
+          "text": "the series and in stark contrast to the rest of the country series because more of an arabic slurs and of an african",
+          "edits": 8
+        },
+        "fleurs-en-1682": {
+          "ms": 826.6572,
+          "text": "while no one knows for certain who really is no that really in his life large portion document it measures twenty nine free fourth inches by twenty four and a half inches was roll up for storage",
+          "edits": 18
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 183.8853,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 192.1181,
+          "text": "they also attacked anything that entered the water even a giant dinosaurs such as t rex would be no match for it",
+          "edits": 2
+        },
+        "fleurs-en-1897": {
+          "ms": 204.591,
+          "text": "in the north the region is bounded by the saw hill and in the south and west by that lana ocean",
+          "edits": 4
+        },
+        "fleurs-en-1677": {
+          "ms": 197.5625,
+          "text": "today the only insects that cannot fall back their wings or dragon flies in may flies",
+          "edits": 5
+        },
+        "fleurs-en-1747": {
+          "ms": 92.4799,
+          "text": "fellow wrestlers also paid tribute to luna",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 180.2426,
+          "text": "the series and in stark contrast to the rest of the country series because more of an arabic slurs and of an african",
+          "edits": 8
+        },
+        "fleurs-en-1682": {
+          "ms": 445.1415,
+          "text": "while no one knows for certain who really is no that really in his life large portion document it measures twenty nine free fourth inches by twenty four and a half inches was roll up for storage",
+          "edits": 18
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 213.9773,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 212.5852,
+          "text": "they also attacked anything that entered the water even a giant dinosaurs such as t rex would be no match for it",
+          "edits": 2
+        },
+        "fleurs-en-1897": {
+          "ms": 173.422,
+          "text": "in the north the region is bounded by the saw hill and in the south and west by that lana ocean",
+          "edits": 4
+        },
+        "fleurs-en-1677": {
+          "ms": 132.654,
+          "text": "today the only insects that cannot fall back their wings or dragon flies in may flies",
+          "edits": 5
+        },
+        "fleurs-en-1747": {
+          "ms": 74.1497,
+          "text": "fellow wrestlers also paid tribute to luna",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 146.2727,
+          "text": "the series and in stark contrast to the rest of the country series because more of an arabic slurs and of an african",
+          "edits": 8
+        },
+        "fleurs-en-1682": {
+          "ms": 375.5968,
+          "text": "while no one knows for certain who really is no that really in his life large portion document it measures twenty nine free fourth inches by twenty four and a half inches was roll up for storage",
+          "edits": 18
+        }
+      }
+    ]
+  },
+  {
+    "model": "TranscribePsy 250M",
+    "model_id": "transcribepsy-250m-eu-sub-q8",
+    "engine": "transcribepsy-local",
+    "measured_utc": "2026-12-31T20:02:10+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "TranscribePsy · mel: CPU · encoder: CPU · decoder: CPU",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 455.5598,
+    "decode_ms": 2644.4134,
+    "realtime": 21.16159296,
+    "edits": 18,
+    "edits_by_pass": [
+      18,
+      18,
+      18
+    ],
+    "units": 140,
+    "error_pct": 12.85714286,
+    "download_mb": 304.879584,
+    "weights_sha256": {
+      "transcribepsy-250m-eu-sub.gguf": "a93ef324d38e410b5e49389db95d06364eddbb890b74a69f311e482d2fda6f4b"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 400.9894,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 372.105,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 437.386,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 390.0553,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 299.3623,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 192.922,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 310.9325,
+          "text": "The city doesn't start contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 681.264,
+          "text": "while no one knows for certain who wrote it it is known that early in its life the large parchment document it measures twenty-nine three-fourth inches by twenty-four or a half half inches was rolled up for storage",
+          "edits": 10
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 432.476,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 423.677,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 366.1784,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 316.6239,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 165.0623,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 315.4287,
+          "text": "The city doesn't start contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 693.3869,
+          "text": "while no one knows for certain who wrote it it is known that early in its life the large parchment document it measures twenty-nine three-fourth inches by twenty-four or a half half inches was rolled up for storage",
+          "edits": 10
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 366.1895,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 439.4462,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 313.266,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 261.0584,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 158.0409,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 296.7155,
+          "text": "The city doesn't start contracts to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 701.008,
+          "text": "while no one knows for certain who wrote it it is known that early in its life the large parchment document it measures twenty-nine three-fourth inches by twenty-four or a half half inches was rolled up for storage",
+          "edits": 10
+        }
+      }
+    ]
+  },
+  {
+    "model": "Omnilingual CTC",
+    "model_id": "omnilingual-ctc-300m-v2-int8",
+    "engine": "omnilingual-local",
+    "measured_utc": "2026-12-31T20:02:20+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · ONNX Runtime",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1031.4688,
+    "decode_ms": 2480.4339,
+    "realtime": 22.56056894,
+    "edits": 23,
+    "edits_by_pass": [
+      23,
+      23,
+      23
+    ],
+    "units": 140,
+    "error_pct": 16.42857143,
+    "download_mb": 292.31312,
+    "weights_sha256": {
+      "model.int8.onnx": "e3042b2f3b3ef0af2211bf99d2b4bf94a21f5ac0e9898827e7dd6d003a860e91",
+      "tokens.txt": "7d99997ef207ff14c2cfe825f2aa037528ea250113cc3c6392bfe49326884ba6"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 442.8377,
+        "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 388.7306,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 361.7505,
+          "text": "it also attacked anything that entered the water even a giant dinasour such as trex would be no match for it",
+          "edits": 3
+        },
+        "fleurs-en-1897": {
+          "ms": 333.7785,
+          "text": "in the north the region is bounded by the sahil and in the south and west by the atlantic ocean",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 255.2032,
+          "text": "today the only insects that cannot fold back their wings are dragon flies and may flies",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 160.6855,
+          "text": "fellorestors also paid tribute to luna",
+          "edits": 2
+        },
+        "fleurs-en-1958": {
+          "ms": 277.699,
+          "text": "the city is in start contracts to the rest of the country' cities because is more of an arabic flaer than of an african",
+          "edits": 6
+        },
+        "fleurs-en-1682": {
+          "ms": 648.247,
+          "text": "while no one knows for cernain who roid it is known that early in its life the large parcsment document it measures 2wnt9ine free fourth inches by 2wntyfourad have inches was rolled up for storage",
+          "edits": 9
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 416.289,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 371.7867,
+          "text": "it also attacked anything that entered the water even a giant dinasour such as trex would be no match for it",
+          "edits": 3
+        },
+        "fleurs-en-1897": {
+          "ms": 357.1385,
+          "text": "in the north the region is bounded by the sahil and in the south and west by the atlantic ocean",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 281.5878,
+          "text": "today the only insects that cannot fold back their wings are dragon flies and may flies",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 168.7279,
+          "text": "fellorestors also paid tribute to luna",
+          "edits": 2
+        },
+        "fleurs-en-1958": {
+          "ms": 565.6965,
+          "text": "the city is in start contracts to the rest of the country' cities because is more of an arabic flaer than of an african",
+          "edits": 6
+        },
+        "fleurs-en-1682": {
+          "ms": 915.956,
+          "text": "while no one knows for cernain who roid it is known that early in its life the large parcsment document it measures 2wnt9ine free fourth inches by 2wntyfourad have inches was rolled up for storage",
+          "edits": 9
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 410.5111,
+          "text": "needless to say if you know a romance language it will be easier for you to learn portuguese",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 409.2405,
+          "text": "it also attacked anything that entered the water even a giant dinasour such as trex would be no match for it",
+          "edits": 3
+        },
+        "fleurs-en-1897": {
+          "ms": 325.9788,
+          "text": "in the north the region is bounded by the sahil and in the south and west by the atlantic ocean",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 239.1863,
+          "text": "today the only insects that cannot fold back their wings are dragon flies and may flies",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 161.7964,
+          "text": "fellorestors also paid tribute to luna",
+          "edits": 2
+        },
+        "fleurs-en-1958": {
+          "ms": 299.111,
+          "text": "the city is in start contracts to the rest of the country' cities because is more of an arabic flaer than of an african",
+          "edits": 6
+        },
+        "fleurs-en-1682": {
+          "ms": 626.5782,
+          "text": "while no one knows for cernain who roid it is known that early in its life the large parcsment document it measures 2wnt9ine free fourth inches by 2wntyfourad have inches was rolled up for storage",
+          "edits": 9
+        }
+      }
+    ]
+  },
+  {
+    "model": "Phonon 2",
+    "model_id": "phonon-2",
+    "engine": "phonon-local",
+    "measured_utc": "2026-12-31T20:02:30+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · ONNX Runtime",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1662.837,
+    "decode_ms": 1778.7314,
+    "realtime": 31.46062413,
+    "edits": 20,
+    "edits_by_pass": [
+      20,
+      20,
+      20
+    ],
+    "units": 140,
+    "error_pct": 14.28571429,
+    "download_mb": 339.918748,
+    "weights_sha256": {
+      "tokens.txt": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+      "encoder.int8.onnx": "953ae3bd0b635e4d0929e53cdc1d4757629099b99dee9b88e0812cb6ee6f670a",
+      "decoder.int8.onnx": "d92e2d8fc9c99ef9faf0a2cf1728af4ec08c0a83b99ece29a46037c4a5a757bf",
+      "joiner.int8.onnx": "b848103db33b89be7167d218587ea59e772e40ba6ba1cd787230e7e754839633"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 274.7033,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 253.3241,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 244.6027,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-X would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 204.8174,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 188.3089,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 150.0125,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 235.6892,
+          "text": "The city is in star contracts to the rest of the country cities because it is more of an Arabic flare than of an African",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 473.2235,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life the large Parchment document it measures twenty nine three fourth inches by twenty four and a half inches was roll up for storage.",
+          "edits": 10
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 237.3159,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 249.467,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-X would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 212.0863,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 238.9207,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 149.1297,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 217.251,
+          "text": "The city is in star contracts to the rest of the country cities because it is more of an Arabic flare than of an African",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 458.3176,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life the large Parchment document it measures twenty nine three fourth inches by twenty four and a half inches was roll up for storage.",
+          "edits": 10
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 293.6588,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 286.6328,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-X would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 232.5475,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 238.0719,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 139.6841,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 218.3348,
+          "text": "The city is in star contracts to the rest of the country cities because it is more of an Arabic flare than of an African",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 430.6768,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life the large Parchment document it measures twenty nine three fourth inches by twenty four and a half inches was roll up for storage.",
+          "edits": 10
+        }
+      }
+    ]
+  },
+  {
+    "model": "Qwen3-ASR 0.6B",
+    "model_id": "qwen3-asr-0.6b",
+    "engine": "qwen3-asr-local",
+    "measured_utc": "2026-12-31T20:02:38+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · ONNX Runtime",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 2990.2739,
+    "decode_ms": 7358.2979,
+    "realtime": 7.60501963,
+    "edits": 13,
+    "edits_by_pass": [
+      13,
+      13,
+      13
+    ],
+    "units": 140,
+    "error_pct": 9.28571429,
+    "download_mb": 878.702423,
+    "weights_sha256": {
+      "conv_frontend.onnx": "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e",
+      "encoder.int8.onnx": "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9",
+      "decoder.int8.onnx": "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771",
+      "tokenizer/merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "tokenizer/vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "tokenizer/tokenizer_config.json": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 1013.3992,
+        "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 1079.4011,
+          "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 1164.688,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T. rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 1111.3009,
+          "text": "In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 841.5816,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 481.7072,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 956.8123,
+          "text": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 1
+        },
+        "fleurs-en-1682": {
+          "ms": 1731.5321,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, a large parchment document, it measures twenty-nine three-fourths inches by twenty-four and. Half inches was rolled up for storage.",
+          "edits": 9
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 926.1302,
+          "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 1084.6507,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T. rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 955.677,
+          "text": "In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 675.7108,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 409.764,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 985.4572,
+          "text": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 1
+        },
+        "fleurs-en-1682": {
+          "ms": 1843.0488,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, a large parchment document, it measures twenty-nine three-fourths inches by twenty-four and. Half inches was rolled up for storage.",
+          "edits": 9
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 1232.7161,
+          "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 1170.7142,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T. rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 1102.7797,
+          "text": "In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 733.7374,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 449.1857,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 1086.364,
+          "text": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 1
+        },
+        "fleurs-en-1682": {
+          "ms": 1878.1728,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, a large parchment document, it measures twenty-nine three-fourths inches by twenty-four and. Half inches was rolled up for storage.",
+          "edits": 9
+        }
+      }
+    ]
+  },
+  {
+    "model": "Whisper Tiny Q5_1",
+    "model_id": "whisper-tiny-q5_1",
+    "engine": "whisper-local",
+    "measured_utc": "2026-12-31T20:03:04+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU; threads=4; completedInference=22; decode=file; maxTokens=0; languageDetections=0; detectedLanguage=",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 240.4335,
+    "decode_ms": 4830.9837,
+    "realtime": 11.58356216,
+    "edits": 22,
+    "edits_by_pass": [
+      22,
+      22,
+      22
+    ],
+    "units": 140,
+    "error_pct": 15.71428571,
+    "download_mb": 32.152673,
+    "weights_sha256": {
+      "ggml-tiny-q5_1.bin": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 524.3732,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 689.8299,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 577.3718,
+          "text": "It also attacks anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 1044.6693,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 830.575,
+          "text": "Today, the only insects that can not fold back their wings are dragonflies and may fly.",
+          "edits": 6
+        },
+        "fleurs-en-1747": {
+          "ms": 581.5415,
+          "text": "fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 721.1174,
+          "text": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic fler than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 662.4117,
+          "text": "Well no one knows for certain who really is known that early in its life the large parchment document. It measures 29 free-forth inches by 24 and a half inches was rolled up for storage.",
+          "edits": 11
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 616.2409,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 685.1761,
+          "text": "It also attacks anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 886.7526,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 605.3414,
+          "text": "Today, the only insects that can not fold back their wings are dragonflies and may fly.",
+          "edits": 6
+        },
+        "fleurs-en-1747": {
+          "ms": 553.689,
+          "text": "fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 672.9065,
+          "text": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic fler than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 686.8285,
+          "text": "Well no one knows for certain who really is known that early in its life the large parchment document. It measures 29 free-forth inches by 24 and a half inches was rolled up for storage.",
+          "edits": 11
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 1036.0346,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 759.4774,
+          "text": "It also attacks anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 647.165,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 663.0246,
+          "text": "Today, the only insects that can not fold back their wings are dragonflies and may fly.",
+          "edits": 6
+        },
+        "fleurs-en-1747": {
+          "ms": 570.8823,
+          "text": "fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 586.3111,
+          "text": "The city is in stark contracts to the rest of the country's cities because it is more of an Arabic fler than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 612.2902,
+          "text": "Well no one knows for certain who really is known that early in its life the large parchment document. It measures 29 free-forth inches by 24 and a half inches was rolled up for storage.",
+          "edits": 11
+        }
+      }
+    ]
+  },
+  {
+    "model": "Whisper Small Q5_1",
+    "model_id": "whisper-small-q5_1",
+    "engine": "whisper-local",
+    "measured_utc": "2026-12-31T20:03:20+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU; threads=4; completedInference=22; decode=file; maxTokens=0; languageDetections=0; detectedLanguage=",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 277.3445,
+    "decode_ms": 39192.6695,
+    "realtime": 1.42781803,
+    "edits": 15,
+    "edits_by_pass": [
+      15,
+      15,
+      15
+    ],
+    "units": 140,
+    "error_pct": 10.71428571,
+    "download_mb": 190.085487,
+    "weights_sha256": {
+      "ggml-small-q5_1.bin": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 5750.5439,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 4750.7861,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 4675.6052,
+          "text": "It also attacked anything that entered the water. Even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 5955.3467,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 5821.4124,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 5536.33,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 5389.9218,
+          "text": "The city has to start contracts to the rest of the country's cities because it is more of an Arabic Flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 5609.2644,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document measures 29 3/4 inches by 24 1/2 inches was rolled up for storage.",
+          "edits": 7
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 5395.0859,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 5696.1228,
+          "text": "It also attacked anything that entered the water. Even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 5520.3966,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 5679.6844,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 7951.5825,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 7730.0549,
+          "text": "The city has to start contracts to the rest of the country's cities because it is more of an Arabic Flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 5697.4097,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document measures 29 3/4 inches by 24 1/2 inches was rolled up for storage.",
+          "edits": 7
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 5932.9584,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 4805.3237,
+          "text": "It also attacked anything that entered the water. Even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 5600.9298,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 6257.0284,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 5405.9375,
+          "text": "Fellow wrestlers also pay tribute to Luna.",
+          "edits": 1
+        },
+        "fleurs-en-1958": {
+          "ms": 6336.178,
+          "text": "The city has to start contracts to the rest of the country's cities because it is more of an Arabic Flair than of an African.",
+          "edits": 5
+        },
+        "fleurs-en-1682": {
+          "ms": 6313.2367,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document measures 29 3/4 inches by 24 1/2 inches was rolled up for storage.",
+          "edits": 7
+        }
+      }
+    ]
+  },
+  {
+    "model": "Whisper Turbo Q5_0",
+    "model_id": "whisper-large-v3-turbo-q5_0",
+    "engine": "whisper-local",
+    "measured_utc": "2026-12-31T20:05:28+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU requested, 4 threads. One complete pass. Runtime footer unavailable after stop during pass 2.",
+    "passes": 1,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1223.9355,
+    "decode_ms": 315991.4153,
+    "realtime": 0.17709342,
+    "edits": 9,
+    "edits_by_pass": [
+      9
+    ],
+    "units": 140,
+    "error_pct": 6.42857143,
+    "download_mb": 574.041195,
+    "weights_sha256": {
+      "ggml-large-v3-turbo-q5_0.bin": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 25487.7973,
+        "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 34588.9125,
+          "text": "Needless to say, if you know a Romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 46922.0511,
+          "text": "It also attacked anything that entered the water. Even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 42811.8378,
+          "text": "In the north, the region is bounded by the Sahel and in the south and west by the Atlantic Ocean.",
+          "edits": 0
+        },
+        "fleurs-en-1677": {
+          "ms": 54519.386,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 44684.8837,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 47051.8833,
+          "text": "The city is in stark contrast to the rest of the country's cities because it is more of an Arabic flair than of an African.",
+          "edits": 1
+        },
+        "fleurs-en-1682": {
+          "ms": 45412.4609,
+          "text": "While no one knows for certain who wrote it, it is known that early in its life, the large parchment document, it measures 29 3/4 inches by 24 1/2 inches, was rolled up for storage.",
+          "edits": 6
+        }
+      }
+    ],
+    "diagnostic": true,
+    "note": "System load varied during this single-pass diagnostic. A partial second pass was discarded."
+  },
+  {
+    "model": "Moonshine Tiny",
+    "model_id": "moonshine-tiny-en-v2",
+    "engine": "moonshine-local",
+    "measured_utc": "2026-12-31T20:13:13+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · ONNX Runtime",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1050.3223,
+    "decode_ms": 1100.4892,
+    "realtime": 50.85011284,
+    "edits": 34,
+    "edits_by_pass": [
+      34,
+      34,
+      34
+    ],
+    "units": 140,
+    "error_pct": 24.28571429,
+    "download_mb": 29.858559,
+    "weights_sha256": {
+      "tokens.txt": "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049",
+      "encoder_model.ort": "94e90a4654fc45cdfedb77c4c08e1739f48862998e58fada384b25118134f221",
+      "decoder_model_merged.ort": "cf524c4862d36e9e5ab032eddc73637efd822d70e868ac575cf1a46e1e4708a0",
+      "LICENSE": "6148d7574a6554b7379b633cfd4c4fe5840c3f548d13bc83e00b52dc6fa00abd"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 191.522,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 239.1627,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 289.643,
+          "text": "They also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 124.1393,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 100.802,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 53.3231,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 162.9341,
+          "text": "The city is in stark contracts to the rest of the country cities, because it is more of an Arabic flair than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 153.7876,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 230.3736,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 190.1015,
+          "text": "They also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 127.485,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 161.2416,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 42.1868,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 138.6696,
+          "text": "The city is in stark contracts to the rest of the country cities, because it is more of an Arabic flair than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 160.6644,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 274.4576,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 219.016,
+          "text": "They also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 1
+        },
+        "fleurs-en-1897": {
+          "ms": 159.9536,
+          "text": "In the north, the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 138.953,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 66.7991,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 161.885,
+          "text": "The city is in stark contracts to the rest of the country cities, because it is more of an Arabic flair than of an African.",
+          "edits": 3
+        },
+        "fleurs-en-1682": {
+          "ms": 236.0398,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      }
+    ]
+  },
+  {
+    "model": "Moonshine Base",
+    "model_id": "moonshine-base-en-v2",
+    "engine": "moonshine-local",
+    "measured_utc": "2026-12-31T20:13:19+00:00",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads_requested": 4,
+    "execution": "CPU · ONNX Runtime",
+    "passes": 3,
+    "clips": 7,
+    "audio_ms": 55960.0,
+    "open_ms": 1452.6927,
+    "decode_ms": 1662.8788,
+    "realtime": 33.65248267,
+    "edits": 37,
+    "edits_by_pass": [
+      37,
+      37,
+      37
+    ],
+    "units": 140,
+    "error_pct": 26.42857143,
+    "download_mb": 111.266225,
+    "weights_sha256": {
+      "tokens.txt": "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049",
+      "encoder_model.ort": "7c66495948d0d08ec1af454cd4b5514862ae6511e94712a60e6d83eaec8dc8cf",
+      "decoder_model_merged.ort": "d9d7b333af34bc552580576ddcf248a1c6c839e0d3b43b09afb9376ed009899d",
+      "LICENSE": "6148d7574a6554b7379b633cfd4c4fe5840c3f548d13bc83e00b52dc6fa00abd"
+    },
+    "native_manifest_sha256": "d1510ed056ee25f42cf00dc104bf1bd1fbeb749031d26e92521e209571f7c7e0",
+    "warmup": {
+      "fleurs-en-1994": {
+        "ms": 270.9866,
+        "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+        "edits": 0
+      }
+    },
+    "observations": [
+      {
+        "fleurs-en-1994": {
+          "ms": 205.9719,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 262.4384,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 199.4252,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 209.7279,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 95.2861,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 288.9108,
+          "text": "The cities and star contracts to the rest of the country's cities, because it is more of an Arabic slur than of an African.",
+          "edits": 7
+        },
+        "fleurs-en-1682": {
+          "ms": 204.2484,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 274.9426,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 282.5,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 253.5747,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 313.0172,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 180.1555,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 305.1687,
+          "text": "The cities and star contracts to the rest of the country's cities, because it is more of an Arabic slur than of an African.",
+          "edits": 7
+        },
+        "fleurs-en-1682": {
+          "ms": 252.1588,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      },
+      {
+        "fleurs-en-1994": {
+          "ms": 346.1568,
+          "text": "Needless to say, if you know a romance language, it will be easier for you to learn Portuguese.",
+          "edits": 0
+        },
+        "fleurs-en-1738": {
+          "ms": 261.5588,
+          "text": "It also attacked anything that entered the water, even a giant dinosaur such as T-Rex would be no match for it.",
+          "edits": 0
+        },
+        "fleurs-en-1897": {
+          "ms": 260.6693,
+          "text": "In the north the region is bounded by the Sahil and in the south and west by the Atlantic Ocean.",
+          "edits": 1
+        },
+        "fleurs-en-1677": {
+          "ms": 193.2049,
+          "text": "Today, the only insects that cannot fold back their wings are dragonflies and mayflies.",
+          "edits": 2
+        },
+        "fleurs-en-1747": {
+          "ms": 107.0554,
+          "text": "Fellow wrestlers also paid tribute to Luna.",
+          "edits": 0
+        },
+        "fleurs-en-1958": {
+          "ms": 302.981,
+          "text": "The cities and star contracts to the rest of the country's cities, because it is more of an Arabic slur than of an African.",
+          "edits": 7
+        },
+        "fleurs-en-1682": {
+          "ms": 261.1109,
+          "text": "Half inches was rolled up for storage.",
+          "edits": 27
+        }
+      }
+    ]
+  }
+]

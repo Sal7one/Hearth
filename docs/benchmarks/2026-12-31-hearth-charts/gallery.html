@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearth · Android and Windows speech benchmarks · December 2026</title>
+<style>
+@STYLE@
+:root{color-scheme:dark;--cyan:#54e6ca;--border:#27313e}
+*{box-sizing:border-box}
+body{margin:0;font:16px DM,system-ui,sans-serif;background:#090b10;color:#e4eaf4}
+header{z-index:3;background:#0e1219f5;border-bottom:1px solid var(--border);position:sticky;top:0}
+nav,aside{width:min(95%,1460px);margin:auto;display:flex;align-items:center;gap:20px}
+nav{overflow:auto;white-space:nowrap;scrollbar-width:thin;min-height:59px;font-size:15px;font-weight:580}
+a{color:#b9c7d9;text-decoration:none}
+a:hover,a[aria-current],nav a:hover b{color:var(--cyan)}
+nav a{padding:18px 0}nav b{color:#8fa4bf;font-weight:540;margin-right:4px}
+nav a[aria-current]{box-shadow:inset 0 -2px var(--cyan)}
+nav a[download]{margin-left:auto;color:var(--cyan)}
+#catalog{min-height:85vh;margin:0 auto 54px;padding:26px 30px;width:min(95%,1460px);scroll-margin-top:75px;background:#0e1219;border-radius:14px;border:1px solid var(--border)}
+#catalog h2{font-size:clamp(26px,3vw,40px);letter-spacing:-1px;margin:0}
+#catalog h2 + p{color:#c3ccdc;margin:.55em 0 1.3em;line-height:1.6}
+#catalog .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+#catalog .catalog-download{margin-left:auto;color:var(--cyan)}
+#catalog .table{overflow:auto;max-height:69vh}
+#catalog input,#catalog select{min-width:0;max-width:100%;color:#e8edf7;background:#151d28;font:inherit;border:1px solid #435167;
+ border-radius:7px;padding:11px 14px}
+#catalog input{flex:1 0 220px}
+#catalog table{width:100%;min-width:900px;border-collapse:separate;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums}
+#catalog th,#catalog td{padding:10px 12px;border-bottom:1px solid #27313e}
+#catalog th{background:#1b2635;position:sticky;top:0;font-size:14px;z-index:1}
+#catalog td{vertical-align:middle}
+#catalog td:first-child,#catalog th:first-child,#catalog :is(td,th):nth-child(2){text-align:left}
+#catalog td:first-child{font-weight:680}
+#catalog td small{display:block;font-size:13px;color:#9caec3;line-height:1.6;font-weight:470}
+#catalog td:nth-child(3),#catalog td:nth-child(4){color:#86b0ff}
+#catalog td:nth-child(5),#catalog td:nth-child(6),#catalog td:nth-child(7){color:var(--cyan)}
+#catalog tr:hover td{background:#152236}
+#catalog .miss{color:#9caec3;font-size:14px}
+#catalog .stop{color:#ffb46e;font-weight:650}
+#catalog .help{font-size:14px;color:#a8bad0;line-height:1.6}
+#catalog summary{cursor:pointer;color:var(--cyan);padding:10px 0}
+#catalog .count{font-weight:650;color:#d3def0;font-size:15px;margin:18px 0}
+@media(max-width:760px){#catalog{padding:16px 12px}#catalog .catalog-download{margin-left:0}}
+aside{justify-content:space-between;color:#a1afbf;font-size:14px;margin-top:18px;gap:14px}
+aside a{text-decoration:underline;text-underline-offset:3px}
+main{margin:auto;padding:15px 0 30px;width:min(95%,1460px)}
+.sheet{scroll-margin-top:73px;overflow:auto;background:#0e1219;margin-bottom:24px;border-radius:14px;box-shadow:0 0 0 1px var(--border)}
+.sheet svg{width:100%;height:auto;display:block}
+#hint{display:none;position:fixed;max-width:min(410px,92vw);color:#edf2fa;background:#1e2a38;
+ padding:14px 16px;z-index:5;box-shadow:0 8px 30px #0008;border-radius:10px;
+ font-size:15px;line-height:1.48;pointer-events:none;border:1px solid #485867}
+header button{border:none;background:none;color:var(--cyan);font:inherit;cursor:pointer}
+body.zoom .sheet svg{min-width:1320px}
+@media(max-width:760px){nav{gap:18px}aside{font-size:13px}.sheet svg{min-width:970px}.sheet{border-radius:7px}nav a[download]{margin-left:0}}
+@page{size:1600px 1080px;margin:0}
+@media print{
+ header,aside,#hint,#catalog{display:none!important}
+ main,.sheet,body{width:1600px;margin:0;padding:0;background:#0e1219}
+ .sheet{width:1600px;height:1080px;border:0;box-shadow:none;overflow:hidden;border-radius:0;break-inside:avoid;break-after:page}
+ .sheet:last-child{break-after:auto}
+ .sheet svg{width:1600px;height:1080px;min-width:0}
+}
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">@DEFS@</svg>
+<header><nav aria-label="Benchmarks">@NAV@<a href="#catalog">All engines</a>
+<a download="hearth-benchmarks.csv" href="data:text/csv;base64,@DATA@">Get CSV</a>
+<button type="button" aria-pressed="false">Enlarge</button></nav></header>
+<aside><span>Hover, tap or focus a result for the underlying measurement. Swipe wide charts to see more.</span>
+<a href="@SOURCE@" target="_blank" rel="noopener">Source data on GitHub</a></aside>
+<main>@CHARTS@</main>
+<section id="catalog" aria-labelledby="catalog-title">
+<h2 id="catalog-title">Every speech engine in Hearth</h2>
+<p>Android ARM64 has 17 local families and 103 model options. Windows x64 has 11 families and 90 options. Each row pairs the same model across platforms.</p>
+<div class="controls">
+<input id="query" type="search" aria-label="Find a model" placeholder="Search TinyASR, Parakeet or a model ID">
+<select id="scope" aria-label="Choose platform">
+<option value="all">Both catalogs</option><option>Android</option><option>Windows</option><option value="shared">On both platforms</option></select>
+<select id="measured" aria-label="Test status">
+<option value="any">All results and gaps</option><option value="timed">Measured</option><option value="twice">Timed on both</option>
+<option value="gaps">Missing a score</option></select>
+<select id="order" aria-label="Sort models">
+<option value="name">By engine</option><option value="a">Android speed</option><option value="w">Windows CPU speed</option>
+<option value="g">Windows GPU speed</option><option value="aw">Android error</option><option value="ww">Windows error</option></select>
+</div>
+<div class="controls"><span id="count" class="count" aria-live="polite"></span>
+<a class="catalog-download" href="data:text/csv;base64,@PACKAGES@" download="Hearth-catalog.csv">Download full catalog CSV</a></div>
+<div class="table" tabindex="0" aria-label="Model results">
+<table><thead><tr><th scope="col">Engine / package</th><th scope="col">Android test</th>
+<th scope="col">Android CPU</th><th scope="col">Error</th>
+<th scope="col">Windows CPU</th><th scope="col">Windows GPU</th><th scope="col">Error</th></tr></thead>
+<tbody id="options"></tbody></table></div>
+<p class="help">All times here use the same seven English clips. The apps use different audio windows and model settings. A dash means no matching English score. “Unavailable” means that catalog lacks the package. Error is the first pass word error rate. See the CSV for settings and repeat counts. The 1.7B Qwen3-ASR model needs a manual import on Android.</p>
+<details><summary>Android caption windows · 4 seconds vs 12 seconds</summary>
+<p class="help">Two passes with 100 ms audio chunks and 600 ms of silence to end a phrase. A longer window can improve accuracy and lengthen the wait for the final caption. Decode time covers all seven clips.</p>
+<div class="table"><table><thead><tr><th>Model</th><th>4 s · decode</th><th>Word edits</th><th>Error</th><th>12 s · decode</th><th>Word edits</th><th>Error</th></tr></thead><tbody>@WINDOWS@</tbody></table></div>
+</details>
+<details><summary>Online speech providers</summary><p class="help" id="services"></p></details>
+</section>
+<div id="hint" role="status"></div>
+<script>
+const tip=document.getElementById("hint")
+const hide=()=>{tip.style.display="none"}
+function show(e){
+ const el=e.target.closest('[data-info]')
+ if(!el){hide();return}
+ tip.textContent=el.dataset.info
+ tip.style.display='block'
+ const r=el.getBoundingClientRect()
+ const x=e.clientX??r.left+r.width/2,y=e.clientY??r.top
+ tip.style.left=Math.max(10,Math.min(x+12,innerWidth-tip.offsetWidth-14))+'px'
+ tip.style.top=(y+tip.offsetHeight+24<innerHeight?y+18:Math.max(8,y-tip.offsetHeight-15))+'px'
+}
+for(const evt of ['pointermove','click','focusin'])document.addEventListener(evt,show)
+document.addEventListener('scroll',hide,true)
+document.addEventListener('focusout',hide)
+document.documentElement.addEventListener('pointerleave',hide)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
+const btn=document.querySelector('button')
+btn.onclick=()=>{const isLarge=document.body.classList.toggle('zoom')
+ btn.textContent=isLarge?'Fit':'Enlarge';btn.setAttribute('aria-pressed',isLarge)}
+const ss=[...document.querySelectorAll('.sheet'),document.querySelector('#catalog')],nav=[...document.querySelectorAll('nav a[href^="#"]')]
+function sync(){
+ const idx=ss.findLastIndex(s=>s.getBoundingClientRect().top<innerHeight*.45)
+ nav.forEach((a,i)=>{if(i===Math.max(0,idx))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})
+}
+window.addEventListener('scroll',sync);sync()
+const all=@COVERAGE@
+const $=id=>document.getElementById(id)
+const packages=new Map()
+for(const item of all){
+ if(item.status==='Cloud')continue
+ const id=item.model_id.replace(/^vosk-model-/,'vosk-')
+ if(!packages.has(id))packages.set(id,{id,family:item.family})
+ packages.get(id)[item.platform]=item
+}
+const byName=(a,b)=>a.family.localeCompare(b.family)||a.id.localeCompare(b.id)
+function providerList(p){return all.filter(x=>x.platform===p&&x.status==='Cloud').map(x=>x.family).join(', ')}
+$('services').textContent='Android Play offers '+providerList('Android')+'. Windows offers '+providerList('Windows')+'. Custom endpoints depend on the server. These local tests did not send recordings to online providers.'
+function display(){
+ const query=$('query').value.toLowerCase().trim(), scope=$('scope').value, filter=$('measured').value, order=$('order').value
+ const result=[...packages.values()].filter(p=>{
+  const values=[p.Android,p.Windows].filter(Boolean)
+  if(![p.id,p.family,...values.map(r=>r.model+' '+r.model_id)].join(' ').toLowerCase().includes(query))return false
+  if(scope==='shared'&&values.length!==2)return false
+  if(!['shared','all'].includes(scope)&&!p[scope])return false
+  const rows=p[scope]?[p[scope]]:values
+  if(filter==='twice')return values.filter(r=>r.status==='Measured').length===2
+  if(filter==='timed')return rows.some(r=>r.status==='Measured')
+  if(filter==='gaps')return rows.some(r=>r.status!=='Measured')
+  return true
+ })
+ function metric(p){
+  const model=order.startsWith('a')?p.Android:p.Windows
+  const v=model?.[order==='g'?'gpu_x':order.endsWith('w')&&order.length>1?'wer_pct':'speed_x']
+  if(typeof v!=='number')return -Infinity
+  return order.length>1?-v:v
+ }
+ result.sort((a,b)=>order==='name'?byName(a,b):metric(b)-metric(a)||byName(a,b))
+ const container=$('options')
+ container.replaceChildren()
+ $('count').textContent=result.length+' packages across '+new Set(result.map(p=>p.family)).size+' families'
+ for(const p of result){
+  const tr=document.createElement('tr')
+  function cell(value,sub,cls){
+   const td=document.createElement('td')
+   td.textContent=value
+   if(cls)td.className=cls
+   if(sub){const el=document.createElement('small');el.textContent=sub;td.append(el)}
+   tr.append(td)
+  }
+  const a=p.Android,w=p.Windows
+  const speed=v=>typeof v==='number'?v.toFixed(2)+'×':'—'
+  const error=v=>typeof v==='number'?v.toFixed(2)+'%':'—'
+  cell(a?.model||w?.model||p.family,p.id)
+  cell(a?.method||a?.status||'Unavailable',a?.passes?a.passes+' pass'+(a.passes>1?'es':''):a?.import_only==='yes'?'Import only':'',a?.status==='Thermal stop'?'stop':a?.method?'':'miss')
+  cell(speed(a?.speed_x));cell(error(a?.wer_pct))
+  cell(w?speed(w.speed_x):'Unavailable',w?.method||'')
+  cell(speed(w?.gpu_x),w?.gpu_backend)
+  cell(error(w?.wer_pct))
+  container.append(tr)
+ }
+ $('catalog').querySelector('.table').scrollTop=0
+}
+for(const field of ['query','scope','measured','order'])$(field).addEventListener('input',display)
+display()
+</script></body></html>

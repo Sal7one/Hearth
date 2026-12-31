@@ -16,6 +16,15 @@ and **Spanish** as the translation target. The same 32.6 MiB speech pack
 supports both languages. Translation uses a separate model or service.
 [Pack sizes, scripts, dialects and testing](models/tinyasr.md)
 
+Current source builds also offer [**Presets → TinyASR · English + Arabic**](models/tinyasr.md#english--arabic).
+Install both packs together, then choose the spoken language on **Home**
+before starting captions.
+
+See the [Windows CPU and GPU chart](benchmarks/2026-12-31-hearth-charts/02-windows-cpu-gpu.png)
+for 20 speech packages tested on a Ryzen 7 7800X3D, including four with
+RTX 5070 results. The [test notes and recordings used](benchmarks/2026-12-31-hearth-charts/README.md)
+explain how to reproduce the comparison.
+
 ## Architecture
 
 The desktop application uses Kotlin Multiplatform and Compose Multiplatform.

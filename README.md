@@ -170,6 +170,19 @@ limit. Keep the original visible when wording, numbers or times matter.
 
 [More Android captures and credits](docs/screenshots/README.md). These show earlier releases.
 
+### Speech benchmarks
+
+[Five charts and test notes](docs/benchmarks/2026-12-31-hearth-charts/README.md) ·
+[Five-page PDF](docs/benchmarks/2026-12-31-hearth-charts/Hearth-speech-benchmarks.pdf) ·
+[All model options and test coverage](docs/benchmarks/2026-12-31-hearth-charts/coverage.csv)
+
+Compare 22 Galaxy S22 Ultra configurations and 20 Windows packages on the same
+seven English clips. The charts cover speed, word error, memory and download
+size. A separate [five-language pilot](docs/benchmarks/2026-12-31-hearth-charts/05-multilingual-captions.png)
+shows how soon translated words appeared on the phone.
+
+[![Android speech recognition speed and word error on a Galaxy S22 Ultra](docs/benchmarks/2026-12-31-hearth-charts/01-android-speed-accuracy.png)](docs/benchmarks/2026-12-31-hearth-charts/README.md)
+
 ### Hearth Bench
 
 **[Download Hearth Bench 2.2 for ARM64](https://github.com/Sal7one/Hearth/releases/download/bench-v2.2/hearth-bench-2.2-arm64-v8a.apk)** ·
@@ -194,7 +207,7 @@ also depend on when the engine starts and finishes each phrase.
   </tr>
 </table>
 
-[14 Samsung results and one interrupted run](docs/benchmarks/2026-12-26-samsung-speech.md) ·
+[Original Samsung sweep](docs/benchmarks/2026-12-26-samsung-speech.md) ·
 [Run Hearth Bench](bench/README.md) ·
 [Choose a speech engine](docs/benchmarks/2026-12-26-speech-engines.md)
 
@@ -236,7 +249,7 @@ feature. Translation and read-aloud are optional. Advanced settings keep engine 
 | Live captions, overlays and saved text | [Easy setup](docs/easy-setup.md) · [Quick access](docs/quick-settings.md) · [Caption history](docs/caption-history.md) |
 | Websites, apps, images and manga | [Screen translation](docs/screen-reading.md) · [Camera OCR](docs/camera-ocr.md) |
 | Local models and cloud / self-hosted services | [Models and sources](docs/model-sources.md) · [Translation choices](docs/translation-choices.md) · [Voices](docs/voices.md) |
-| Compare models on Android | [In-app Model Lab](docs/local-benchmark.md) · [Hearth Bench](bench/README.md) · [Samsung measurements](docs/benchmarks/2026-12-26-samsung-speech.md) |
+| Compare speech models | [Android and Windows charts](docs/benchmarks/2026-12-31-hearth-charts/README.md) · [In-app Model Lab](docs/local-benchmark.md) · [Hearth Bench](bench/README.md) |
 | Desktop, OBS and external apps | [Desktop](docs/desktop.md) · [OBS setup](docs/obs-setup.md) · [NVIDIA GPUs](docs/desktop-cuda.md) · [Service for other apps](docs/service-api.md) |
 | Android TV | [TV setup and controls](docs/android-abi-support.md) |
 | Quest subtitles and language practice | [Live translation](quest/README.md#live-english-to-spanish) · [Room labels and daily practice](quest/README.md#try-a-session) · [Café simulator](quest/showcase/README.md) |

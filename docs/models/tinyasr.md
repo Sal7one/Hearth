@@ -143,8 +143,11 @@ used real FLEURS recordings in English, Russian, Arabic and Simplified Chinese.
 Each emitted drafts and one final transcript. The other 96 checked session
 handling with silence. The Windows desktop integration tests also compared
 file and streamed finals for those four clips. These are functional checks.
-Speed and word error rates need separate measurements. [Hearth Bench](../../bench/README.md)
-covers the first two packs above using English audio and CPU thread sweeps.
+The [Android and Windows performance charts](../benchmarks/2026-12-31-hearth-charts/README.md)
+measure TinyASR on English speech. The dedicated Arabic pack passed the
+Windows transcription check, but we have no Arabic speed or word error score
+for it yet. [Hearth Bench](../../bench/README.md) in current source covers
+the five English-capable TinyASR packs using English recordings.
 
 ## Sources and licensing
 

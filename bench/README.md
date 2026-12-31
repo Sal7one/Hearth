@@ -8,6 +8,11 @@ Compare speech and translation engines on your Android phone. Bench is a separat
 
 ## On a Samsung phone
 
+The [Android and Windows charts](../docs/benchmarks/2026-12-31-hearth-charts/README.md)
+combine Bench results with app and standalone decoder runs. Use the
+[coverage table](../docs/benchmarks/2026-12-31-hearth-charts/coverage.csv)
+to see which model packages have a measured score.
+
 [December 29 results](../docs/benchmarks/2026-12-29-android-speech/README.md)
 cover 100 English clips and shorter Spanish, Arabic, Mandarin and Russian
 tests. The three **tstt** options are available in current ARM64 source builds.
