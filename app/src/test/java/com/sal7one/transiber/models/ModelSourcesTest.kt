@@ -28,6 +28,12 @@ class ModelSourcesTest {
             }
         }
     }
+    @Test fun cohereV2GuidanceNamesDefaultCpuAndVulkan() {
+        val sources = ModelSources.speech(CaptionEngineChoice.COHERE_V2)
+        assertTrue(sources.isNotEmpty())
+        assertTrue(sources.all { "CPU (default)" in it.installation && "Vulkan" in it.installation })
+    }
+
     @Test fun audarSourceNamesTheCompleteSetWithoutPretendingItIsOneDownload() {
         val source = ModelSources.speech(CaptionEngineChoice.AUDAR).single()
         val artifact = checkNotNull(SpeechArtifactCatalog.find(source.id))

@@ -3,6 +3,7 @@ package com.sal7one.transiber.models
 import com.sal7one.common_jni.translation.Ct2Catalog
 import com.sal7one.transiber.caption.CaptionEngineChoice
 import com.sal7one.transiber.caption.SpeechAccelerationStore
+import com.sal7one.transiber.caption.speechBackend
 import com.sal7one.transiber.settings.ct2BrowserMatches
 import com.sal7one.transiber.settings.speechCheckpointGroups
 import org.junit.Assert.*
@@ -23,6 +24,25 @@ class ModelHardwareFilterTest {
             .forEach { assertTrue(speechGpuPaths(it).isEmpty()) }
         val arm32 = catalog.first { it.engine == CaptionEngineChoice.WHISPER }.copy(supportedAbis = setOf("armeabi-v7a"))
         assertTrue(speechGpuPaths(arm32).isEmpty())
+    }
+
+    @Test fun speechCardsShowEveryInferencePathIncludingDefaultCpuWithoutChangingFilterPaths() {
+        val catalog = SpeechArtifactCatalog.all
+        for (item in catalog) {
+            val paths = speechInferencePaths(item)
+            assertEquals(SpeechAccelerationStore.choices(item.engine), paths)
+            assertEquals("cpu", paths.first())
+        }
+        val cohereV2 = catalog.first { it.family == "cohere-v2" }
+        assertEquals(listOf("cpu", "vulkan"), speechInferencePaths(cohereV2))
+        assertEquals(setOf("vulkan"), speechGpuPaths(cohereV2))
+        val qwen = catalog.first { it.engine == CaptionEngineChoice.QWEN }
+        assertEquals(listOf("cpu"), speechInferencePaths(qwen))
+        assertTrue(speechGpuPaths(qwen).isEmpty())
+        for (engine in CaptionEngineChoice.entries.filter { it.speechBackend != null }) {
+            val item = catalog.firstOrNull { it.engine == engine } ?: continue
+            assertTrue("CPU path missing on ${item.id}", "cpu" in speechInferencePaths(item))
+        }
     }
 
     @Test fun speechFilteringComposesWithoutSplittingCheckpointQuantizations() {
