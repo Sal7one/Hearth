@@ -157,7 +157,7 @@ internal fun SpeechArtifactBrowser(config: CaptionOverlayConfig, onManage: (Capt
                         SpeechDecodeMode.WINDOWED_PARTIALS -> UiR.string.model_speech_windowed_partials
                         SpeechDecodeMode.UTTERANCE_FINALS -> UiR.string.model_speech_utterance_finals
                     }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ModelGpuPaths(speechGpuPaths(item))
+                    ModelInferencePaths(speechInferencePaths(item))
                     if (!compatibleAbi) Text(uiText(UiR.string.speech_expansion_arm64), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     if (!installed) Text(uiText(if (item.installedBytes == null) UiR.string.model_browser_disk_estimate else UiR.string.model_browser_disk,
                         budget.sameVolumeRequired.toMiBString(uiText.locale)), style = MaterialTheme.typography.bodySmall,
