@@ -3,3 +3,11 @@
 30c277f36b77f0e4ad55969b53a8633f7ebd7537:docs/validation-v42.md:generic-api-key:29
 # The sample job record uses the hexadecimal digits in order twice as a fake job ID.
 bab9de4498e5a5bce17773c6be3ab730f9fcc787:docs/service-api.md:generic-api-key:202
+# Windows benchmark replay compares the public Whisper checkpoint ID against a model key.
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/overview.py:generic-api-key:90
+# SHA-256 values for the tokenizer files in desktop-models.json, verified by windows/replay.py.
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/windows/results.json:generic-api-key:326
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/windows/results.json:generic-api-key:475
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/windows/results.json:generic-api-key:632
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/windows/results.json:generic-api-key:1154
+16d95d7f2c2efa77f6f7aaf18d04a18e3da9d934:docs/benchmarks/2026-12-31-hearth-charts/windows/results.json:generic-api-key:1306
