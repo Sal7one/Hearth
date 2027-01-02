@@ -97,25 +97,20 @@ class SpeechTuningTest {
         assertEquals(SpeechTuning.PATIENT, SpeechTuning.fromPreferences(written, id))
     }
 
-    /**
-     * The capture queue is sized from the shared 16 s backlog and never below one
-     * utterance window. The old fixed 3 s ceiling sat below the default 4 s window,
-     * so the queue overflowed even when the backend kept up.
-     */
-    @Test fun queueBudgetCoversTheBacklogAndTheUtteranceWindow() {
-        // The 16 s backlog floor applies to every preset, including the eager 1200 ms one.
-        assertEquals(256_000, speechQueueBudgetSamples(4000))
-        assertEquals(256_000, speechQueueBudgetSamples(1200))
-        assertEquals(256_000, speechQueueBudgetSamples(3000))
-        // The largest window the app offers still fits inside the floor.
-        assertEquals(256_000, speechQueueBudgetSamples(15000))
-        assertEquals(SPEECH_BACKLOG_MS * 16, 256_000)
-        // Beyond the backlog the budget grows with the window.
-        assertEquals(272_000, speechQueueBudgetSamples(17000))
-        SpeechTuning.PRESETS.forEach { preset ->
-            assertTrue("${preset.maxUtteranceMs} ms window needs more than the backlog",
-                speechQueueBudgetSamples(preset.maxUtteranceMs) >= preset.maxUtteranceMs * 16)
-            assertTrue(speechQueueBudgetSamples(preset.maxUtteranceMs) <= 480_000)
+    @Test fun windowedQueueKeepsOneSecondOfHeadroomAcrossAllSupportedWindows() {
+        val streaming = SpeechProfile.MOONSHINE_TINY_EN.capabilities.streaming
+        for (window in 1_000..15_000 step 20) {
+            assertEquals("$window ms window", (window + 1_000) * 16, speechQueueBudgetSamples(streaming, window))
+        }
+    }
+
+    @Test fun cacheAwareQueueKeepsTheThreeSecondLimitAcrossAllSupportedWindows() {
+        for (profile in listOf(SpeechProfile.TINYASR_EN_FA, SpeechProfile.NEMOTRON_3_5_ASR_0_6B)) {
+            val streaming = profile.capabilities.streaming
+            for (window in 1_000..15_000 step 20) {
+                assertEquals("${profile.id} with $window ms window", 48_000,
+                    speechQueueBudgetSamples(streaming, window))
+            }
         }
     }
 

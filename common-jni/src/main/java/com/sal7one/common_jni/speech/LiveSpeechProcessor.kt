@@ -23,11 +23,8 @@ class LiveSpeechProcessor(
     /** Queue holds at most this many samples, independent of recorder read size. */
     private val maxQueuedSamples: Int = 16000,
 ) {
-    /**
-     * Upper bound is 30 s at the 16 kHz capture rate: comfortably above the shared
-     * 16 s backlog and the largest 15 s utterance window the app offers.
-     */
-    init { require(maxQueuedSamples in 320..480_000) }
+    // At 16 kHz the ceiling covers a 15 s utterance window plus 1 s of headroom.
+    init { require(maxQueuedSamples in 320..256_000) }
     private data class Frame(val samples: ShortArray, val offset: Long, val generation: Long, val reset: CompletableDeferred<Unit>? = null)
     private val lock = Any()
     private val queue = Channel<Frame>(Channel.UNLIMITED) // samples bounded under lock, including in-flight work
@@ -106,7 +103,10 @@ class LiveSpeechProcessor(
             fail(IllegalArgumentException("Speech capture frame must contain 1..16000 samples")); return false
         }
         if (sampleCount > maxQueuedSamples - queued) {
-            fail(IllegalStateException(overloadMessage()))
+            fail(IllegalStateException(
+                "Speech inference cannot keep up. $queued samples are pending, and the next $sampleCount samples " +
+                    "would exceed the $maxQueuedSamples-sample limit."
+            ))
             return false
         }
         queued += sampleCount
@@ -229,19 +229,6 @@ class LiveSpeechProcessor(
             }
         }
         if (update.transcripts.isNotEmpty()) signal()
-    }
-    /**
-     * Name the cause, not just the symptom. A queue this size only overflows when one
-     * offline decode costs more time than the audio it holds, so the measured real-time
-     * factor is what tells the user to shorten the utterance window instead of raising
-     * the queue limit.
-     */
-    private fun overloadMessage(): String {
-        val base = "Speech inference cannot keep up: $queued samples pending; queue limit $maxQueuedSamples"
-        if (processedSamples == 0L) return base
-        val factor = inferenceNanos / 1e9 / (processedSamples / 16000.0)
-        val rounded = (factor * 100).toLong() / 100.0
-        return base + "; measured real-time factor $rounded; above 1.00 means decoding costs more time than the audio, so shorten the utterance window"
     }
     /** Called under lock so the notification and snapshot refer to one consistent timeline. */
     private fun signal() { changes.value += 1 }
