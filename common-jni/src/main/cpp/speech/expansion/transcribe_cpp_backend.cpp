@@ -2,6 +2,7 @@
 #include "versions.h"
 #include "speaker_turns.h"
 #include "../utterance_segmenter.h"
+#include "../../common/logging.h"
 #include "transcribe.h"
 #include "transcribe/voxtral_realtime.h"
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <string_view>
 
 #ifndef HEARTH_TRANSCRIBE_ACCELERATION
 #define HEARTH_TRANSCRIBE_ACCELERATION "cpu"
@@ -25,13 +27,28 @@ void check(transcribe_status status) {
             (engineError.empty() ? "" : ": " + engineError));
     }
 }
+// Upstream WARN messages can include model paths and untrusted metadata.
+// Recognize only our guard's diagnostic and never forward the original string.
+bool isVulkanAddressFallback(std::string_view message) {
+    constexpr std::string_view prefix = "ggml_vulkan: Vulkan";
+    constexpr std::string_view suffix =
+        ": vkGetDeviceProcAddr(vkGetBufferDeviceAddress) is null, disabling buffer device address";
+    if (message.substr(0, prefix.size()) != prefix) return false;
+    message.remove_prefix(prefix.size());
+    const auto digits = message.find_first_not_of("0123456789");
+    return digits != 0 && digits != std::string_view::npos && message.substr(digits) == suffix;
+}
 void initialize() {
     static std::once_flag once;
     std::call_once(once, [] {
         // Install once before upstream creates models or worker threads. Storage
         // has thread lifetime; never point its global callback at an instance.
         transcribe_log_set([](transcribe_log_level level, const char* text, void*) {
-            if (level == TRANSCRIBE_LOG_LEVEL_ERROR && text) engineError.assign(text, std::min<size_t>(std::strlen(text), 4096));
+            if (!text) return;
+            if (level == TRANSCRIBE_LOG_LEVEL_ERROR) engineError.assign(text, std::min<size_t>(std::strlen(text), 4096));
+            else if (level == TRANSCRIBE_LOG_LEVEL_WARN && isVulkanAddressFallback(text)) {
+                LOG_W("Speech", "%s", "Vulkan entry point unavailable, disabling buffer device address");
+            }
         }, nullptr);
         transcribe_backend_init_params params;
         transcribe_backend_init_params_init(&params);
@@ -126,7 +143,12 @@ struct Recognizer {
         const char* backend = transcribe_model_backend(model.get());
         std::string resolved = backend ? backend : "";
         std::transform(resolved.begin(), resolved.end(), resolved.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (resolved != HEARTH_TRANSCRIBE_ACCELERATION)
+        // ggml can append a decimal device index to Vulkan (for example, "Vulkan0").
+        const std::string requested = HEARTH_TRANSCRIBE_ACCELERATION;
+        const bool indexedVulkan = requested == "vulkan" && resolved.size() > requested.size() &&
+            resolved.rfind(requested, 0) == 0 &&
+            std::all_of(resolved.begin() + requested.size(), resolved.end(), [](char c) { return c >= '0' && c <= '9'; });
+        if (resolved != requested && !indexedVulkan)
             throw std::runtime_error(std::string(spec.label) + " requested " + HEARTH_TRANSCRIBE_ACCELERATION +
                 " but resolved to " + resolved + ". Select CPU explicitly to retry.");
         if (!execution.empty()) return;

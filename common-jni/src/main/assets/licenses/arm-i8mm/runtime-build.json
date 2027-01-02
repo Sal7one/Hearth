@@ -12,8 +12,8 @@
     {
       "abi": "arm64-v8a",
       "file": "libhearth_transcribe_cpp_i8mm_q8.so",
-      "bytes": 3365912,
-      "sha256": "22e4997833dd9005dea183936c72ed3908bcf425f796d61ce36366d9d74d4956",
+      "bytes": 3366464,
+      "sha256": "6ea3ba83eed8bb5d802f2c4f80f34ecd2731c8ad70da7ed42017fe3786294b40",
       "dependencies": [
         "liblog.so",
         "libandroid.so",
@@ -27,31 +27,32 @@
       "engine": "transcribe_cpp",
       "sourceRepo": "https://github.com/handy-computer/transcribe.cpp.git",
       "sourceRevision": "fcdf11ce393741db1bf7a84c9d3b6d74c6684866",
-      "compiler": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
+      "compiler": "Android (12027248, +pgo, +bolt, +lto, +mlgo, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
       "ggmlRevision": "2ca32666e16586ff4e8008b8c92f2e534b8e4f51",
       "sources": {
         "common-jni/src/main/cpp/common/audio_gate.h": "c688837ace59be06d3851be3cdf9af0859dfce4f0346ad267d89eb00875a15e2",
+        "common-jni/src/main/cpp/common/logging.h": "edc8fae31334f6111dc29dcfa1eb54ba8dd6c83c377ef710d3816d0b4f3f45e9",
         "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
         "common-jni/src/main/cpp/speech/backends/backend_guard.h": "271f1d9d135b73835664614a67b3e0c676aa7aec992311986cb173a266172cbe",
         "common-jni/src/main/cpp/speech/expansion/exports.map": "850849574de21df725fa689350f9ac26e11577185fb1d98391d5cf20d15364ac",
         "common-jni/src/main/cpp/speech/expansion/speaker_turns.h": "d687e90f0eec6ba64add6e5b5d8fc0090ef843cd20d3e0ac4ab351f24720b40c",
-        "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "32501dfccb6fc306a4f27e5b2d3731f5b8645729ed0e6d6e6286f8affcb58b97",
+        "common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp": "cf7196259b1f24f6d312011c07896940a8955152b8dd192c884418c99283bfce",
         "common-jni/src/main/cpp/speech/expansion/versions.h": "5fec057047969cd2073583abb576510fc17119f0d4f657a0cb289a702933506a",
         "common-jni/src/main/cpp/speech/utterance_segmenter.h": "c7f9985392fc7a1ad7d59925ac69aa0b5832d3d2e65ec4cff87d47620b7bbdd3",
         "scripts/build-arm-dotprod.py": "125bd663f7574af9125fd1ccc6fc4916d01961f92582a508811cf01f4caf91bd",
         "scripts/native_abis.py": "555995a8dfe38601a5b198fe95be9c4654f07a8a1d7e8071bdd050cc439b1652",
-        "scripts/speech/expansion/adapter.cmake": "72fb164b4b9bcf877373df7616fb6626d81b31ed89f79c286f600c7711424f67",
+        "scripts/speech/expansion/adapter.cmake": "115fb5a022e1c21e9617ddfa9f1884be7fb7d3483b0eccc6638c6dae4f62b891",
         "scripts/speech/i8mm/cohere/build.py": "80ad655828658024db7565204579f94f60272f5d22e8c161d046dbf58d8a4e15",
         "scripts/speech/i8mm/cohere/encoder-repack.h": "171c039244cef44beeae370efaa19184a9c2268f10e458541bb3d0ed1e354957",
         "scripts/speech/transcribe-cpp.cmake": "1ecb085a2a8eb9b80a152935b56daa4d56f8afb7b03d60e2cb99816499b59547"
       },
-      "sourceSetSha256": "141cf67d073b983f50858b46a321fe62bd738f0caea91ab3eb915720c731b777"
+      "sourceSetSha256": "f4ab708d7109c717d1e95d22b6b6f6baec7eb2a693067f4dcd8f8a8bb565b8fe"
     },
     {
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron_i8mm_q8.so",
-      "bytes": 2238584,
-      "sha256": "245bf5531efcb5211ed4d46ea01b08fa250a892aa180fdfbdd627c02db0cf80a",
+      "bytes": 2238360,
+      "sha256": "87d5f3bf11d5d705523888cd4c780c612c55c2ec3a6ea97225cd98b5c561735a",
       "dependencies": [
         "liblog.so",
         "libm.so",
@@ -64,7 +65,7 @@
       "engine": "nemotron",
       "sourceRepo": "https://github.com/NVIDIA/NeMo-Speech.cpp.git",
       "sourceRevision": "ffa38cb2408f1e832a36d46fef5e3e1e80d07e6c",
-      "compiler": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
+      "compiler": "Android (12027248, +pgo, +bolt, +lto, +mlgo, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
       "ggmlRevision": "c03b4e2bcece5134827881af90242086daf75be5",
       "sources": {
         "common-jni/src/main/cpp/speech/backend_abi.h": "1abbaf5e7530ea8b1a5e5e89b471c51bdd5e9618d71c7a419ac8d42e1faed788",
