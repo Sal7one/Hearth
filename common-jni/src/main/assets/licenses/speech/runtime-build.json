@@ -33,8 +33,8 @@
     {
       "abi": "arm64-v8a",
       "file": "libhearth_nemotron.so",
-      "bytes": 2090016,
-      "sha256": "527d45cf0662e2370cf8e890d7b832a1d7d0eaf50bfdf1644a268ae7c5ebab3c",
+      "bytes": 2089792,
+      "sha256": "dc64c25cc86d91aab83c6d655cfb84f236e21635ce4c411e2cac49279bdf0b77",
       "minPageAlignment": 16384,
       "dependencies": [
         "liblog.so",
