@@ -23,7 +23,8 @@ class LiveSpeechProcessor(
     /** Queue holds at most this many samples, independent of recorder read size. */
     private val maxQueuedSamples: Int = 16000,
 ) {
-    init { require(maxQueuedSamples in 320..48000) }
+    // At 16 kHz the ceiling covers a 15 s utterance window plus 1 s of headroom.
+    init { require(maxQueuedSamples in 320..256_000) }
     private data class Frame(val samples: ShortArray, val offset: Long, val generation: Long, val reset: CompletableDeferred<Unit>? = null)
     private val lock = Any()
     private val queue = Channel<Frame>(Channel.UNLIMITED) // samples bounded under lock, including in-flight work
@@ -102,7 +103,10 @@ class LiveSpeechProcessor(
             fail(IllegalArgumentException("Speech capture frame must contain 1..16000 samples")); return false
         }
         if (sampleCount > maxQueuedSamples - queued) {
-            fail(IllegalStateException("Speech inference cannot keep up: $queued samples pending; queue limit $maxQueuedSamples"))
+            fail(IllegalStateException(
+                "Speech inference cannot keep up. $queued samples are pending, and the next $sampleCount samples " +
+                    "would exceed the $maxQueuedSamples-sample limit."
+            ))
             return false
         }
         queued += sampleCount
