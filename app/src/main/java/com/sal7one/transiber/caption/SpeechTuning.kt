@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sal7one.common_jni.speech.SpeechProfile
+import com.sal7one.common_jni.speech.SpeechStreamingKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -61,6 +62,22 @@ internal data class SpeechTuning(val maxUtteranceMs: Int, val silenceMs: Int) {
         }
     }
 }
+
+private const val WINDOWED_QUEUE_HEADROOM_MS = 1_000
+private const val STREAMING_QUEUE_LIMIT_MS = 3_000
+private const val SPEECH_SAMPLES_PER_MS = 16
+
+/**
+ * A windowed decode can occupy the worker while the next window arrives. Allow
+ * one configured window plus one second for the in-flight read and scheduling
+ * jitter. Cache-aware engines process incremental audio and keep the original
+ * three-second limit regardless of the configured utterance window.
+ */
+internal fun speechQueueBudgetSamples(streaming: SpeechStreamingKind, maxUtteranceMs: Int): Int =
+    when (streaming) {
+        SpeechStreamingKind.UTTERANCE_WINDOWED -> maxUtteranceMs + WINDOWED_QUEUE_HEADROOM_MS
+        SpeechStreamingKind.CACHE_AWARE -> STREAMING_QUEUE_LIMIT_MS
+    } * SPEECH_SAMPLES_PER_MS
 
 /** Only explicit overrides are stored. Automatic timing follows the model recommendation. */
 internal object SpeechTuningStore {

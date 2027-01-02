@@ -97,6 +97,23 @@ class SpeechTuningTest {
         assertEquals(SpeechTuning.PATIENT, SpeechTuning.fromPreferences(written, id))
     }
 
+    @Test fun windowedQueueKeepsOneSecondOfHeadroomAcrossAllSupportedWindows() {
+        val streaming = SpeechProfile.MOONSHINE_TINY_EN.capabilities.streaming
+        for (window in 1_000..15_000 step 20) {
+            assertEquals("$window ms window", (window + 1_000) * 16, speechQueueBudgetSamples(streaming, window))
+        }
+    }
+
+    @Test fun cacheAwareQueueKeepsTheThreeSecondLimitAcrossAllSupportedWindows() {
+        for (profile in listOf(SpeechProfile.TINYASR_EN_FA, SpeechProfile.NEMOTRON_3_5_ASR_0_6B)) {
+            val streaming = profile.capabilities.streaming
+            for (window in 1_000..15_000 step 20) {
+                assertEquals("${profile.id} with $window ms window", 48_000,
+                    speechQueueBudgetSamples(streaming, window))
+            }
+        }
+    }
+
     @Test fun corruptOrOutOfRangeStoredValuesFallBackToDefault() {
         val corrupt = prefs("phonon-2.window" to 4005, "phonon-2.silence" to 600)
         assertNull(SpeechTuning.fromPreferences(corrupt, "phonon-2"))
