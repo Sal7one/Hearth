@@ -97,11 +97,18 @@ class SpeechTuningTest {
         assertEquals(SpeechTuning.PATIENT, SpeechTuning.fromPreferences(written, id))
     }
 
-    @Test fun windowedQueueKeepsOneSecondOfHeadroomAcrossAllSupportedWindows() {
+    @Test fun windowedQueueKeepsAtLeastThreeSecondsAndOneSecondOfHeadroom() {
         val streaming = SpeechProfile.MOONSHINE_TINY_EN.capabilities.streaming
         for (window in 1_000..15_000 step 20) {
-            assertEquals("$window ms window", (window + 1_000) * 16, speechQueueBudgetSamples(streaming, window))
+            val expected = if (window <= 2_000) 48_000 else (window + 1_000) * 16
+            assertEquals("$window ms window", expected, speechQueueBudgetSamples(streaming, window))
         }
+    }
+
+    @Test fun eagerStillFitsThreeSecondsOfRecorderReadsIncludingTheInFlightRead() {
+        val streaming = SpeechProfile.MOONSHINE_TINY_EN.capabilities.streaming
+        val budget = speechQueueBudgetSamples(streaming, SpeechTuning.EAGER.maxUtteranceMs)
+        assertEquals(60 * 800, budget)
     }
 
     @Test fun cacheAwareQueueKeepsTheThreeSecondLimitAcrossAllSupportedWindows() {

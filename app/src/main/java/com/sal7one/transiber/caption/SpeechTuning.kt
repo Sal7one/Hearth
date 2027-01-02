@@ -64,19 +64,19 @@ internal data class SpeechTuning(val maxUtteranceMs: Int, val silenceMs: Int) {
 }
 
 private const val WINDOWED_QUEUE_HEADROOM_MS = 1_000
-private const val STREAMING_QUEUE_LIMIT_MS = 3_000
+private const val BASE_QUEUE_MS = 3_000
 private const val SPEECH_SAMPLES_PER_MS = 16
 
 /**
  * A windowed decode can occupy the worker while the next window arrives. Allow
  * one configured window plus one second for the in-flight read and scheduling
- * jitter. Cache-aware engines process incremental audio and keep the original
- * three-second limit regardless of the configured utterance window.
+ * jitter. Preserve three seconds of capacity for short windows such as Eager
+ * and keep this fixed limit for cache-aware engines.
  */
 internal fun speechQueueBudgetSamples(streaming: SpeechStreamingKind, maxUtteranceMs: Int): Int =
     when (streaming) {
-        SpeechStreamingKind.UTTERANCE_WINDOWED -> maxUtteranceMs + WINDOWED_QUEUE_HEADROOM_MS
-        SpeechStreamingKind.CACHE_AWARE -> STREAMING_QUEUE_LIMIT_MS
+        SpeechStreamingKind.UTTERANCE_WINDOWED -> maxOf(BASE_QUEUE_MS, maxUtteranceMs + WINDOWED_QUEUE_HEADROOM_MS)
+        SpeechStreamingKind.CACHE_AWARE -> BASE_QUEUE_MS
     } * SPEECH_SAMPLES_PER_MS
 
 /** Only explicit overrides are stored. Automatic timing follows the model recommendation. */
