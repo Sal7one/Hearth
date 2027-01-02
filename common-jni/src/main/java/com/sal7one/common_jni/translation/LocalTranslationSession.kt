@@ -87,6 +87,11 @@ interface CancellableTextTranslator : SpeechTextTranslator, AutoCloseable {
         directions.filterTo(mutableSetOf()) { it.target == target }
     fun cancel()
     val executionInfo: String? get() = null
+    /** True only when the provider can detect the source language from [translateAuto]'s text. */
+    val supportsAutoSource: Boolean get() = false
+    /** Provider-side source detection. Local/directional translators must not guess here. */
+    suspend fun translateAuto(text: String, target: String): String =
+        throw UnsupportedOperationException("$id cannot translate without a known source language")
 }
 /** One model/context per bridge. Calls are serialized natively; close cancels before retiring the handle. */
 class LocalTranslationSession private constructor(

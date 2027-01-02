@@ -17,7 +17,11 @@ interface NetworkCaptionTranslator : CancellableTextTranslator
 private const val NETWORK_CAPTION_BUDGET_MS = 4_000L
 private const val DRAFT_ID = Long.MIN_VALUE
 
-/** Bounded second stage. Final captions take precedence over opportunistic local drafts. */
+/**
+ * Bounded second stage. Final captions take precedence over opportunistic local drafts.
+ * It never blocks ASR, guesses a missing language, or publishes stale work; an auto-source
+ * provider may detect the missing language itself while local routes still require an explicit source.
+ */
 class CaptionTranslationBridge(
     scope: CoroutineScope,
     private val target: String,
@@ -52,6 +56,8 @@ class CaptionTranslationBridge(
     val hasPendingWork: Boolean get() = synchronized(lock) { pending.isNotEmpty() && DRAFT_ID !in pending }
     private val closed = AtomicBoolean(false)
     init { require(capacity > 0) }
+    /** Last published notice: consecutive identical failures must not re-notify the overlay. */
+    private var lastNotice: String? = null
     @Volatile private var translator: CancellableTextTranslator? = null
     private val job = scope.launch(workerDispatcher) {
         try {
@@ -71,8 +77,8 @@ class CaptionTranslationBridge(
                 synchronized(lock) { draftWorkerIdle = canDraft }
                 progress("Translator ready · waiting for a completed caption")
             } catch (e: CancellationException) { throw e }
-            catch (e: LinkageError) { if (!closed.get()) notice(e.toString()); return@launch }
-            catch (e: Exception) { if (!closed.get()) notice(e.message ?: e.toString()); return@launch }
+            catch (e: LinkageError) { if (!closed.get()) notify(e.toString()); return@launch }
+            catch (e: Exception) { if (!closed.get()) notify(e.message ?: e.toString()); return@launch }
             val preparedAt = clock()
             val network = active is NetworkCaptionTranslator
             val budgetMs = if (network) minOf(maxAgeMs, NETWORK_CAPTION_BUDGET_MS) else maxAgeMs
@@ -111,7 +117,7 @@ class CaptionTranslationBridge(
                         continue
                     }
                     val source = TranslationSourceEvidence.resolve(request.source, request.text, to, directions)
-                    check(source != null) {
+                    check(source != null || active.supportsAutoSource) {
                         "Source language is unknown or mixed. Choose the spoken language to enable local translation; CC continues"
                     }
                     if (source == to) {
@@ -121,15 +127,18 @@ class CaptionTranslationBridge(
                             pending.remove(request.id)
                             running = null
                             if (request.id != DRAFT_ID) {
-                                notice(null)
+                                notify(null)
                                 progress("Translator ready · waiting for a completed caption")
                             }
                         }
                         continue
                     }
                     if (closed.get() || !isActive) break
-                    val direction = TranslationDirection(source, to)
-                    check(direction in directions) { "${active.id} does not support $source → $to; CC continues" }
+                    val direction = source?.let {
+                        TranslationDirection(it, to).also { direction ->
+                            check(direction in directions) { "${active.id} does not support $it → $to; CC continues" }
+                        }
+                    }
                     if (!isCurrent(request)) continue
                     if (active.id.startsWith("ct2-jisr-")) {
                         check(!TranslationSourceEvidence.outsideJisrScripts(request.text)) {
@@ -137,14 +146,16 @@ class CaptionTranslationBridge(
                         }
                     }
                     val startedAt = clock()
+                    // An auto-source provider has no source code to key a cache on; only local routes use it.
                     val cached = synchronized(lock) {
-                        if (isCurrent(request)) recent?.lookup(request.text, source) else null
+                        if (isCurrent(request) && source != null) recent?.lookup(request.text, source) else null
                     }
                     if (!isCurrent(request)) continue
-                    if (cached == null) publishStatus(request) { progress("Translating ${source} → $to · CC continues") }
+                    if (cached == null) publishStatus(request) { progress("Translating ${source ?: "auto"} → $to · CC continues") }
                     val text = cached ?: if (network) {
                         translateNetwork(active, request, direction, budgetMs - (clock() - since))
-                    } else active.translate(request.text, direction)
+                    } else if (direction == null) active.translateAuto(request.text, to)
+                        else active.translate(request.text, direction)
                     check(text.isNotBlank()) { "${active.id} returned empty translation" }
                     check(clock() - since < budgetMs) { "Translation arrived too late. This line stays CC only." }
                     if (isActive) publish(request) {
@@ -155,11 +166,11 @@ class CaptionTranslationBridge(
                         )
                         // A confirmed line may exactly match the draft already on screen.
                         // This bounded cache belongs to one local model, target and timeline.
-                        if (!network && cached == null) recent?.remember(request.text, source, text)
+                        if (!network && cached == null && source != null) recent?.remember(request.text, source, text)
                         pending.remove(request.id)
                         running = null
                         request.deliver(request.id, text, stages)
-                        if (request.id != DRAFT_ID) notice(null)
+                        if (request.id != DRAFT_ID) notify(null)
                     }
                 } catch (e: CancellationException) {
                     if (!network) throw e
@@ -202,7 +213,7 @@ class CaptionTranslationBridge(
         }
     }
     private suspend fun translateNetwork(
-        active: CancellableTextTranslator, request: Request, direction: TranslationDirection, remainingMs: Long,
+        active: CancellableTextTranslator, request: Request, direction: TranslationDirection?, remainingMs: Long,
     ): String = withTimeoutOrNull(remainingMs) {
         // The timeout owns a child job. Register it before starting HTTP so reset cannot miss it.
         synchronized(lock) {
@@ -211,7 +222,7 @@ class CaptionTranslationBridge(
         }
         try {
             ensureActive()
-            active.translate(request.text, direction)
+            if (direction == null) active.translateAuto(request.text, target) else active.translate(request.text, direction)
         } finally {
             synchronized(lock) { networkRequest = null }
         }
@@ -269,7 +280,7 @@ class CaptionTranslationBridge(
     ): Boolean {
         val obsolete = synchronized(lock) {
             if (closed.get() || id == DRAFT_ID || text.isBlank()) return false
-            if (text.length > 2000) { notice("Caption exceeds 2000 characters; this line stays CC only"); return false }
+            if (text.length > 2000) { notify("Caption exceeds 2000 characters; this line stays CC only"); return false }
             // A draft can only be admitted into an idle bridge. Drop it for any
             // final, or promote its running decode when the exact text is confirmed.
             val previous = pending.remove(DRAFT_ID) ?: pending[id]
@@ -287,7 +298,7 @@ class CaptionTranslationBridge(
             if (previous == null && queueFull()) {
                 pending.values.removeAll { it.id != running?.id && !it.valid() }
                 if (queueFull()) {
-                    notice("Translation queue is full. This line stays CC only.")
+                    notify("Translation queue is full. This line stays CC only.")
                     return false
                 }
             }
@@ -312,7 +323,7 @@ class CaptionTranslationBridge(
                 wake.trySend(Unit)
                 return
             }
-            if (isCurrent(request) && request.id != DRAFT_ID) notice(message)
+            if (isCurrent(request) && request.id != DRAFT_ID) notify(message)
         }
     }
 
@@ -332,7 +343,7 @@ class CaptionTranslationBridge(
             recent?.clear()
             pending.clear()
             running = null
-            notice(null)
+            notify(null)
             networkRequest
         }
         obsolete?.cancel()
@@ -340,6 +351,14 @@ class CaptionTranslationBridge(
 
     private fun isCurrent(request: Request) = synchronized(lock) {
         pending[request.id] === request && request.valid()
+    }
+    /** Publish only a changed notice: a repeated identical failure must not re-render the overlay. */
+    private fun notify(message: String?) {
+        synchronized(lock) {
+            if (message == lastNotice) return
+            lastNotice = message
+            notice(message)
+        }
     }
     private inline fun publish(request: Request, block: () -> Unit) = synchronized(lock) {
         if (isCurrent(request)) block()

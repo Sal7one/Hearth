@@ -140,7 +140,7 @@ internal object ConversationTranslationSettings {
             ?: if (localId == TranslationOptions.ML_KIT) source in TranslationOptions.mlKitCodes && target in TranslationOptions.mlKitCodes
             else TranslationOptions.supports(localId, source, target)
     }
-    /** Snapshot credentials/capabilities once, before a turn. Later settings cannot reroute in-flight text. */
+    /** Snapshot the connection, capabilities and cooldown identity together before a turn. */
     @Synchronized
     fun snapshot(context: Context, localId: String, providerId: String = selected(context)): ConversationTranslatorSnapshot {
         check(ByokPolicy.FEATURE_BYOK || providerId == LOCAL || providerId.isBlank()) { "Cloud translation is unavailable in the offline build." }
@@ -148,7 +148,11 @@ internal object ConversationTranslationSettings {
         val provider = provider(providerId) ?: return ConversationTranslatorSnapshot(localId,
             acceleration = if (TranslationCatalog.models.any { it.id == localId }) acceleration(context) else TranslationAcceleration.CPU,
             jisrDialect = jisrDialect(context))
-        return ConversationTranslatorSnapshot(localId, connection(context, provider), checkNotNull(capabilities(context, provider)) { "Check ${provider.label} languages in Translation settings first." })
+        return ConversationTranslatorSnapshot(
+            localId, connection(context, provider),
+            checkNotNull(capabilities(context, provider)) { "Check ${provider.label} languages in Translation settings first." },
+            cloudConnectionGeneration = prefs(context).getString("${provider.id}.generation", null),
+        )
     }
     private fun readKey(context: Context, provider: TextTranslationProvider): String {
         val value = prefs(context).getString("${provider.id}.key", null) ?: return ""
@@ -175,11 +179,12 @@ internal data class ConversationTranslatorSnapshot(
     val languages: CloudTranslationLanguages? = null,
     val acceleration: TranslationAcceleration = TranslationAcceleration.CPU,
     val jisrDialect: String = "ar",
+    private val cloudConnectionGeneration: String? = null,
 ) {
     val label get() = cloud?.provider?.label ?: TranslationOptions.label(localId)
     fun open(context: Context): CancellableTextTranslator {
         if (cloud == null) com.sal7one.transiber.runtime.LocalModelPolicy.requireAllowed(context, "translation")
-        return cloud?.let { CloudTextTranslator(it, checkNotNull(languages)) }
+        return cloud?.let { CloudTextTranslator(it, checkNotNull(languages), connectionGeneration = cloudConnectionGeneration) }
         ?: if (localId == TranslationOptions.ML_KIT) PlatformTranslation.open()
         else if (MarianPackage.find(localId) != null) checkNotNull(MarianPackage.find(localId)).let { pair ->
             MarianTranslationSession.open(MarianPackage.modelDirectory(context, pair),

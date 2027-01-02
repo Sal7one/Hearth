@@ -10,16 +10,23 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.Locale
 
-/** API roots, not individual translate URLs. DeepL Pro uses https://api.deepl.com/v2. */
-enum class TextTranslationProvider(val id: String, val label: String, val defaultEndpoint: String, val sourceUrl: String) {
+/**
+ * API roots, not individual translate URLs. DeepL Pro uses https://api.deepl.com/v2.
+ * Every built-in provider can detect the source language from the text.
+ */
+enum class TextTranslationProvider(
+    val id: String, val label: String, val defaultEndpoint: String, val sourceUrl: String,
+    /** True when the provider can detect the spoken language from the text. */
+    val autoSource: Boolean = false,
+) {
     GOOGLE("google", "Google Cloud Translation", "https://translation.googleapis.com/language/translate/v2",
-        "https://docs.cloud.google.com/translate/docs/basic/translating-text"),
+        "https://docs.cloud.google.com/translate/docs/basic/translating-text", autoSource = true),
     AZURE("azure", "Microsoft Azure Translator", "https://api.cognitive.microsofttranslator.com",
-        "https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/reference"),
+        "https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/reference", autoSource = true),
     DEEPL("deepl", "DeepL", "https://api-free.deepl.com/v2",
-        "https://developers.deepl.com/api-reference/translate/request-translation"),
+        "https://developers.deepl.com/api-reference/translate/request-translation", autoSource = true),
     LIBRETRANSLATE("libretranslate", "LibreTranslate", "https://libretranslate.com",
-        "https://docs.libretranslate.com/guides/api_usage/");
+        "https://docs.libretranslate.com/guides/api_usage/", autoSource = true);
     internal val supportsTextBatch get() = this != LIBRETRANSLATE
     companion object { fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: error("Unknown text translation provider: $id") }
 }
@@ -81,15 +88,31 @@ object CloudTranslationProtocol {
                          languages: CloudTranslationLanguages? = null): Request =
         translateTextRequest(connection, listOf(text), source, target, languages)
 
+    /**
+     * Requests source-language detection using the provider's wire format.
+     * Local/directional translators cannot do this and must keep requiring an explicit source.
+     */
+    fun translateAutoRequest(connection: CloudTranslationConnection, text: String, target: String,
+                             languages: CloudTranslationLanguages? = null): Request {
+        require(connection.provider.autoSource) { "${connection.provider.label} cannot detect the source language" }
+        return buildTranslateRequest(connection, listOf(text), null, target, languages)
+    }
+
     internal fun translateTextRequest(connection: CloudTranslationConnection, texts: List<String>, source: String, target: String,
-                                      languages: CloudTranslationLanguages? = null): Request {
+                                      languages: CloudTranslationLanguages? = null): Request =
+        buildTranslateRequest(connection, texts, source, target, languages)
+
+    private fun buildTranslateRequest(connection: CloudTranslationConnection, texts: List<String>, source: String?, target: String,
+                                      languages: CloudTranslationLanguages?): Request {
         require(texts.size in 1..8 && texts.all { it.isNotBlank() } && texts.sumOf { it.length.toLong() } <= 5000) {
             "Translation accepts 1–8 texts and up to 5,000 characters"
         }
         require(texts.size == 1 || connection.provider.supportsTextBatch) { "This connection only accepts one text at a time" }
-        require(normalize(source) != normalize(target)) { "Choose different source and destination languages" }
-        languages?.requirePair(source, target)
-        val from = languages?.apiSource(source) ?: defaultCode(connection.provider, source, false)
+        if (source != null) {
+            require(normalize(source) != normalize(target)) { "Choose different source and destination languages" }
+            languages?.requirePair(source, target)
+        }
+        val from = source?.let { languages?.apiSource(it) ?: defaultCode(connection.provider, it, false) }
         val to = languages?.apiTarget(target) ?: defaultCode(connection.provider, target, true)
         val url = endpoint(connection)
         // The public LibreTranslate instance requires a key even though its language catalog is public.
@@ -100,20 +123,23 @@ object CloudTranslationProtocol {
         when (connection.provider) {
             TextTranslationProvider.GOOGLE -> {
                 request.url(url)
-                body = JSONObject().put("q", JSONArray(texts)).put("source", from).put("target", to).put("format", "text").toString()
+                body = JSONObject().put("q", JSONArray(texts)).put("target", to).put("format", "text")
+                    .apply { if (from != null) put("source", from) }.toString()
             }
             TextTranslationProvider.AZURE -> {
                 request.url(child(url, "translate").newBuilder().addQueryParameter("api-version", "3.0")
-                    .addQueryParameter("from", from).addQueryParameter("to", to).addQueryParameter("textType", "plain").build())
+                    .addQueryParameter("to", to).addQueryParameter("textType", "plain")
+                    .apply { if (from != null) addQueryParameter("from", from) }.build())
                 body = JSONArray(texts.map { JSONObject().put("Text", it) }).toString()
             }
             TextTranslationProvider.DEEPL -> {
                 request.url(child(url, "translate"))
-                body = JSONObject().put("text", JSONArray(texts)).put("source_lang", from).put("target_lang", to).toString()
+                body = JSONObject().put("text", JSONArray(texts)).put("target_lang", to)
+                    .apply { if (from != null) put("source_lang", from) }.toString()
             }
             TextTranslationProvider.LIBRETRANSLATE -> {
                 request.url(child(url, "translate"))
-                body = JSONObject().put("q", texts.single()).put("source", from).put("target", to).put("format", "text")
+                body = JSONObject().put("q", texts.single()).put("source", from ?: "auto").put("target", to).put("format", "text")
                     .apply { if (connection.key.isNotBlank()) put("api_key", connection.key.trim()) }.toString()
             }
         }
@@ -250,7 +276,7 @@ object CloudTranslationProtocol {
             TextTranslationProvider.LIBRETRANSLATE -> code
         }
     }
-    private fun endpoint(connection: CloudTranslationConnection): HttpUrl {
+    internal fun endpoint(connection: CloudTranslationConnection): HttpUrl {
         // Do not echo a rejected URL; it may contain credentials supplied accidentally.
         val input = connection.endpoint.trim()
         require(input.isNotEmpty() && input.none { it.isWhitespace() || it == '\\' }) { "Enter an HTTPS API root without spaces" }
