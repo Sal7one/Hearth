@@ -3,14 +3,14 @@
 #include "../speech_session.h"
 #include <cassert>
 #include <iostream>
+#include <utility>
 struct transcribe_model { std::string arch, variant; };
 struct transcribe_session { std::string text, language; int samples = 0, lastDecode = 0; bool truncated = false; };
 struct transcribe_diarize_session { int samples = 0; };
 namespace fixture {
-int models=0,sessions=0,calls=0,checks=0; bool failLoad=false,failSession=false,failRun=false,truncated=false,badGpu=false,badVariant=false,indexedGpu=false;
+int models=0,sessions=0,calls=0,checks=0; bool failLoad=false,failSession=false,failRun=false,truncated=false,badVariant=false;
 std::string nextArch="cohere_asr",nextVariant="cohere-transcribe-arabic-07-2026";
 std::string requested, backendName;
-std::string indexedName="Vulkan0";
 void check(bool v) { ++checks; if(!v) throw std::runtime_error("Native STT assertion " + std::to_string(checks)); }
 template<class F> void fails(F f,const std::string& expected) { try {f();throw std::runtime_error("MISSING ERROR");} catch(const std::exception& e){check(std::string(e.what()).find(expected)!=std::string::npos);} }
 }
@@ -66,9 +66,7 @@ void transcribe_model_free(transcribe_model* p){if(p){--fixture::models;delete p
 const char* transcribe_model_arch_string(const transcribe_model* p){return p->arch.c_str();}
 const char* transcribe_model_variant_string(const transcribe_model* p){return p->variant.c_str();}
 const char* transcribe_model_backend(const transcribe_model*){
- if(fixture::badGpu)return "cpu";
- if(!fixture::backendName.empty())return fixture::backendName.c_str();
- return fixture::indexedGpu?fixture::indexedName.c_str():fixture::requested.c_str();}
+ return fixture::backendName.empty()?fixture::requested.c_str():fixture::backendName.c_str();}
 void transcribe_capabilities_init(transcribe_capabilities* p){*p={};p->struct_size=sizeof(*p);}
 transcribe_status transcribe_model_get_capabilities(const transcribe_model*,transcribe_capabilities* p){p->native_sample_rate=16000;p->supports_streaming=true;return TRANSCRIBE_OK;}
 void transcribe_session_params_init(transcribe_session_params* p){*p={};p->struct_size=sizeof(*p);}
@@ -107,12 +105,28 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  failSession=true;fails([&]{SpeechNativeSession s(c,config());},"fixture engine failure");failSession=false;check(models==0&&sessions==0);
  {SpeechNativeSession s(c,config());failRun=true;fails([&]{s.push(audio.data(),16000,0);},"fixture engine failure");failRun=false;fails([&]{s.finish();},"fixture engine failure");s.reset();check(s.push(audio.data(),16000,0).find("\"final\":true")!=std::string::npos);}
  {SpeechNativeSession s(c,config());truncated=true;fails([&]{s.push(audio.data(),16000,0);},"truncated");truncated=false;}
- if(std::string(HEARTH_TRANSCRIBE_ACCELERATION)=="vulkan"){badGpu=true;fails([&]{SpeechNativeSession s(c,config());},"resolved to cpu");badGpu=false;}
- if(std::string(HEARTH_TRANSCRIBE_ACCELERATION)=="vulkan"){
-  // ggml names a GPU backend after its device index; that still counts as resolved.
-  indexedGpu=true;{SpeechNativeSession s(c,config());check(s.executionInfo().find("primary compute: vulkan0")!=std::string::npos);}indexedGpu=false;check(models==0&&sessions==0);
-  backendName="cpu0";fails([&]{SpeechNativeSession s(c,config());},"resolved to cpu0");backendName.clear();check(models==0&&sessions==0);
+ if (std::string(HEARTH_TRANSCRIBE_ACCELERATION) == "vulkan") {
+  for (const auto& [reported, normalized] : {std::pair{"Vulkan", "vulkan"}, {"Vulkan0", "vulkan0"},
+                                            {"Vulkan12", "vulkan12"}, {"vUlKaN9", "vulkan9"}}) {
+   backendName = reported;
+   {
+    SpeechNativeSession s(c, config());
+    check(s.executionInfo().find(std::string("primary compute: ") + normalized + " · ") != std::string::npos);
+   }
+   check(models == 0 && sessions == 0);
+  }
+  for (const auto& [reported, normalized] : {std::pair{"cpu", "cpu"}, {"VulkanFallback", "vulkanfallback"},
+                                            {"Vulkan-1", "vulkan-1"}, {"Vulkan0CPU", "vulkan0cpu"},
+                                            {"Vulkan0 ", "vulkan0 "}, {u8"Vulkan\uFF11", u8"vulkan\uFF11"}}) {
+   backendName = reported;
+   fails([&] { SpeechNativeSession s(c, config()); }, std::string("resolved to ") + normalized + ".");
+   check(models == 0 && sessions == 0);
+  }
  }
+ backendName = "cpu0";
+ fails([&] { SpeechNativeSession s(c, config()); }, "resolved to cpu0.");
+ backendName.clear();
+ check(models == 0 && sessions == 0);
  nextArch="cohere_v2";nextVariant="cohere-transcribe-2.0-nano";
  const auto& v2=*hearth_cohere_v2_backend_v1();
  {SpeechNativeSession s(v2,config("fr"));check(s.push(audio.data(),16000,0).find("\"language\":\"fr\"")!=std::string::npos);}
