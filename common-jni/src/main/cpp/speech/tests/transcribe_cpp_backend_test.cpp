@@ -1,12 +1,26 @@
 // Retain the production adapter + owner session, fake only the pinned upstream C API.
+#include "../../common/logging.h"
+#include <cstdio>
+#include <cstdarg>
+// Capture only this test's platform log sink on every host, including Android.
+namespace fixture {
+std::string warnings;
+void capture(const char* format, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(line, sizeof line, format, args);
+    va_end(args);
+    warnings += line;
+}
+}
+#undef STT_LOG_EMIT
+#define STT_LOG_EMIT(android_level, level_tag, tag, ...) fixture::capture(__VA_ARGS__)
 #include "../expansion/transcribe_cpp_backend.cpp"
 #include "../speech_session.h"
 #include <cassert>
-#include <cstdio>
-#include <functional>
 #include <iostream>
 #include <utility>
-#include <unistd.h>
 struct transcribe_model { std::string arch, variant; };
 struct transcribe_session { std::string text, language; int samples = 0, lastDecode = 0; bool truncated = false; };
 struct transcribe_diarize_session { int samples = 0; };
@@ -97,16 +111,6 @@ transcribe_status transcribe_stream_feed(transcribe_session* p,const float*,int 
 transcribe_status transcribe_stream_finalize(transcribe_session* p,transcribe_stream_update*){
  if(fixture::failRun)return TRANSCRIBE_ERR_BACKEND;p->text="مرحبا Hello.";p->language="ar";p->truncated=fixture::truncated;return TRANSCRIBE_OK;}
 }
-std::string captureStderr(const std::function<void()>& f) {
- FILE* tmp=std::tmpfile(); int saved=dup(fileno(stderr));
- fixture::check(tmp!=nullptr&&saved>=0);
- std::fflush(stderr); dup2(fileno(tmp),fileno(stderr));
- f(); std::fflush(stderr);
- dup2(saved,fileno(stderr)); close(saved);
- std::rewind(tmp); std::string out; char buf[512];
- for(size_t n; (n=std::fread(buf,1,sizeof buf,tmp))>0;) out.append(buf,n);
- std::fclose(tmp); return out;
-}
 HearthSpeechConfig config(const char* lang="ar"){return {sizeof(HearthSpeechConfig),"fixture.gguf","","","","",lang,2,3,1000,200,-45,HEARTH_TRANSCRIBE_ACCELERATION,""};}
 int main(){using namespace fixture;using namespace stt::speech;std::vector<float> audio(16000,.25f);
  const auto& c=*hearth_cohere_backend_v1();
@@ -115,13 +119,23 @@ int main(){using namespace fixture;using namespace stt::speech;std::vector<float
  s.reset();check(s.push(audio.data(),8000,0).find("\"events\":[]")!=std::string::npos);check(s.finish().find("\"final\":true")!=std::string::npos);}
  check(models==0&&sessions==0);
  {check(fixture::logCallback!=nullptr);
+  check(fixture::logUserdata==nullptr);
   const std::string warning="ggml_vulkan: Vulkan0: vkGetDeviceProcAddr(vkGetBufferDeviceAddress) is null, disabling buffer device address";
-  const std::string out=captureStderr([&]{fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,warning.c_str(),fixture::logUserdata);});
-  check(out.find("disabling buffer device address")!=std::string::npos);
+  warnings.clear();
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,warning.c_str(),fixture::logUserdata);
+  check(warnings=="Vulkan entry point unavailable, disabling buffer device address");
+  warnings.clear();
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,nullptr,fixture::logUserdata);
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_INFO,warning.c_str(),fixture::logUserdata);
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,"cannot memory-map /private/model.gguf",fixture::logUserdata);
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,(warning+"\nprivate metadata").c_str(),fixture::logUserdata);
+  fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,("ggml_vulkan: Vulkan/secret"+warning.substr(20)).c_str(),fixture::logUserdata);
+  check(warnings.empty());
   fixture::logCallback(TRANSCRIBE_LOG_LEVEL_ERROR,"engine detail",fixture::logUserdata);
   check(stt::speech::expansion::engineError=="engine detail");
   fixture::logCallback(TRANSCRIBE_LOG_LEVEL_WARN,"second warning",fixture::logUserdata);
   check(stt::speech::expansion::engineError=="engine detail");
+  check(warnings.empty());
   stt::speech::expansion::engineError.clear();}
  fails([&]{SpeechNativeSession s(c,config("auto"));},"requires ar or en");
  badVariant=true;fails([&]{SpeechNativeSession s(c,config());},"architecture/variant mismatch");badVariant=false;check(models==0&&sessions==0);
