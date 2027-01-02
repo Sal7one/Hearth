@@ -36,9 +36,18 @@ def _android(include_imports):
             r'(\w+)\("([\w.-]+)",\s*SpeechBackend\.(\w+)\)', _read(JNI / "SpeechModels.kt"))
     }
     folders = APP / "models"
-    downloads = re.findall(r'(?:SpeechDownload|gguf)\(SpeechProfile\.(\w+)', _read(folders / "SpeechDownloads.kt"))
+    # A download can override its profile ID. The calls contain one level of
+    # nested arguments (mapOf for the file roles).
+    downloads = re.findall(r'(?:SpeechDownload|gguf)\(SpeechProfile\.(\w+)((?:[^()]|\([^()]*\))*)\)',
+                           _read(folders / "SpeechDownloads.kt"))
     tstt = re.findall(r'TsttModel\(SpeechProfile\.(\w+)', _read(JNI / "TsttCatalog.kt"))
-    for symbol in downloads + tstt:
+    for symbol, args in downloads:
+        model_id, family = profiles[symbol]
+        artifact = re.search(r'\bartifactId\s*=\s*"([^"]+)"', args)
+        yield (artifact.group(1) if artifact else model_id), family
+    for symbol in {symbol for symbol, _ in downloads}:
+        del profiles[symbol]
+    for symbol in tstt:
         yield profiles.pop(symbol)
 
     # Audar's two-file download has a different ID from its runtime profile.

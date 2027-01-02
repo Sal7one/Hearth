@@ -47,7 +47,7 @@ internal fun speechFamilyTitle(id: String): String = when (id) {
 internal fun speechCheckpointTitle(item: SpeechArtifact): String = when (item.family) {
     "cohere" -> "Cohere Transcribe Arabic 07-2026"
     "cohere-v2" -> if (item.checkpoint == SpeechProfile.COHERE_TRANSCRIBE_2_NANO.id)
-        "Cohere Transcribe 2 Nano" else item.label.substringBefore(" · Q4_K_M").substringBefore(" · Q8_0")
+        "Cohere Transcribe 2 Nano" else item.label.substringBefore(" · ${item.quant}")
     "parakeet" -> item.label.removeSuffix(" Q8")
     "funasr-mlt" -> "Fun-ASR MLT Nano 2512"
     "voxtral-realtime" -> "Voxtral Mini Realtime 2602"

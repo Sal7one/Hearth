@@ -227,8 +227,10 @@ def cohere_models(models):
         return dict(filename=filename, bytes=int(size.removesuffix('L')), sha256=digest, url=url)
 
     def recognizer(key, profile):
-        args, = (split_kotlin_args(call) for call in kotlin_calls(downloads, 'SpeechDownload')
-                 if call.strip().startswith(f'SpeechProfile.{profile},'))
+        filename = kotlin_string(split_kotlin_args(weights[key])[0])
+        candidates = (split_kotlin_args(call) for call in kotlin_calls(downloads, 'SpeechDownload')
+                      if call.strip().startswith(f'SpeechProfile.{profile},'))
+        args, = (args for args in candidates if kotlin_string(args[1]).rsplit('/', 1)[-1] == filename)
         return artifact(key, kotlin_string(args[1]), args[2], kotlin_string(args[3]))
 
     nano = recognizer('nano', 'COHERE_TRANSCRIBE_2_NANO')

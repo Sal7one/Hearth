@@ -1,5 +1,6 @@
 package com.sal7one.transiber.settings
 
+import com.sal7one.transiber.caption.CaptionEngineChoice
 import com.sal7one.transiber.models.SpeechArtifact
 import com.sal7one.transiber.models.SpeechArtifactKind
 import com.sal7one.transiber.models.SpeechArtifactCatalog
@@ -7,6 +8,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechBrowserPresentationTest {
+    @Test fun cohere2BPacksQ4AndQ5PrecisionIntoOneCardWithQ4Default() {
+        val catalog = SpeechArtifactCatalog.all
+        val group = catalog.filter { it.family == "cohere-v2" && it.checkpoint == "cohere-transcribe-2.0" }
+        assertEquals(listOf("cohere-transcribe-2.0", "cohere-transcribe-2.0-q5_k_m"), group.map { it.id })
+        assertEquals(listOf("Q4_K_M", "Q5_K_M"), group.map { it.quant })
+        assertEquals(listOf("Cohere Transcribe 2 · 2B · Q4_K_M", "Cohere Transcribe 2 · 2B · Q5_K_M"), group.map { it.label })
+        val q5 = group.single { it.id == "cohere-transcribe-2.0-q5_k_m" }
+        assertEquals(SpeechArtifactCatalog.find(group.first().id)!!.checkpoint, q5.checkpoint)
+        assertEquals(SpeechArtifactCatalog.find(group.first().id)!!.sourceRevision, q5.sourceRevision)
+        assertEquals("c5ee570b152bafdede71a08da15a10526d889209", q5.sourceRevision)
+        assertEquals(1_660_023_168L, q5.bytes)
+        assertEquals("dc4636fdfaee6f073eedc9f596277571b0d8ae978d5cb350aea1b68f9b1d6c72", q5.sha256)
+        assertEquals("cohere-transcribe-2.0-Q5_K_M.gguf", q5.fileName)
+        assertEquals(CaptionEngineChoice.COHERE_V2, q5.engine)
+        val groups = speechCheckpointGroups(catalog, "cohere-v2", "", "", false, emptySet())
+        val card = groups.single { it.first().checkpoint == "cohere-transcribe-2.0" }
+        assertEquals(setOf("cohere-transcribe-2.0", "cohere-transcribe-2.0-q5_k_m"), card.map { it.id }.toSet())
+        assertEquals(setOf("Cohere Transcribe 2 · 2B"), card.map { speechCheckpointTitle(it) }.toSet())
+        assertEquals("Cohere Nano + NVIDIA Nemotron 3 · 8 speakers",
+            speechCheckpointTitle(catalog.single { it.kind == SpeechArtifactKind.COMPONENTS && it.family == "cohere-v2" }))
+        assertEquals("cohere-transcribe-2.0", preferredSpeechVariant(card, emptySet(), "").id)
+        assertEquals("cohere-transcribe-2.0-q5_k_m", preferredSpeechVariant(card, emptySet(), "cohere-transcribe-2.0-q5_k_m").id)
+        assertEquals("cohere-transcribe-2.0-q5_k_m", preferredSpeechVariant(card, emptySet(), "", "q5").id)
+        assertEquals(listOf("cohere-transcribe-2.0-q5_k_m"),
+            speechCheckpointGroups(catalog, "cohere-v2", "", "Q5_K_M", true, setOf("cohere-transcribe-2.0-q5_k_m")).single().map { it.id })
+        assertEquals(setOf("cohere-transcribe-2.0", "cohere-transcribe-2.0-q5_k_m"),
+            speechCheckpointGroups(catalog, "cohere-v2", "", "", true, setOf("cohere-transcribe-2.0", "cohere-transcribe-2.0-q5_k_m"))
+                .single { it.first().checkpoint == "cohere-transcribe-2.0" }.map { it.id }.toSet())
+    }
+
     @Test fun livePartialHintsDescribeTheHearthAdapterRatherThanThePublisherName() {
         val groups = SpeechArtifactCatalog.all.groupBy { it.family }
         listOf("vosk", "nemotron", "tinyasr").forEach { family ->

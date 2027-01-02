@@ -79,7 +79,7 @@ internal fun LocalSpeechSetup(
                     }
                 }
                 com.sal7one.transiber.preferences.ModelSourceBindings.recordImported(app, imported.id, source.uri, listOf(imported.root))
-                imported.profile.label
+                imported.installedLabel
             }
         } catch (e: Exception) { error = e.message ?: e.toString() }
     }
@@ -109,7 +109,7 @@ internal fun LocalSpeechSetup(
             FilterChip(selected = config.modelId == model.id,
                 enabled = !busy,
                 onClick = { update { activateSpeechModel(it, model.profile, model.id) } },
-                label = { Text(model.profile.label + " · " + model.id.takeLast(6)) })
+                label = { Text(model.installedLabel + " · " + model.id.takeLast(6)) })
         }
         if (showDownloadSources) com.sal7one.transiber.models.ModelSourcePanel(com.sal7one.transiber.models.ModelSources.speech(config.effectiveEngine))
         var expandedLanguages by remember { mutableStateOf(false) }

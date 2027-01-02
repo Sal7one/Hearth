@@ -198,10 +198,11 @@ fun DownloadsScreen(onBrowseModels: () -> Unit = {}, onVoices: () -> Unit = {}) 
    if (!group.multipart || expanded) group.rows.forEach { item -> key(item.id) {
    var details by rememberSaveable { mutableStateOf(group.multipart) }
    val stage = item.displayStage()
-   val title = com.sal7one.transiber.models.SpeechArtifactCatalog.find(item.modelId)?.label
+   val legacySpeech = if (item.id > 0 && item.modelId.isBlank()) SpeechDownloads.findByFileName(item.title) else null
+   val title = com.sal7one.transiber.models.SpeechArtifactCatalog.find(legacySpeech?.artifactId ?: item.modelId)?.label
     ?: downloads.translationModel(item)?.label ?: item.title
    val installableModel = item.modelId.takeIf { it.isNotBlank() }
-    ?: if (item.id > 0) SpeechDownloads.all.firstOrNull { it.fileName == item.title }?.profile?.id
+    ?: if (item.id > 0) legacySpeech?.artifactId
       ?: downloads.translationModel(item)?.id else null
    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(title, style = MaterialTheme.typography.titleMedium)
@@ -242,8 +243,11 @@ fun DownloadsScreen(onBrowseModels: () -> Unit = {}, onVoices: () -> Unit = {}) 
       try {
        if (item.id < 0 && item.modelId.isNotBlank()) withContext(Dispatchers.IO) { downloads.reinstall(item.id) }
        else {
-        val inspection = downloads.inspect(item.id)
-        check(inspection.original == DownloadHealth.VERIFIED) { uiText(UiR.string.model_download_invalid_original) }
+        // Legacy system rows have no app download record. The publisher installer verifies the selected pin.
+        if (legacySpeech == null) {
+         val inspection = downloads.inspect(item.id)
+         check(inspection.original == DownloadHealth.VERIFIED) { uiText(UiR.string.model_download_invalid_original) }
+        }
         downloads.installModel(item.id, installableModel); message = uiText(UiR.string.ui_installed_select_the_model_in_models_06092)
        }
        records = withContext(Dispatchers.IO) { downloads.list() }

@@ -7,7 +7,8 @@ These optional local speech models are available in [Android 0.30.6](https://git
 | Speech selection | Files | Download size | Use |
 | --- | --- | ---: | --- |
 | Cohere Transcribe 2 Nano | Q4_K_M | 334,728,224 bytes | Lowest CPU cost in the short English replay below |
-| Cohere Transcribe 2 | Q4_K_M | 1,404,711,296 bytes | Larger model to compare for difficult recordings |
+| Cohere Transcribe 2 | Q4_K_M | 1,404,711,296 bytes | Larger model to compare for difficult recordings; default precision |
+| Cohere Transcribe 2 | Q5_K_M | 1,660,023,168 bytes (≈ 1583 MiB) | Higher-precision option for the same 2B card; select it in the model card's precision picker |
 | Cohere Nano + NVIDIA Nemotron 3 | Nano Q4_K_M and diarizer Q8_0 | 443,392,608 bytes | Up to eight numbered speakers |
 
 In the speech model browser choose Cohere Transcribe 2. On Android the two-file speaker option is under advanced models. Select the spoken language before starting. The choices are Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. The [upstream decoder](https://github.com/handy-computer/transcribe.cpp/blob/fcdf11ce393741db1bf7a84c9d3b6d74c6684866/docs/models/cohere-v2.md) can infer a language internally but never reports its code. Hearth needs that code for translation and read-aloud.

@@ -81,12 +81,17 @@ internal val SpeechProfile.label: String get() = when (this) {
     SpeechProfile.TRANSCRIBEPSY_250M_EU_SUB -> "TranscribePsy 250M · European languages"
     else -> checkNotNull(TinyAsrCatalog.find(id)).label
 }
-internal data class LocalSpeechModel(val id: String, val profile: SpeechProfile, val root: File)
+internal data class LocalSpeechModel(
+    val id: String,
+    val profile: SpeechProfile,
+    val root: File,
+    val installedLabel: String = profile.label,
+)
 internal data class LocalSpeechModelSnapshot(val models: List<LocalSpeechModel>, val issues: List<String>)
 
 /** Filenames only select the candidate. installPublisher still checks its size and SHA-256. */
 internal fun publisherSpeechForImport(backend: SpeechBackend, fileName: String): com.sal7one.transiber.models.SpeechDownload? {
-    val known = SpeechDownloads.all.firstOrNull { it.fileName == fileName }
+    val known = SpeechDownloads.findByFileName(fileName)
     if (backend == SpeechBackend.TSTT || fileName.endsWith(".tstt", ignoreCase = true))
         return known?.takeIf { it.profile.backend == SpeechBackend.TSTT }
     return known ?: SpeechDownloads.all.filter { it.profile.backend == backend }.singleOrNull()
@@ -101,8 +106,18 @@ internal class LocalSpeechModels(private val root: File) {
     private fun read(directory: File): LocalSpeechModel {
         val manifest = File(directory, SpeechModelPackage.MANIFEST)
         require(manifest.length() in 1..65536) { "Missing or oversized ${manifest.path}" }
-        val profile = SpeechProfile.fromId(JSONObject(manifest.readText()).getString("profile"))
-        return LocalSpeechModel(directory.name, profile, directory)
+        val data = JSONObject(manifest.readText())
+        val profile = SpeechProfile.fromId(data.getString("profile"))
+        if (profile != SpeechProfile.COHERE_TRANSCRIBE_2) return LocalSpeechModel(directory.name, profile, directory)
+
+        // Both install paths verify the manifest and file digests before publishing the
+        // app-private package. Reuse the recorded decoder identity, including for renamed ZIP assets.
+        val modelPath = data.getJSONObject("roles").getString("model")
+        val files = data.getJSONArray("files")
+        val decoder = requireNotNull((0 until files.length()).asSequence().map(files::getJSONObject)
+            .firstOrNull { it.getString("path") == modelPath }) { "Speech model role references undeclared asset: $modelPath" }
+        val artifact = SpeechDownloads.findDecoder(profile, decoder.getLong("bytes"), decoder.getString("sha256"))
+        return LocalSpeechModel(directory.name, profile, directory, artifact?.label ?: "Cohere Transcribe 2 · 2B")
     }
 
     fun list(): List<LocalSpeechModel> = directories().map(::read)
@@ -177,8 +192,9 @@ internal class LocalSpeechModels(private val root: File) {
                 check(catalog.matchesComponents(candidate, expected)) { "Choose the ZIP with both speech models for this preset." }
                 checkActive()
             }
+            val installed = read(staged.file).copy(id = id, root = destination)
             Files.move(staged.file.toPath(), destination.toPath())
-            return LocalSpeechModel(id, verified.profile, destination)
+            return installed
         } finally { workRoot.deleteRecursively() }
     }
 
@@ -187,12 +203,13 @@ internal class LocalSpeechModels(private val root: File) {
         SpeechAbiPolicy.requireSupported(source.profile)
         val id = "speech-${UUID.nameUUIDFromBytes("download-$downloadId".toByteArray())}"
         val destination = File(root, id)
+        val installed = LocalSpeechModel(id, source.profile, destination, source.label ?: source.profile.label)
         val receipts = com.sal7one.transiber.models.PublisherSpeechReceipts(root)
         if (destination.isDirectory) {
             val verified = runCatching { SpeechModelPackage.verify(destination) }.getOrNull()
             if (verified != null) {
                 require(verified.profile == source.profile) { "Installed download profile differs" }
-                if (receipts.matches(id, source, verified.manifestSha256)) return LocalSpeechModel(id, verified.profile, destination)
+                if (receipts.matches(id, source, verified.manifestSha256)) return installed
             }
         }
         // Reuse the job's staging path so a killed process cannot leave a second
@@ -212,7 +229,7 @@ internal class LocalSpeechModels(private val root: File) {
             }
             damaged.deleteRecursively()
             receipts.record(id, source, ModelIntegrity.inspect(File(destination, SpeechModelPackage.MANIFEST)).digest.hex)
-            return LocalSpeechModel(id, source.profile, destination)
+            return installed
         } finally { work.deleteRecursively() }
     }
 
