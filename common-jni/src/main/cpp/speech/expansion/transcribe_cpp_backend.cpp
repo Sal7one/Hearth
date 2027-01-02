@@ -2,6 +2,7 @@
 #include "versions.h"
 #include "speaker_turns.h"
 #include "../utterance_segmenter.h"
+#include "../../common/logging.h"
 #include "transcribe.h"
 #include "transcribe/voxtral_realtime.h"
 #include <algorithm>
@@ -30,8 +31,12 @@ void initialize() {
     std::call_once(once, [] {
         // Install once before upstream creates models or worker threads. Storage
         // has thread lifetime; never point its global callback at an instance.
+        // Errors are kept for the thrown status; warnings (such as the Vulkan
+        // BDA guard fallback) go to the platform log instead of being dropped.
         transcribe_log_set([](transcribe_log_level level, const char* text, void*) {
-            if (level == TRANSCRIBE_LOG_LEVEL_ERROR && text) engineError.assign(text, std::min<size_t>(std::strlen(text), 4096));
+            if (!text) return;
+            if (level == TRANSCRIBE_LOG_LEVEL_ERROR) engineError.assign(text, std::min<size_t>(std::strlen(text), 4096));
+            else if (level == TRANSCRIBE_LOG_LEVEL_WARN) LOG_W("Speech", "%s", text);
         }, nullptr);
         transcribe_backend_init_params params;
         transcribe_backend_init_params_init(&params);
@@ -126,7 +131,12 @@ struct Recognizer {
         const char* backend = transcribe_model_backend(model.get());
         std::string resolved = backend ? backend : "";
         std::transform(resolved.begin(), resolved.end(), resolved.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (resolved != HEARTH_TRANSCRIBE_ACCELERATION)
+        // ggml can append a decimal device index to Vulkan (for example, "Vulkan0").
+        const std::string requested = HEARTH_TRANSCRIBE_ACCELERATION;
+        const bool indexedVulkan = requested == "vulkan" && resolved.size() > requested.size() &&
+            resolved.rfind(requested, 0) == 0 &&
+            std::all_of(resolved.begin() + requested.size(), resolved.end(), [](char c) { return c >= '0' && c <= '9'; });
+        if (resolved != requested && !indexedVulkan)
             throw std::runtime_error(std::string(spec.label) + " requested " + HEARTH_TRANSCRIBE_ACCELERATION +
                 " but resolved to " + resolved + ". Select CPU explicitly to retry.");
         if (!execution.empty()) return;

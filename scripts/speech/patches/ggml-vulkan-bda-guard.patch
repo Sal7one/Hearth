@@ -1,0 +1,22 @@
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -5452,6 +5452,19 @@
+         device_create_info.setPNext(&device_features2);
+         device->device = device->physical_device.createDevice(device_create_info);
+ 
++        // Hearth: vkGetInstanceProcAddr() hands back a loader trampoline for
++        // Vulkan 1.2 promoted entry points even when the ICD does not export
++        // them, so a non-null dynamic-dispatch slot is not proof the call works
++        // (that trampoline branches through a null per-device slot on some
++        // Adreno loaders). Resolve the entry point against the created device
++        // and fall back to the non-BDA path when the driver lacks it.
++        if (device->buffer_device_address &&
++            vkGetDeviceProcAddr(device->device, "vkGetBufferDeviceAddress") == nullptr) {
++            GGML_LOG_WARN("ggml_vulkan: %s: vkGetDeviceProcAddr(vkGetBufferDeviceAddress) is null, disabling buffer device address\n",
++                device->name.c_str());
++            device->buffer_device_address = false;
++        }
++
+         if (device->device_fault) {
+             device->pfn_vkGetDeviceFaultInfoEXT = (PFN_vkGetDeviceFaultInfoEXT)
+                 vkGetDeviceProcAddr(device->device, "vkGetDeviceFaultInfoEXT");

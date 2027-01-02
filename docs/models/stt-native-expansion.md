@@ -23,3 +23,40 @@ The selected **891,271,232-byte Fun-ASR Q8** payload was downloaded and independ
 The selected Cohere Q4_K_M and Voxtral Q4_K_M payloads have now also been independently downloaded, SHA-256 verified and executed through the real host CPU plugin and session owner. Arabic, English and silence passed for both; Voxtral additionally passed Auto Arabic with unknown source preserved. Its partial revisions increased monotonically and each utterance delivered exactly one final. Cohere completed the 11-second Arabic fixture in 1.44 seconds of host inference; Voxtral used 10.53 seconds for the same fixture and 12.31 seconds for 10.56 seconds of English, reflecting this adapter's accumulated-audio reprocessing. These are short functional fixtures, not sustained phone performance or a quality comparison. Exact outputs, component pins and host timings are in [the Cohere/Voxtral smoke receipt](../research/stt-cohere-voxtral-smoke-2026-10-20.json). Payloads were deleted after evidence was saved.
 
 These results are functional host evidence, not a WER study or S25 benchmark. The Android CPU/Vulkan binaries are cross-compiled and ELF/provenance checked; owner device tests remain necessary. Audar's split decoder/BF16 encoder and OWSM's independent audio.cpp runtime are now also implemented as separate CPU-only ARM64 adapters; see [their package and validation notes](stt-modern-cpu.md). Fun-ASR's selected export carries its model-specific v1.1 license, linked explicitly and retained in notices, independently of runtime MIT and the original model card's different current metadata label.
+
+## Vulkan buffer-device-address guard
+
+The pinned ggml-vulkan enables `bufferDeviceAddress` from
+`VkPhysicalDeviceVulkan12Features` and calls `vkGetBufferDeviceAddress` through
+Vulkan-Hpp's dynamic dispatcher without checking that the created device exports
+the entry point. Some loaders return a non-null trampoline from
+`vkGetInstanceProcAddr` even when the ICD's per-device slot is null, causing a
+crash at model load. `scripts/speech/patches/ggml-vulkan-bda-guard.patch` resolves
+`vkGetBufferDeviceAddress` with `vkGetDeviceProcAddr(device, ...)` right after
+`createDevice` and clears `device->buffer_device_address` (logging a warning)
+when it is unavailable, falling back to ggml's complete non-BDA path.
+
+The expansion project include, `scripts/speech/expansion/adapter.cmake`, applies
+the patch with zero fuzz to a build-tree copy of `ggml-vulkan.cpp`. CMake tracks
+both the patch and the original file as configure inputs. The pinned checkout
+stays clean, and the expansion source snapshot records the patch and include.
+
+Run `python3 scripts/speech/test_expansion_fixture.py` with CMake 3.26 or newer,
+Ninja, a host C++ compiler and `patch`. The fixture builds and executes the
+patched hunk with a present entry point, a missing entry point and BDA disabled.
+It also edits only the patch and checks that the next build reconfigures. The
+`android vulkan` build command above checks the full expansion plugin against
+the transcribe.cpp pin in `speech/expansion/versions.h`. A short model load and
+decode on the affected Adreno driver still requires the owner’s device.
+
+For integration with [PR #16](https://github.com/Sal7one/Hearth/pull/16), rebuild
+and stage the ARM64 expansion CPU and Vulkan plugins from the same combined
+source snapshot. The ARM dot-product and Cohere I8MM manifests also track the
+expansion include and adapter. Regenerate the dot-product set with
+`python3 scripts/build-arm-dotprod.py --stage` and follow the
+[I8MM staging instructions](../../scripts/speech/i8mm/PACKAGING.md#rebuild).
+Baseline speech and speech GPU keep their existing recipe hashes. Use trusted
+builds with matching source and binary hashes in the manifests and
+`jniLibs/SHA256SUMS`. Assemble both Android QA variants and run
+`python3 scripts/verify-release.py` before merging. For release APKs, run the
+same verifier with `--build-type release` against the signed Play and FOSS builds.
