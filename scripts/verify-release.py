@@ -3,7 +3,7 @@
 from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, tempfile, zipfile
 from native_abis import ABIS, source_set_digest, verify_elf
-from apk_delivery import configured_identity, select_subset, stray_delivery_apks, verify_delivery
+from apk_delivery import configured_identity, delivery_apk_path, select_subset, stray_delivery_apks, verify_delivery
 from speech.i8mm.stage import verify_pins as verify_i8mm
 if not __debug__:
     raise SystemExit("Verification requires Python assertions enabled; remove -O or PYTHONOPTIMIZE")
@@ -378,16 +378,15 @@ platform = {'liblog.so','libandroid.so','libjnigraphics.so','libm.so','libdl.so'
 delivery_signers = None
 unsigned_inputs = 0
 architectures = (*abis, 'universal') if len(abis) > 1 else abis
-strays = stray_delivery_apks(root/'app/build/outputs/apk', build_type, flavors, abis)
+apk_root = root/'app/build/outputs/apk'
+strays = stray_delivery_apks(apk_root, build_type, flavors, abis)
 if strays:
-    raise SystemExit('APKs outside the selected --abis/--flavors delivery: '
+    raise SystemExit('Unexpected APKs for the selected --abis/--flavors delivery: '
                      + ', '.join(str(path.relative_to(root)) for path in strays)
-                     + '; remove them or include them in the selection')
+                     + '; check the selection and remove extra APKs')
 for flavor, architecture in [(f, a) for f in flavors for a in architectures]:
     flavor_libs = expected_libs | ({"libtranslate_jni.so"} if flavor == "play" else set())
-    apk = root/f'app/build/outputs/apk/{flavor}/{build_type}/app-{flavor}-{architecture}-{build_type}.apk'
-    if build_type == 'release' and not apk.is_file():
-        apk = apk.with_name(apk.stem + '-unsigned.apk')
+    apk = delivery_apk_path(apk_root, flavor, architecture, build_type)
     assert apk.is_file(), f'Build {flavor} {build_type} first'
     try:
         signers = verify_delivery(apk, aapt, apksigner, expected_identity, args.allow_unsigned_for_signing)

@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from apk_delivery import (ApkIdentity, configured_identity, delivery_apk_names, parse_identity,
+from apk_delivery import (ApkIdentity, configured_identity, delivery_apk_path, parse_identity,
                           select_subset, signature_verdict, stray_delivery_apks, verify_delivery)
+from native_abis import ABIS
 
 
 CERTIFICATE = "7a9256582e2627e5b715ef2648373e52d62c512127f40b2aff3ccbcc787d5792"
@@ -116,18 +117,26 @@ class DeliverySelectionTest(unittest.TestCase):
     def test_subset_is_trimmed_and_deduplicated(self):
         self.assertEqual(select_subset(" a, b ,a", ("a", "b", "c"), "abis"), ("a", "b"))
 
+    def test_reordered_full_abi_selection_uses_canonical_order(self):
+        # verify-release uses tuple equality to require exact manifest coverage.
+        self.assertEqual(select_subset(",".join(reversed(ABIS)), ABIS, "abis"), ABIS)
+
     def test_empty_or_unknown_selection_names_the_option(self):
         for value in ("", " ", "a,mips", "mips"):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, r"--abis must list a subset of a,b"):
                 select_subset(value, ("a", "b"), "abis")
 
-    def test_delivery_names_cover_flavors_abis_and_universal(self):
-        self.assertEqual(delivery_apk_names(("play",), ("arm64-v8a",), "qa"),
-                         {"app-play-arm64-v8a-qa.apk"})
-        self.assertEqual(delivery_apk_names(("play",), ("arm64-v8a", "x86_64"), "qa"),
-                         {"app-play-arm64-v8a-qa.apk", "app-play-x86_64-qa.apk", "app-play-universal-qa.apk"})
-        self.assertEqual(delivery_apk_names(("foss",), ("arm64-v8a",), "release"),
-                         {"app-foss-arm64-v8a-release.apk", "app-foss-arm64-v8a-release-unsigned.apk"})
+    def test_delivery_paths_cover_flavors_abis_and_universal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(delivery_apk_path(root, "play", "x86_64", "qa"),
+                             root / "play/qa/app-play-x86_64-qa.apk")
+            self.assertEqual(delivery_apk_path(root, "play", "universal", "qa"),
+                             root / "play/qa/app-play-universal-qa.apk")
+            unsigned = self._apk(root, "foss", "app-foss-x86_64-release-unsigned.apk", "release")
+            self.assertEqual(delivery_apk_path(root, "foss", "x86_64", "release"), unsigned)
+            signed = self._apk(root, "foss", "app-foss-x86_64-release.apk", "release")
+            self.assertEqual(delivery_apk_path(root, "foss", "x86_64", "release"), signed)
 
     def _apk(self, root, flavor, name, build_type="qa"):
         directory = root / flavor / build_type
@@ -151,6 +160,34 @@ class DeliverySelectionTest(unittest.TestCase):
             strays = stray_delivery_apks(root, "qa", ("play",), ("arm64-v8a",))
             self.assertEqual({path.name for path in strays},
                              {"app-play-x86_64-qa.apk", "app-foss-arm64-v8a-qa.apk"})
+
+    def test_selected_release_basename_in_another_flavor_directory_is_a_stray(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = "app-play-x86_64-release.apk"
+            self._apk(root, "play", name, "release")
+            misplaced = self._apk(root, "foss", name, "release")
+            self.assertEqual(stray_delivery_apks(root, "release", ("play",), ("x86_64",)), [misplaced])
+
+    def test_unsigned_release_split_beside_signed_split_is_a_stray(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unsigned = self._apk(root, "play", "app-play-x86_64-release-unsigned.apk", "release")
+            self.assertEqual(stray_delivery_apks(root, "release", ("play",), ("x86_64",)), [])
+            self._apk(root, "play", "app-play-x86_64-release.apk", "release")
+            self.assertEqual(stray_delivery_apks(root, "release", ("play",), ("x86_64",)), [unsigned])
+
+    def test_release_universal_duplicate_must_match_the_selected_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            signed = self._apk(root, "play", "app-play-x86_64-release.apk", "release")
+            unsigned = self._apk(root, "play", "app-play-x86_64-release-unsigned.apk", "release")
+            unsigned.write_bytes(b"pre-sign input")
+            universal = self._apk(root, "play", "app-play-universal-release-unsigned.apk", "release")
+            universal.write_bytes(unsigned.read_bytes())
+            self.assertEqual(stray_delivery_apks(root, "release", ("play",), ("x86_64",)), [universal, unsigned])
+            universal.write_bytes(signed.read_bytes())
+            self.assertEqual(stray_delivery_apks(root, "release", ("play",), ("x86_64",)), [unsigned])
 
     def test_single_abi_universal_duplicate_is_not_a_stray_only_when_identical(self):
         with tempfile.TemporaryDirectory() as tmp:
