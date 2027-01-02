@@ -250,7 +250,7 @@ object CloudTranslationProtocol {
             TextTranslationProvider.LIBRETRANSLATE -> code
         }
     }
-    private fun endpoint(connection: CloudTranslationConnection): HttpUrl {
+    internal fun endpoint(connection: CloudTranslationConnection): HttpUrl {
         // Do not echo a rejected URL; it may contain credentials supplied accidentally.
         val input = connection.endpoint.trim()
         require(input.isNotEmpty() && input.none { it.isWhitespace() || it == '\\' }) { "Enter an HTTPS API root without spaces" }

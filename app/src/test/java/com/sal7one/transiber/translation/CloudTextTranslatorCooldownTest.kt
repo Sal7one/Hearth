@@ -2,97 +2,204 @@ package com.sal7one.transiber.translation
 
 import com.sal7one.common_jni.speech.TranslationDirection
 import com.sal7one.transiber.byok.ByokPolicy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class CloudTextTranslatorCooldownTest {
     private val direction = TranslationDirection("fr", "en")
 
-    @Test fun backoffDoublesToFiveMinutesAndIsScopedPerProvider() {
+    @Test fun backoffDoublesToFiveMinutesAndResetsAfterSuccess() = runBlocking {
         var now = 0L
         val cooldown = TranslationRateLimitCooldown { now }
-        assertEquals(60_000L, cooldown.rateLimited(TextTranslationProvider.GOOGLE, 302))
-        assertEquals(120_000L, cooldown.rateLimited(TextTranslationProvider.GOOGLE, 429))
-        assertEquals(240_000L, cooldown.rateLimited(TextTranslationProvider.GOOGLE, 302))
-        assertEquals(300_000L, cooldown.rateLimited(TextTranslationProvider.GOOGLE, 302))
-        assertEquals(300_000L, cooldown.rateLimited(TextTranslationProvider.GOOGLE, 302))
-        now += 30_000
-        assertEquals(270_000L, cooldown.remainingMs(TextTranslationProvider.GOOGLE))
-        assertEquals(0L, cooldown.remainingMs(TextTranslationProvider.DEEPL))
-        cooldown.success(TextTranslationProvider.GOOGLE)
-        assertEquals(0L, cooldown.remainingMs(TextTranslationProvider.GOOGLE))
+        val scope = TranslationRateLimitCooldown.Scope(
+            TextTranslationProvider.LIBRETRANSLATE, "https://a.example/".toHttpUrl(), null,
+        )
+        for (delay in listOf(60_000L, 120_000L, 240_000L, 300_000L, 300_000L)) {
+            assertRateLimited { cooldown.execute(scope) { throw TranslationHttpTransport.HttpFailure(429) } }
+            now += delay - 1
+            assertRateLimited { cooldown.execute(scope) { error("request began before the deadline") } }
+            assertEquals(listOf("Hello"), cooldown.execute(scope.copy(provider = TextTranslationProvider.DEEPL)) { listOf("Hello") })
+            now++
+        }
+        assertEquals(listOf("Hello"), cooldown.execute(scope) { listOf("Hello") })
+        assertRateLimited { cooldown.execute(scope) { throw TranslationHttpTransport.HttpFailure(429) } }
+        now += 60_000
+        assertEquals(listOf("Hello"), cooldown.execute(scope) { listOf("Hello") })
     }
 
     @Test fun cooldownStopsNetworkThenResumesAndDoublesTheNextBlock() = runBlocking {
         assumeTrue(ByokPolicy.FEATURE_BYOK)
         val harness = Harness()
-        try {
-            val first = harness.failure()
-            assertTrue("names the status: $first", first.contains("302"))
-            assertFalse("no HTML: $first", first.contains("<"))
+        harness.open().use { translator ->
+            assertRateLimited { translator.translate("Bonjour", direction) }
+            assertRateLimited { translator.translate("Salut", direction) }
             assertEquals(1, harness.requests.get())
 
-            val second = harness.failure()
-            assertEquals("the same fixed sentence is repeated", first, second)
-            assertEquals("no network during the cooldown", 1, harness.requests.get())
-            assertEquals(60_000L, harness.cooldown.remainingMs(TextTranslationProvider.DEEPL))
-
             harness.now += 60_000
-            assertEquals(0L, harness.cooldown.remainingMs(TextTranslationProvider.DEEPL))
-            harness.failure()
-            assertEquals("the next episode probes the provider again", 2, harness.requests.get())
-            assertEquals("consecutive episodes back off to 2 minutes",
-                120_000L, harness.cooldown.remainingMs(TextTranslationProvider.DEEPL))
-        } finally { harness.translator.close() }
+            assertRateLimited { translator.translate("Bonjour", direction) }
+            assertEquals(2, harness.requests.get())
+            harness.now += 119_999
+            assertRateLimited { translator.translate("Salut", direction) }
+            assertEquals(2, harness.requests.get())
+
+            harness.now++
+            harness.status = 200
+            assertEquals("Hello", translator.translate("Bonjour", direction))
+            assertEquals(3, harness.requests.get())
+        }
     }
 
-    @Test fun anySuccessfulTranslationClearsTheCooldown() = runBlocking {
+    @Test fun independentLibreTranslateEndpointsAndConnectionGenerationsHaveSeparateCooldowns() = runBlocking {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        val harness = Harness { request, _ -> if (request.url.host == "a.example") 429 else 200 }
+        harness.open("https://a.example/api", "first").use { serverA ->
+            assertRateLimited { serverA.translate("Bonjour", direction) }
+        }
+        harness.open("https://b.example/api", "first").use { serverB ->
+            assertEquals("Hello", serverB.translate("Bonjour", direction))
+        }
+        harness.open("https://A.example:443/api/", "first").use { sameServerA ->
+            assertRateLimited { sameServerA.translate("Bonjour", direction) }
+        }
+        assertEquals(2, harness.requests.get())
+
+        harness.open("https://a.example/other-api", "first").use { otherApi ->
+            assertRateLimited { otherApi.translate("Bonjour", direction) }
+        }
+        assertEquals("a different API root on the same host tried the network", 3, harness.requests.get())
+
+        harness.open("https://a.example/api", "second").use { newConnection ->
+            assertRateLimited { newConnection.translate("Bonjour", direction) }
+        }
+        assertEquals("the new connection tried the network", 4, harness.requests.get())
+    }
+
+    @Test fun lateSuccessFromExpiredEpisodeCannotClearNewBlock() = runBlocking {
+        assumeTrue(ByokPolicy.FEATURE_BYOK)
+        val oldRequestStarted = CompletableDeferred<Unit>()
+        val releaseOldRequest = CountDownLatch(1)
+        val harness = Harness { _, ordinal ->
+            if (ordinal == 2) {
+                oldRequestStarted.complete(Unit)
+                check(releaseOldRequest.await(10, TimeUnit.SECONDS))
+                200
+            } else 429
+        }
+        harness.open().use { first ->
+            harness.open().use { second ->
+                assertRateLimited { first.translate("Bonjour", direction) }
+                harness.now += 60_000
+                val old = async { first.translate("Bonjour", direction) }
+                try {
+                    withTimeout(5_000) { oldRequestStarted.await() }
+                    assertRateLimited { second.translate("Salut", direction) }
+                } finally {
+                    releaseOldRequest.countDown()
+                }
+                assertEquals("Hello", old.await())
+                assertRateLimited { first.translate("Bonjour", direction) }
+                assertEquals(3, harness.requests.get())
+            }
+        }
+    }
+
+    @Test fun normalRedirectWithRetryAfterDoesNotOpenCooldown() = runBlocking {
         assumeTrue(ByokPolicy.FEATURE_BYOK)
         val harness = Harness()
-        try {
-            harness.failure()
-            assertEquals(1, harness.requests.get())
-            harness.now += 60_000
+        harness.status = 302
+        harness.open().use { translator ->
+            assertEquals("HTTP 302 redirect refused", httpFailure { translator.translate("Bonjour", direction) }.message)
             harness.status = 200
-            assertEquals("Hello", harness.translator.translate("Bonjour", direction))
-            assertEquals(0L, harness.cooldown.remainingMs(TextTranslationProvider.DEEPL))
-
-            val before = harness.requests.get()
-            assertEquals("Hello", harness.translator.translate("Salut", direction))
-            assertEquals("a cleared cooldown never blocks the next request", before + 1, harness.requests.get())
-        } finally { harness.translator.close() }
+            assertEquals("Hello", translator.translate("Bonjour", direction))
+            assertEquals(2, harness.requests.get())
+        }
     }
 
-    private inner class Harness {
-        var now = 1_000_000L
-        @Volatile var status = 302
-        val requests = AtomicInteger()
+    @Test fun overlappingRateLimitsCountAsOneEpisode() = runBlocking {
+        var now = 0L
         val cooldown = TranslationRateLimitCooldown { now }
+        val scope = TranslationRateLimitCooldown.Scope(
+            TextTranslationProvider.LIBRETRANSLATE, "https://a.example/".toHttpUrl(), null,
+        )
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val old = async {
+            assertRateLimited {
+                cooldown.execute(scope) {
+                    entered.complete(Unit)
+                    release.await()
+                    throw TranslationHttpTransport.HttpFailure(429)
+                }
+            }
+        }
+        withTimeout(5_000) { entered.await() }
+        try {
+            assertRateLimited { cooldown.execute(scope) { throw TranslationHttpTransport.HttpFailure(429) } }
+            now += 1_000
+        } finally {
+            release.complete(Unit)
+        }
+        old.await()
+        now += 59_000
+        assertEquals(listOf("Hello"), cooldown.execute(scope) { listOf("Hello") })
+    }
+
+    private suspend fun assertRateLimited(block: suspend () -> Unit) {
+        val failure = httpFailure(block)
+        assertEquals(429, failure.status)
+        assertEquals("HTTP 429 rate limit or quota exceeded", failure.message)
+    }
+
+    private suspend fun httpFailure(block: suspend () -> Unit): TranslationHttpTransport.HttpFailure {
+        try {
+            block()
+        } catch (e: TranslationHttpTransport.HttpFailure) {
+            return e
+        }
+        error("expected an HTTP failure")
+    }
+
+    private class Harness(responseCode: ((Request, Int) -> Int)? = null) {
+        var now = 1_000_000L
+        @Volatile var status = 429
+        val requests = AtomicInteger()
+        private val cooldown = TranslationRateLimitCooldown { now }
         private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .addInterceptor { chain ->
-                requests.incrementAndGet()
-                val body = if (status == 200)
-                    """{"translations":[{"text":"Hello"}]}"""
-                else "<html><head><title>$status</title></head><body>quota</body></html>"
-                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(status).message("x").body(body.toResponseBody()).build()
+                val request = chain.request()
+                val ordinal = requests.incrementAndGet()
+                val code = responseCode?.invoke(request, ordinal) ?: status
+                val body = if (code == 200) """{"translatedText":"Hello"}""" else "<html>request rejected</html>"
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("Test response")
+                    .apply {
+                        if (code == 302) {
+                            header("Location", "/login")
+                            header("Retry-After", "120")
+                        }
+                    }
+                    .body(body.toResponseBody()).build()
             }.build()
-        val translator = CloudTextTranslator(
-            CloudTranslationConnection(TextTranslationProvider.DEEPL,
-                TextTranslationProvider.DEEPL.defaultEndpoint, "test-key"),
-            CloudTranslationLanguages(mapOf("fr" to "FR"), mapOf("en" to "EN")),
+
+        fun open(endpoint: String = "https://a.example", generation: String? = null) = CloudTextTranslator(
+            CloudTranslationConnection(TextTranslationProvider.LIBRETRANSLATE, endpoint, ""),
+            CloudTranslationLanguages(mapOf("fr" to "fr"), mapOf("en" to "en")),
             TranslationHttpTransport(true, client),
             cooldown,
+            connectionGeneration = generation,
         )
-
-        suspend fun failure(): String =
-            runCatching { translator.translate("Bonjour", direction) }.exceptionOrNull()?.message.orEmpty()
     }
 }

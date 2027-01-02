@@ -30,12 +30,14 @@ class TranslationHttpTransportTest {
     }
     @Test fun redirectsAreNeverFollowedWithCredentials() = runBlocking {
         MockWebServer().use { source -> MockWebServer().use { destination ->
-            source.enqueue(MockResponse().setResponseCode(307).setHeader("Location", destination.url("/steal")))
-            TranslationHttpTransport(enabled = true).use { transport ->
-                val result = runCatching { transport.execute(Request.Builder().url(source.url("/translate")).header("Authorization", "private-key").build()) }
-                assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("HTTP 307"))
-                assertEquals(1, source.requestCount); assertEquals(0, destination.requestCount)
+            for (status in listOf(302, 307)) {
+                source.enqueue(MockResponse().setResponseCode(status).setHeader("Location", destination.url("/redirect")))
+                TranslationHttpTransport(enabled = true).use { transport ->
+                    val result = runCatching { transport.execute(Request.Builder().url(source.url("/translate")).header("Authorization", "private-key").build()) }
+                    assertEquals("HTTP $status redirect refused", result.exceptionOrNull()?.message)
+                }
             }
+            assertEquals(2, source.requestCount); assertEquals(0, destination.requestCount)
         } }
     }
     @Test fun cancellingCoroutineCancelsPendingHttpAndCloseRejectsNewCalls() = runBlocking {

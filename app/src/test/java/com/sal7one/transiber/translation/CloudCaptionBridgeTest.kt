@@ -51,7 +51,7 @@ class CloudCaptionBridgeTest {
     @Test fun consecutiveIdenticalFailuresPublishOneNotice() = runBlocking {
         assumeTrue(ByokPolicy.FEATURE_BYOK)
         val client=OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(302).message("Found")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(429).message("Too Many Requests")
                 .body("<html><body>quota exhausted</body></html>".toResponseBody()).build()
         }.build()
         val notices=mutableListOf<String?>()
@@ -68,7 +68,7 @@ class CloudCaptionBridgeTest {
             withTimeout(5_000){while(bridge.hasPendingWork)delay(10)}
             val published=synchronized(notices){notices.filterNotNull()}
             assertEquals("a repeated identical failure must notify once: $published",1,published.size)
-            assertTrue("keeps the short status message: $published",published.single().contains("302"))
+            assertTrue("keeps the short status message: $published",published.single().contains("429"))
             assertFalse("never echoes the provider body",published.single().contains("<"))
         } finally {bridge.close();bridge.awaitClosed()}
     }

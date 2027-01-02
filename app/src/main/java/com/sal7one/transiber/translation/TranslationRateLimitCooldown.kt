@@ -1,61 +1,72 @@
 package com.sal7one.transiber.translation
 
-/** Providers answer a spent quota with a redirect to a sorry page, or a bare 429. */
-internal val RATE_LIMITED_STATUS = setOf(302, 429)
+import okhttp3.HttpUrl
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 
-/**
- * Per-provider cooldown after the provider answers a request with its rate-limit family
- * (HTTP 302/429). Retrying on every caption only burns more quota and floods the overlay;
- * the cooldown makes the next captions fail immediately with one fixed short message until
- * the block can plausibly have lifted.
- *
- * The first block is 60 s and each consecutive episode doubles it up to 5 min. A single
- * successful translation clears the provider's state. Instances are cheap; the production
- * translator shares [SharedTranslationRateLimitCooldown] so the state follows the provider,
- * not one connection object.
- */
+/** A process-wide cooldown for each configured translation connection. */
 internal class TranslationRateLimitCooldown(
-    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
-    private data class Entry(val untilMs: Long, val streak: Int, val code: Int)
+    data class Scope(
+        val provider: TextTranslationProvider,
+        private val endpointDigest: ByteString,
+        val connectionGeneration: String?,
+    ) {
+        // Keep even custom endpoint paths out of the shared map.
+        constructor(provider: TextTranslationProvider, endpoint: HttpUrl, connectionGeneration: String?) :
+            this(provider, endpoint.toString().encodeUtf8().sha256(), connectionGeneration)
+    }
+
+    private class Episode(val startedMs: Long = 0, val delayMs: Long = 0)
+    private class State {
+        var episode = Episode()
+        var inFlight = 0
+    }
 
     private val lock = Any()
-    private val entries = mutableMapOf<TextTranslationProvider, Entry>()
+    private val entries = mutableMapOf<Scope, State>()
 
-    fun remainingMs(provider: TextTranslationProvider): Long = synchronized(lock) {
-        val entry = entries[provider] ?: return 0
-        (entry.untilMs - clock()).coerceAtLeast(0)
-    }
-
-    /** Status code of the episode that opened the current block, for the surfaced message. */
-    fun lastCode(provider: TextTranslationProvider): Int = synchronized(lock) {
-        entries[provider]?.code ?: 429
-    }
-
-    /** Records one exhausted rate-limit episode and returns how long the provider is blocked. */
-    fun rateLimited(provider: TextTranslationProvider, code: Int): Long = synchronized(lock) {
-        val streak = (entries[provider]?.streak ?: 0) + 1
-        val delay = backoffMs(streak)
-        entries[provider] = Entry(clock() + delay, streak, code)
-        delay
-    }
-
-    fun success(provider: TextTranslationProvider) { synchronized(lock) { entries.remove(provider) } }
-
-    /** Test/teardown seam: forget every provider's block. */
-    fun clear() { synchronized(lock) { entries.clear() } }
-
-    companion object {
-        internal const val INITIAL_MS = 60_000L
-        internal const val MAX_MS = 300_000L
-
-        internal fun backoffMs(streak: Int): Long {
-            var delay = INITIAL_MS
-            repeat((streak - 1).coerceAtLeast(0)) { delay = (delay * 2).coerceAtMost(MAX_MS) }
-            return delay
+    suspend fun execute(scope: Scope, translate: suspend () -> List<String>): List<String> {
+        val (state, episode) = synchronized(lock) {
+            val state = entries.getOrPut(scope) { State() }
+            val episode = state.episode
+            if (episode.delayMs > 0 && clock() - episode.startedMs < episode.delayMs) {
+                throw TranslationHttpTransport.HttpFailure(429)
+            }
+            state.inFlight++
+            state to episode
         }
+        var translated = false
+        var rateLimited = false
+        try {
+            return translate().also { translated = it.all(String::isNotBlank) }
+        } catch (e: TranslationHttpTransport.HttpFailure) {
+            // No supported provider documents a quota-specific 302 signal.
+            rateLimited = e.status == 429
+            throw e
+        } finally {
+            synchronized(lock) {
+                // Only a request admitted against the current episode may update it.
+                // Keep an identity even for the idle episode while requests are in flight.
+                if (state.episode === episode) {
+                    if (rateLimited) {
+                        val delay = if (episode.delayMs == 0L) INITIAL_MS else (episode.delayMs * 2).coerceAtMost(MAX_MS)
+                        state.episode = Episode(clock(), delay)
+                    } else if (translated && episode.delayMs > 0) {
+                        state.episode = Episode()
+                    }
+                }
+                state.inFlight--
+                if (state.inFlight == 0 && state.episode.delayMs == 0L) entries.remove(scope)
+            }
+        }
+    }
+
+    private companion object {
+        const val INITIAL_MS = 60_000L
+        const val MAX_MS = 300_000L
     }
 }
 
-/** Shared by every [CloudTextTranslator]: the quota belongs to the provider, not a connection. */
 internal val SharedTranslationRateLimitCooldown = TranslationRateLimitCooldown()
