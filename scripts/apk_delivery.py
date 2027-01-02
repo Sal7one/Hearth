@@ -1,6 +1,7 @@
 """APK identity and signature checks shared by the delivery gate and its tests."""
 from dataclasses import dataclass
 from pathlib import Path
+import filecmp
 import re
 import subprocess
 
@@ -73,3 +74,41 @@ def verify_delivery(apk: Path, aapt: Path, apksigner: Path, expected: ApkIdentit
     signature = run([str(apksigner), "verify", "--verbose", "--print-certs", str(apk)], text=True, capture_output=True)
     return signature_verdict(signature.returncode, signature.stdout + "\n" + signature.stderr,
                              allow_unsigned_for_signing)
+
+
+def select_subset(value, known, option):
+    """Return a comma-separated CLI subset in the supported values' order.
+
+    ``None`` means no narrowing. Empty or unknown values are rejected so a typo
+    cannot silently verify a broader delivery than the caller asked for.
+    """
+    if value is None:
+        return tuple(known)
+    chosen = {part.strip() for part in value.split(",") if part.strip()}
+    if not chosen or any(part not in known for part in chosen):
+        raise ValueError(f'--{option} must list a subset of {",".join(known)}; got {value!r}')
+    return tuple(part for part in known if part in chosen)
+
+
+def delivery_apk_path(apk_root: Path, flavor, architecture, build_type):
+    """Return the exact path the verifier checks for this delivery slot."""
+    apk = apk_root / flavor / build_type / f"app-{flavor}-{architecture}-{build_type}.apk"
+    if build_type == "release" and not apk.is_file():
+        apk = apk.with_name(apk.stem + "-unsigned.apk")
+    return apk
+
+
+def stray_delivery_apks(apk_root: Path, build_type: str, flavors, abis):
+    """Find extra APK paths across all flavors of this build type."""
+    architectures = (*abis, "universal") if len(abis) > 1 else abis
+    expected = {
+        delivery_apk_path(apk_root, flavor, architecture, build_type)
+        for flavor in flavors for architecture in architectures
+    }
+    if len(abis) == 1:
+        for flavor in flavors:
+            split = delivery_apk_path(apk_root, flavor, abis[0], build_type)
+            universal = delivery_apk_path(apk_root, flavor, "universal", build_type)
+            if split.is_file() and universal.is_file() and filecmp.cmp(split, universal, shallow=False):
+                expected.add(universal)
+    return sorted(apk for apk in apk_root.glob(f"*/{build_type}/*.apk") if apk not in expected)
