@@ -31,8 +31,9 @@ view. Check attribution when speakers overlap or someone quotes another person.
 On Android, the recorder delivers 50 ms of audio at a time. For the paired
 Nano and Nemotron model the worker groups these reads into 200 ms blocks
 before calling native code. It flushes the last short block on finish. The
-live capture queue can hold three seconds of audio. The limits below apply
-inside the native adapter.
+live capture queue holds up to one utterance window plus one second, with
+a minimum capacity of three seconds. This includes the in-flight block.
+The limits below apply inside the native adapter.
 
 The speaker map stays loaded across the recording. Live input uses the [low-latency preset](https://github.com/handy-computer/transcribe.cpp/blob/fcdf11ce393741db1bf7a84c9d3b6d74c6684866/include/transcribe/nemotron3_diar.h) with about 1.04 seconds of model context. That is only part of the time to a final caption. Mac file input uses a separate 30.4-second preset to reduce repeated computation. The adapter limits pending audio to two seconds live or 32 seconds for files, plus the current utterance. A file can finish early and flush the tail. Final caption times are audio boundaries, without word alignment.
 
