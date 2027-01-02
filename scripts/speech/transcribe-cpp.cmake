@@ -23,37 +23,6 @@ add_subdirectory("${TRANSCRIBE_SOURCE}" transcribe)
 target_include_directories(transcribe PUBLIC "${TRANSCRIBE_SOURCE}/include")
 if(HEARTH_SPEECH_ACCELERATION STREQUAL "vulkan")
   target_include_directories(ggml-vulkan PRIVATE "${HEARTH_SPIRV_HEADERS}")
-  # The pinned ggml-vulkan trusts VkPhysicalDeviceVulkan12Features::bufferDeviceAddress
-  # and calls it through the dynamic dispatcher without checking that the device
-  # actually exports the 1.2-promoted entry point. Patch a build-tree copy; the pinned
-  # checkout must stay clean for staging and provenance checks.
-  find_program(HEARTH_PATCH_TOOL patch REQUIRED)
-  set(HEARTH_PATCH_DIR "${HEARTH_CPP}/../../../../scripts/speech/patches")
-  set(HEARTH_BDA_PATCH "${HEARTH_PATCH_DIR}/ggml-vulkan-bda-guard.patch")
-  if(NOT EXISTS "${HEARTH_BDA_PATCH}")
-    message(FATAL_ERROR "Missing Vulkan BDA guard patch: ${HEARTH_BDA_PATCH}")
-  endif()
-  set(HEARTH_VENDOR_REL "ggml/src/ggml-vulkan")
-  set(HEARTH_VENDOR_DIR "${CMAKE_BINARY_DIR}/vendored/${HEARTH_VENDOR_REL}")
-  file(MAKE_DIRECTORY "${HEARTH_VENDOR_DIR}")
-  foreach(HEARTH_VENDOR_FILE ggml-vulkan.cpp ggml-vulkan-buffers.cpp)
-    file(REMOVE "${HEARTH_VENDOR_DIR}/${HEARTH_VENDOR_FILE}")
-    configure_file("${TRANSCRIBE_SOURCE}/${HEARTH_VENDOR_REL}/${HEARTH_VENDOR_FILE}"
-      "${HEARTH_VENDOR_DIR}/${HEARTH_VENDOR_FILE}" COPYONLY)
-  endforeach()
-  execute_process(COMMAND "${HEARTH_PATCH_TOOL}" -p1 -d "${CMAKE_BINARY_DIR}/vendored" --batch --forward -i "${HEARTH_BDA_PATCH}"
-    RESULT_VARIABLE HEARTH_PATCH_RESULT OUTPUT_VARIABLE HEARTH_PATCH_OUTPUT ERROR_VARIABLE HEARTH_PATCH_ERROR)
-  if(NOT HEARTH_PATCH_RESULT EQUAL 0)
-    message(FATAL_ERROR "ggml-vulkan BDA guard patch failed (${HEARTH_PATCH_RESULT}): ${HEARTH_PATCH_ERROR}${HEARTH_PATCH_OUTPUT}")
-  endif()
-  target_include_directories(ggml-vulkan PRIVATE "${TRANSCRIBE_SOURCE}/${HEARTH_VENDOR_REL}")
-  get_target_property(HEARTH_VULKAN_SOURCES ggml-vulkan SOURCES)
-  list(FILTER HEARTH_VULKAN_SOURCES EXCLUDE REGEX "ggml-vulkan(-buffers)?\\.cpp$")
-  set_property(TARGET ggml-vulkan PROPERTY SOURCES ${HEARTH_VULKAN_SOURCES}
-    "${HEARTH_VENDOR_DIR}/ggml-vulkan.cpp" "${HEARTH_VENDOR_DIR}/ggml-vulkan-buffers.cpp")
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(ggml-vulkan PRIVATE "-ffile-prefix-map=${HEARTH_VENDOR_DIR}=ggml/src/ggml-vulkan")
-  endif()
 endif()
 add_library(${HEARTH_TARGET} SHARED "${HEARTH_CPP}/speech/expansion/transcribe_cpp_backend.cpp")
 target_compile_definitions(${HEARTH_TARGET} PRIVATE HEARTH_TRANSCRIBE_ACCELERATION="${HEARTH_SPEECH_ACCELERATION}")

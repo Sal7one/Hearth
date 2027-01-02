@@ -36,7 +36,27 @@ crash at model load. `scripts/speech/patches/ggml-vulkan-bda-guard.patch` resolv
 `createDevice` and clears `device->buffer_device_address` (logging a warning)
 when it is unavailable, falling back to ggml's complete non-BDA path.
 
-`transcribe-cpp.cmake` copies the two ggml-vulkan source files into the CMake
-build tree and applies the patch there, so the pinned checkout stays clean for
-staging and provenance checks. The patch is part of the expansion source
-snapshot; rebuild the expansion runtimes after changing it.
+The expansion project include, `scripts/speech/expansion/adapter.cmake`, applies
+the patch with zero fuzz to a build-tree copy of `ggml-vulkan.cpp`. CMake tracks
+both the patch and the original file as configure inputs. The pinned checkout
+stays clean, and the expansion source snapshot records the patch and include.
+
+Run `python3 scripts/speech/test_expansion_fixture.py` with CMake 3.26 or newer,
+Ninja, a host C++ compiler and `patch`. The fixture builds and executes the
+patched hunk with a present entry point, a missing entry point and BDA disabled.
+It also edits only the patch and checks that the next build reconfigures. The
+`android vulkan` build command above checks the full expansion plugin against
+the transcribe.cpp pin in `speech/expansion/versions.h`. A short model load and
+decode on the affected Adreno driver still requires the owner’s device.
+
+For integration with [PR #16](https://github.com/Sal7one/Hearth/pull/16), rebuild
+and stage the ARM64 expansion CPU and Vulkan plugins from the same combined
+source snapshot. The ARM dot-product and Cohere I8MM manifests also track the
+expansion include and adapter. Regenerate the dot-product set with
+`python3 scripts/build-arm-dotprod.py --stage` and follow the
+[I8MM staging instructions](../../scripts/speech/i8mm/PACKAGING.md#rebuild).
+Baseline speech and speech GPU keep their existing recipe hashes. Use trusted
+builds with matching source and binary hashes in the manifests and
+`jniLibs/SHA256SUMS`. Assemble both Android QA variants and run
+`python3 scripts/verify-release.py` before merging. For release APKs, run the
+same verifier with `--build-type release` against the signed Play and FOSS builds.
