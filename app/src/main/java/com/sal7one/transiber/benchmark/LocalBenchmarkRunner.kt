@@ -21,6 +21,7 @@ import com.sal7one.transiber.caption.captionEngine
 import com.sal7one.transiber.caption.CaptionEngineChoice
 import com.sal7one.common_jni.engine.whisper.WhisperAcceleration
 import com.sal7one.transiber.caption.LocalSpeechModels
+import com.sal7one.transiber.caption.LocalSpeechModelSnapshot
 import com.sal7one.transiber.caption.label
 import com.sal7one.transiber.models.ModelEngineType
 import com.sal7one.transiber.models.ModelRegistry
@@ -143,6 +144,14 @@ internal data class BenchmarkResult(
             if(j.has("attemptElapsedMs") && !j.isNull("attemptElapsedMs"))j.getLong("attemptElapsedMs") else null)
     }
 }
+internal fun installedSpeechCandidates(packages: LocalSpeechModelSnapshot, discovery: BenchmarkDiscovery = BenchmarkDiscovery()): List<BenchmarkCandidate> =
+    packages.models.mapNotNull { model -> discovery.inspect(model.installedLabel) {
+        BenchmarkCandidate(model.id, model.installedLabel + " · " + model.id.takeLast(6),
+            "Speech / ${model.profile.capabilities.streaming}", BenchmarkLanguagePlan.recordingLanguages(model.profile),
+            file = model.root, profile = model.profile,
+            artifactFingerprint = benchmarkHash(File(model.root, SpeechModelPackage.MANIFEST).readBytes()))
+    } }
+
 /** Sequential production runtimes. A fresh session is closed before the next model is loaded. */
 internal class LocalBenchmarkRunner(private val context: Context) {
     private val mutableDiscoveryIssues = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
@@ -155,12 +164,7 @@ internal class LocalBenchmarkRunner(private val context: Context) {
         val discovery = BenchmarkDiscovery()
         val packages = LocalSpeechModels(File(context.filesDir, "speech-models")).inspect()
         packages.issues.forEach(discovery::report)
-        val speech = packages.models.mapNotNull { model -> discovery.inspect(model.profile.label) {
-            BenchmarkCandidate(model.id, model.profile.label + " · " + model.id.takeLast(6),
-                "Speech / ${model.profile.capabilities.streaming}", BenchmarkLanguagePlan.recordingLanguages(model.profile),
-                file = model.root, profile = model.profile,
-                artifactFingerprint = benchmarkHash(File(model.root, SpeechModelPackage.MANIFEST).readBytes()))
-        } }
+        val speech = installedSpeechCandidates(packages, discovery)
         val legacy = ModelRegistry.getInstance(context).registeredModels.value.filter {
             it.isValid && it.engineType in setOf(ModelEngineType.WHISPER, ModelEngineType.VOSK)
         }.mapNotNull { model -> discovery.inspect(model.name) {
