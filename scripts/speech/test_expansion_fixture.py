@@ -31,6 +31,7 @@ class ExpansionFixtureTest(unittest.TestCase):
         for path in ('common-jni/src/main/cpp/speech/expansion/transcribe_cpp_backend.cpp',
                      'common-jni/src/main/cpp/speech/expansion/versions.h',
                      'common-jni/src/main/cpp/speech/expansion/speaker_turns.h',
+                     'common-jni/src/main/cpp/speech/async_decode_queue.h',
                      'common-jni/src/main/cpp/speech/backend_abi.h',
                      'common-jni/src/main/cpp/common/audio_gate.h',
                      'common-jni/src/main/cpp/common/logging.h',

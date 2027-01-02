@@ -25,6 +25,22 @@ struct HearthSpeechResult {
     int32_t is_final;
     int64_t audio_end_samples; // audio position, NOT word-alignment timestamps
 };
+// Optional sideband for backends that decode utterances on their own worker
+// thread. Kept outside HearthSpeechBackend so the structure size (and therefore
+// ABI compatibility with an already packaged runtime) does not change: a host
+// looks the exported hearth_speech_backlog_stats_v1 symbol up on the plugin.
+// Returns 0 when the stats are meaningful, nonzero when this instance has no
+// asynchronous decode lane (for example the synchronous Voxtral stream).
+struct HearthSpeechBacklogStats {
+    uint32_t size;
+    int64_t pending_samples;   // queued for decode, not counting the in-flight decode
+    int64_t dropped_samples;   // discarded because the bounded backlog was full
+    int64_t decoded_samples;   // audio attempted by the decode worker
+    int64_t inference_nanos;   // cumulative wall time spent in the decode worker
+    int64_t decode_failures;   // failed decodes; the stream continues
+    const char *last_error;    // borrowed; may be null
+};
+typedef int (*HearthSpeechBacklogStatsFn)(void *, struct HearthSpeechBacklogStats *);
 struct HearthSpeechBackend {
     uint32_t abi_version, size;
     const char *id, *revision;
